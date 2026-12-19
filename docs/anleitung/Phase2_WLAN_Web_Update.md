@@ -200,7 +200,7 @@ Der Demo-Modus ist aus Teil C1 noch an.
 | Shelly fehlt | kaum sichtbar: Der Netzwert kommt dann von EcoFlow. Unter **Diagnose → Vergleich** ist „Netz laut Shelly (roh)“ leer |
 | Login abgelehnt | im Wechsel (5 s) „EcoFlow-Zugang abgelehnt. Passwort prüfen“ **E03** und die Werte (als „--“) |
 | Stream offline | „Akku meldet sich nicht. Stream prüfen“ **E04** im Wechsel |
-| viel Sonne (Tipp) | nur sichtbar, wenn die Seite „Tipp“ eingeschaltet ist (Phase 6) |
+| viel Sonne (Tipp) | nur sichtbar, wenn die Seite „Tipp“ eingeschaltet ist (Phase 6); die **weiße Status-LED** leuchtet aber auch so (nach der Tipp-Wartezeit, Standard 10 min) |
 
 > Die Zeiten beim Szenario „EcoFlow-Werte veralten“ kommen aus **Einstellungen → Berechnung → „alt“ nach (90 s) /
 > „--“ nach (300 s)**. Szenario-Wechsel wirken nach wenigen Sekunden.

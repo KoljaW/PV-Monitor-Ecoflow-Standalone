@@ -44,6 +44,19 @@ einfachsten. Weitere Seiten können zugeschaltet werden:
       warten → Tipp erscheint im Wechsel mit der Standardseite. Danach **zurückstellen**!
 - [ ] Info-Seite zeigt Uhrzeit und „Fehler: keine“.
 
+### Weiße Status-LED festlegen
+
+Webinterface → **Einstellungen → Weiße Status-LED**. Überlegen Sie mit dem Nutzer, was die LED bedeuten soll –
+**nur eine** Bedeutung, sonst wird es verwirrend:
+
+* **viel Sonne – jetzt waschen lohnt sich** (Standard, empfohlen): passt zur Tipp-Seite und ist von Weitem sichtbar.
+* **Strom aus dem Netz gekauft wird**: wenn der Nutzer lieber ein Warnlicht beim Strom-Einkauf möchte.
+* **der Akku lädt** oder **nur bei Störungen**.
+
+„Bei Störung kurz aufblitzen“ an lassen (dann sieht man eine Meldung auch, wenn man nicht aufs Display schaut).
+„Helligkeit“ so einstellen, dass die LED tagsüber gut sichtbar, aber nicht grell ist; mit „LED testen“ prüfen.
+Bedeutung in die Kurzanleitung schreiben (Teil C).
+
 ---
 
 ## Teil B: Tageswerte (kWh) prüfen
@@ -138,6 +151,8 @@ Erklären Sie **nur das Nötigste** – mit der Kurzanleitung in der Hand:
    weiter. Hilft das nicht: mich anrufen.“
 8. „Die **Taste** kurz drücken: Anzeige an / nächste Seite. **Nicht** lange gedrückt halten.“
 9. „Nachts geht die Anzeige aus, wenn es dunkel ist – das ist richtig.“
+10. „Die **weiße Lampe** leuchtet, wenn … (gewählte Bedingung, z. B. viel Sonne). **Blitzt** sie kurz alle paar
+    Sekunden, steht eine Meldung auf dem Display.“
 
 Lassen Sie den Nutzer zum Schluss selbst sagen, ob gerade die Sonne liefert und ob Strom gekauft wird (wie Phase 5,
 Teil G).

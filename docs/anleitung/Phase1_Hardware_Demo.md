@@ -430,6 +430,39 @@ Multimeter auf Durchgang, USB gezogen:
 
 ---
 
+## Stufe 5b: Weiße Status-LED (GPIO0)
+
+Die LED hängt über einen NPN-Transistor an GPIO0 (Schaltplan: Bereich „WEISSE STATUS-LED“).
+
+### 5b.1 Aufbau prüfen (ohne Strom)
+
+1. Transistor Q3 erkennen wie in 5.2 (flache Seite vorn, Beine unten: C – B – E bei BC337/BC547).
+2. **Emitter** an GND, **Basis** über R5 (ca. 1 kΩ) an GPIO0.
+3. **Kollektor** an die **Kathode** der LED (kurzes Bein, abgeflachte Seite).
+4. **Anode** (langes Bein) über den Vorwiderstand R7 an 5 V.
+5. Multimeter auf Ohm: GPIO0 ↔ GND darf **kein** Kurzschluss sein (mit R6: ca. 10 kΩ, sonst sehr hochohmig).
+
+> Welchen Vorwiderstand haben Sie verbaut? Empfehlung: ca. 100 Ω an 5 V (≈ 19 mA). Ist die LED später auch bei
+> „Helligkeit 100 %“ zu dunkel oder zu grell, lässt sich das im Webinterface ausgleichen – ein anderer Widerstand
+> ist nur nötig, wenn die LED warm wird.
+
+### 5b.2 Testen
+
+1. USB einstecken. **Erwartung:** die LED leuchtet beim Start etwa 1 Sekunde schwach (Lebenszeichen),
+   dann geht sie aus (in der Demo ohne Überschuss bleibt sie aus).
+2. Ab [Phase 2](Phase2_WLAN_Web_Update.md) (Webinterface): **Einstellungen → Weiße Status-LED → „LED testen“**.
+   **Erwartung:** die LED blinkt 5 Sekunden schnell.
+3. Demo-Szenario mit viel Sonne wählen (Phase 2, Teil F) → nach der Tipp-Wartezeit leuchtet die LED.
+   Demo-Szenario mit Störung → die LED blitzt alle 2 Sekunden kurz auf.
+4. Sensor abdecken, bis das Display ausgeht → die LED geht ebenfalls aus.
+
+**Wenn die LED nie leuchtet:** LED verpolt (umdrehen), Q3 verdreht (C/E vertauscht), oder Basiswiderstand fehlt.
+**Wenn die LED immer leuchtet:** Kollektor–Emitter kurzgeschlossen oder LED direkt an GND statt an den Kollektor.
+
+✅ **Stufe 5b fertig**, wenn die LED beim Start kurz leuchtet und „LED testen“ sie blinken lässt.
+
+---
+
 ## Stufe 6: Demo-Szenarien und Dauertest
 
 Das Gerät läuft jetzt komplett. Lassen Sie es **mindestens 2 Stunden** (ideal: über Nacht) laufen.
@@ -464,6 +497,7 @@ Danach prüfen:
 - [ ] Taster: kurz / 5 s / 15 s funktionieren, BOOT-Taste ebenfalls
 - [ ] Lichtsensor: Spannung hell/dunkel gemessen und notiert
 - [ ] Beleuchtung dimmt weich und geht bei Dunkelheit aus; Strom gemessen
+- [ ] Weiße Status-LED: leuchtet beim Start kurz, „LED testen“ lässt sie blinken
 - [ ] 2 Stunden ohne Neustart gelaufen
 - [ ] Alles in der [Protokollvorlage](Protokollvorlage.md) eingetragen
 

@@ -24,6 +24,7 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 | Tipp-Seite | Hinweis bei viel Sonne | Ist die Tipp-Seite eingeschaltet und das Weiterblättern aus (0 s), erscheint der Tipp bei Überschuss von selbst im 10-s-Wechsel mit der Standardseite | sonst sähe ihn niemand, der nicht auf die Taste drückt |
 | Demo-Build ohne WLAN | – | Hotspot-Daten in der ersten Minute (oder nach 5 s Halten), danach Demo-Werte | Phase 1 ohne WLAN-Einrichtung testbar |
 | Rückfall-Test | „defektes Update einspielen“ | eigener Build `esp32c3_absturztest` (stürzt 10 s nach dem Start ab), nur per Webinterface | Abnahmetest T7 reproduzierbar |
+| Weiße Status-LED (GPIO0) | – | nachgerüstete LED; Bedeutung wählbar (Standard: viel Sonne wie Tipp-Seite; sonst Netzbezug, Akku lädt, nur Störung, aus), kurzes Aufblitzen bei Meldungen, dimmt mit der Beleuchtung und ist bei Dunkelheit aus, „LED testen“ im Webinterface | Wunsch des Auftraggebers; von Weitem sichtbar, nachts nicht störend |
 | Version 2 (Tageskurve) | später | Summen 7/30 Tage + CSV schon da; **Tageskurve fehlt** noch | |
 
 ## Anforderungen

@@ -16,6 +16,7 @@
 #include "pages.h"
 #include "pb_reader.h"
 #include "settings_json.h"
+#include "status_led.h"
 #include "sha256.h"
 #include "tinytest.h"
 
@@ -339,6 +340,92 @@ TEST(calc_smoothing_and_jump) {
   CHECK_NEAR(c.compute(ds, s, 1000, 1).sun.w, 120, 0.01);
   ds.set(Field::EfPvSum, 2000, 2000, 0);  // großer Sprung -> sofort
   CHECK_NEAR(c.compute(ds, s, 2000, 1).sun.w, 2000, 0.01);
+}
+
+// ----------------------------------------------------------------- Status-LED
+TEST(status_led_modes_dimming_fault_and_test) {
+  LedSettings s;
+  StatusLed led;
+  Model m;
+  LedInput in;
+  in.displayPct = 100;
+  CHECK(led.update(s, m, in) == 0);  // Standard: Überschuss, aber kein Tipp aktiv
+  in.tipActive = true;
+  CHECK(led.update(s, m, in) == s.maxPct);
+  in.displayPct = 50;
+  CHECK(led.update(s, m, in) == s.maxPct / 2);  // dimmt mit der Beleuchtung
+  in.displayOn = false;
+  CHECK(led.update(s, m, in) == 0);  // Display aus (Nacht/dunkel) -> LED aus
+  in.displayOn = true;
+  in.displayPct = 100;
+  s.followDisplay = false;
+  in.displayPct = 10;
+  CHECK(led.update(s, m, in) == s.maxPct);  // feste Helligkeit
+  s.followDisplay = true;
+  in.displayPct = 100;
+
+  // Netzbezug mit Hysterese
+  s.mode = LedMode::GridImport;
+  m.grid.fresh = Fresh::Ok;
+  m.grid.w = 30;
+  CHECK(led.update(s, m, in) == 0);
+  m.grid.w = 60;
+  CHECK(led.update(s, m, in) > 0);
+  m.grid.w = 30;
+  CHECK(led.update(s, m, in) > 0);  // bleibt an bis unter 20 W
+  m.grid.w = 10;
+  CHECK(led.update(s, m, in) == 0);
+  m.grid.w = 500;
+  m.grid.fresh = Fresh::Missing;
+  CHECK(led.update(s, m, in) == 0);  // kein gültiger Netzwert -> aus
+
+  // Akku lädt
+  s.mode = LedMode::Charging;
+  m.battDir = BattDir::Charging;
+  m.soc.fresh = Fresh::Ok;
+  CHECK(led.update(s, m, in) > 0);
+
+  // Störung: kurzes Aufblitzen alle 2 s
+  in.message = E_WIFI;
+  in.nowMs = 2000 * 10 + 50;
+  CHECK(led.update(s, m, in) > 0);
+  in.nowMs = 2000 * 10 + 900;
+  CHECK(led.update(s, m, in) == 0);
+  s.faultBlink = false;
+  CHECK(led.update(s, m, in) > 0);  // ohne Blinken: normale Anzeige (lädt)
+  s.mode = LedMode::FaultOnly;
+  in.nowMs = 2000 * 10 + 50;
+  CHECK(led.update(s, m, in) > 0);  // "nur Störungen" blinkt immer
+  in.message = E_NONE;
+  CHECK(led.update(s, m, in) == 0);
+
+  // Aus und Test
+  s.mode = LedMode::Off;
+  CHECK(led.update(s, m, in) == 0);
+  in.testActive = true;
+  in.nowMs = 250;
+  CHECK(led.update(s, m, in) == s.maxPct);
+  in.nowMs = 500;
+  CHECK(led.update(s, m, in) == 0);
+}
+
+TEST(settings_led_roundtrip_and_clamp) {
+  Settings s;
+  s.led.mode = LedMode::GridImport;
+  s.led.maxPct = 80;
+  s.led.faultBlink = false;
+  JsonDocument d;
+  settingsToJson(s, d.to<JsonObject>());
+  Settings t;
+  settingsFromJson(d.as<JsonObjectConst>(), t, false);
+  CHECK(t.led.mode == LedMode::GridImport);
+  CHECK(t.led.maxPct == 80);
+  CHECK(!t.led.faultBlink);
+  t.led.maxPct = 0;
+  t.led.mode = static_cast<LedMode>(9);
+  t.clampAll();
+  CHECK(t.led.maxPct == 1);
+  CHECK(t.led.mode == LedMode::Surplus);
 }
 
 // ----------------------------------------------------------------- Energie

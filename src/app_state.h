@@ -55,6 +55,9 @@ struct AppState {
   bool ldrFault = false;
   uint32_t errorMask = 0;
   float ldrMv = -1;
+  uint8_t ledPct = 0;          // aktuelle Helligkeit der Status-LED
+  bool ledLit = false;         // gewählte Anzeige ist gerade "an"
+  uint64_t ledTestUntil = 0;   // "LED testen" im Webinterface
 
   // Betrieb
   bool safeMode = false;

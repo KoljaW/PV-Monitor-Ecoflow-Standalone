@@ -31,6 +31,8 @@ void Settings::clampAll() {
   if (rotateS > 0 && rotateS < 3) rotateS = 3;
   clampv<uint16_t>(tipThresholdW, 50, 5000);
   clampv<uint16_t>(tipMinMinutes, 1, 120);
+  if (static_cast<uint8_t>(led.mode) > 4) led.mode = LedMode::Surplus;
+  clampv<uint8_t>(led.maxPct, 1, 100);
   clampv<uint8_t>(bright.minPct, 1, 100);
   clampv<uint8_t>(bright.maxPct, 1, 100);
   if (bright.maxPct < bright.minPct) bright.maxPct = bright.minPct;
@@ -105,6 +107,12 @@ void settingsToJson(const Settings& s, JsonObject o) {
   d["bigField"] = static_cast<int>(s.bigField);
   d["tipThresholdW"] = s.tipThresholdW;
   d["tipMinMinutes"] = s.tipMinMinutes;
+
+  JsonObject l = o["led"].to<JsonObject>();
+  l["mode"] = static_cast<int>(s.led.mode);
+  l["faultBlink"] = s.led.faultBlink;
+  l["maxPct"] = s.led.maxPct;
+  l["followDisplay"] = s.led.followDisplay;
 
   JsonObject b = o["bright"].to<JsonObject>();
   b["minPct"] = s.bright.minPct;
@@ -225,6 +233,13 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setEnum(d["bigField"], s.bigField);
     setNum(d["tipThresholdW"], s.tipThresholdW);
     setNum(d["tipMinMinutes"], s.tipMinMinutes);
+  }
+  JsonObjectConst l = o["led"];
+  if (!l.isNull()) {
+    setEnum(l["mode"], s.led.mode);
+    setBool(l["faultBlink"], s.led.faultBlink);
+    setNum(l["maxPct"], s.led.maxPct);
+    setBool(l["followDisplay"], s.led.followDisplay);
   }
   JsonObjectConst b = o["bright"];
   if (!b.isNull()) {

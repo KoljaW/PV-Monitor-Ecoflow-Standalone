@@ -116,6 +116,13 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
     <button class="b sec" id="eftest2">Verbindung testen</button><button class="b" data-save="ecoflow">Speichern</button><div class="m"></div></div>
   <div class="card"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
   <div class="card"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>Weiße Status-LED</h2>
+    <p class="hint">Die LED ist von Weitem zu sehen. Sie dimmt mit der Display-Beleuchtung und ist aus, wenn das Display aus ist (Nacht).</p>
+    <label for="l_mode">Die LED leuchtet, wenn …</label><select id="l_mode"><option value="1">viel Sonne – jetzt waschen lohnt sich (wie die Tipp-Seite)</option><option value="2">Strom aus dem Netz gekauft wird</option><option value="3">der Akku lädt</option><option value="4">nur bei Störungen (blinkt)</option><option value="0">nie (LED aus)</option></select>
+    <label class="chk"><input type="checkbox" id="l_faultBlink">Bei Störung kurz aufblitzen (alle 2 Sekunden)</label>
+    <label for="l_maxPct">Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100">
+    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
+    <button class="b sec" id="ltest">LED testen</button><button class="b" data-save="led">Speichern</button><div class="m"></div></div>
   <div class="card"><h2>Helligkeit</h2>
     <p class="hint">Aktuell: <b id="luxnow">–</b> (ca. Lux, Lichtsensor-Schätzung) · Beleuchtung <b id="blnow">–</b></p>
     <label>Mindesthelligkeit (%)</label><input id="b_minPct" type="number" min="1" max="100">
@@ -297,7 +304,7 @@ async function refresh(){
       ['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],['WLAN',ST.wifi.connected?ST.wifi.rssi+' dBm, IP '+ST.wifi.ip:'getrennt'],
       ['Freier Speicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')'],['EcoFlow',ST.ecoflow.state+' · '+ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http],
       ['Letzte EcoFlow-Daten',ST.ecoflow.ageS>=0?'vor '+ST.ecoflow.ageS+' s':'noch keine'],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model+' Gen'+ST.shelly.gen:'')+' · '+ST.shelly.messages+' Abfragen'],
-      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux ('+s.ldrMv+' mV)')],['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)')],
+      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux ('+s.ldrMv+' mV)')],['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)')],['Status-LED',s.ledPct+' %'+(s.ledLit?' (an)':'')],
       ['Fehlercodes',ST.errors.length?ST.errors.map(e=>e.code).join(' '):'keine'],['Letzte Störung',s.lastError||'–']].map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
     const c=ST.compare;const f=x=>x===undefined?'–':Math.round(x)+' W';
     $('#cmp').innerHTML=`<tr><td>Haus laut EcoFlow</td><td>${f(c.houseEcoflow)}</td></tr><tr><td>Haus berechnet (Netz + Stream)</td><td>${f(c.houseCalculated)}</td></tr>
@@ -316,6 +323,7 @@ async function loadHist(){try{const h=await api('/api/history');const d=x=>Strin
 async function fillSettings(){CFG=await api('/api/config');
   $('#s_ssid').value=CFG.wifi.ssid;$('#efform2').innerHTML=efFormHtml('e2');efFormBind('e2');$('#shform2').innerHTML=shFormHtml('s2');shFormBind('s2');
   $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
+  const L=CFG.led;$('#l_mode').value=L.mode;$('#l_faultBlink').checked=L.faultBlink;$('#l_maxPct').value=L.maxPct;$('#l_followDisplay').checked=L.followDisplay;
   const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct'].forEach(k=>$('#b_'+k).value=b[k]);
   ['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>$('#b_'+k).checked=b[k]);
   const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
@@ -326,11 +334,13 @@ async function fillSettings(){CFG=await api('/api/config');
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
+  led:()=>({led:{mode:+$('#l_mode').value,faultBlink:$('#l_faultBlink').checked,maxPct:+$('#l_maxPct').value,followDisplay:$('#l_followDisplay').checked}}),
   bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
   calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
   system:()=>({system:{demo:$('#y_demo').checked,demoScenario:+$('#y_demoScenario').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
 async function save(body){return api('/api/config',{method:'POST',body})}
 $$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);fillSettings()}catch(e){msg(m,e.message)}});
+$('#ltest').onclick=async()=>{const m=$('#ltest').parentNode.querySelector('.m');try{const r=await api('/api/led/test',{method:'POST'});msg(m,r.message,true)}catch(e){msg(m,e.message)}};
 $('#pwchg').onclick=async()=>{try{const r=await api('/api/password',{method:'POST',body:{old:$('#op').value,new:$('#np3').value}});msg('#pwm',r.message,true);setTimeout(()=>location.reload(),1500)}catch(e){msg('#pwm',e.message)}};
 
 // ---------- Diagnose-Aktionen

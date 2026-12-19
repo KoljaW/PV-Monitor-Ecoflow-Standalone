@@ -315,6 +315,8 @@ void handleStatus() {
   s["validated"] = firmwareValidated();
   s["lux"] = g.lux < 0 ? -1 : roundf(g.lux * 10) / 10;
   s["ldrMv"] = roundf(g.ldrMv);
+  s["ledPct"] = g.ledPct;
+  s["ledLit"] = g.ledLit;
   s["ldrFault"] = g.ldrFault;
   s["backlight"] = g.pwmPct;
   s["displayOn"] = g.displayOn;
@@ -510,6 +512,15 @@ void handleReboot() {
   g.reqReboot = true;
 }
 
+void handleLedTest() {
+  if (!guard(true)) return;
+  {
+    StateLock l;
+    g.ledTestUntil = nowMs() + 5000;
+  }
+  sendMsg(200, "LED blinkt jetzt 5 Sekunden.");
+}
+
 void handleFactory() {
   if (!guard(true)) return;
   JsonDocument in;
@@ -606,6 +617,7 @@ void webBegin() {
   server.on("/api/history", HTTP_GET, handleHistory);
   server.on("/api/history.csv", HTTP_GET, handleHistoryCsv);
   server.on("/api/reboot", HTTP_POST, handleReboot);
+  server.on("/api/led/test", HTTP_POST, handleLedTest);
   server.on("/api/factory", HTTP_POST, handleFactory);
   server.on("/api/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
   server.onNotFound(handleNotFound);

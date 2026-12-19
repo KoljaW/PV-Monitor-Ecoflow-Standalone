@@ -12,6 +12,9 @@
 | 8 | Widerstand 1 kΩ | 2 | R1, R2 |
 | 9 | Widerstand 10 kΩ | 2 | R3, R4 |
 | 10 | Elko 470 µF / 10 V | 1 | C1 |
+| 10a | LED weiß (3 oder 5 mm) | 1 | LED1, Status-LED an GPIO0 |
+| 10b | Transistor BC337-25 oder BC547 (NPN) | 1 | Q3, schaltet die Status-LED |
+| 10c | Widerstand 1 kΩ / ca. 100 Ω / 10 kΩ (optional) | je 1 | R5 (Basis), R7 (LED-Strom), R6 (Pull-down) |
 | 11 | Keramik-Kondensator 100 nF | 2 | C2, optional am Taster |
 | 12 | USB-Netzteil 5 V ≥ 1 A, CE, + USB-C-Kabel (kurz, ≥ AWG 24) | 1 | |
 | 13 | Lochrasterplatine / Steckleisten / Litze | – | |

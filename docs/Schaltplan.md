@@ -45,6 +45,11 @@ Die Textfassung unten enthält dieselben Verbindungen.
      │  Lichtsensor KY-018:  + ── 3V3,  - ── GND,  S ── GPIO3     │
      │  Taster:  GPIO10 ── Taster ── GND  (interner Pull-up)      │
      │           optional 100 nF parallel zum Taster              │
+     │                                                            │
+     │  Weiße Status-LED:                                         │
+     │   GPIO0 ── R5 1k ── B  Q3 BC337/BC547 (NPN)   E ── GND      │
+     │   5V ── R7 100 Ω ── LED1 (weiß) ── C  Q3                   │
+     │   optional: GPIO0 ── R6 10k ── GND                         │
      └────────────────────────────────────────────────────────────┘
 ```
 
@@ -61,6 +66,7 @@ Die Textfassung unten enthält dieselben Verbindungen.
 | GPIO3 | KY-018 „S“ | ADC1, 0–2,5 V gut auswertbar |
 | GPIO10 | Taster nach GND | interner Pull-up |
 | GPIO9 | (BOOT-Taste auf dem Board) | dient nach dem Start als Ersatz-Taster |
+| GPIO0 | R5 1 kΩ → Basis Q3 (NPN); optional R6 10 kΩ nach GND | weiße Status-LED, PWM 5 kHz (dimmbar) |
 
 Gemiedene Pins: GPIO2/8/9 (Startverhalten, GPIO8 = blaue LED, GPIO9 = BOOT-Taste), GPIO18/19 (USB), GPIO20/21 (serielle Konsole).
 
@@ -97,6 +103,21 @@ messen (Steckbrücke „LED“ ab, Multimeter im mA-Bereich zwischen die beiden 
 bis ca. 90 mA ist der BC556B in Ordnung. Darüber 10 Ω (¼ W) in Reihe zwischen Q1-Kollektor und LED-Stift,
 oder BC327-25 / BC807 / 2N2907A verwenden. Die Basisansteuerung (R2 = 1 kΩ, ca. 4 mA) reicht für beide.
 Falls das LCD **keinen** Vorwiderstand für die LED hat (selten): 10 Ω in Reihe zum Kollektor von Q1.
+
+## Weiße Status-LED (GPIO0)
+
+Nachträglich eingebaut: eine weiße LED, über einen NPN-Transistor an GPIO0 geschaltet (Low-Side-Schalter).
+GPIO0 ist beim ESP32-C3 **kein** Startpin (das sind GPIO2/8/9) – er darf beim Einschalten beliebig liegen.
+Die Werte im Schaltplan sind **Empfehlungen**, die tatsächlich verbauten Widerstände kenne ich nicht:
+
+* **R5 1 kΩ** in der Basisleitung: ca. 2,6 mA Basisstrom, reicht für bis zu ca. 100 mA Kollektorstrom.
+* **R7 ≈ 100 Ω** begrenzt den LED-Strom: (5 V − ca. 3 V LED − 0,1 V) / 100 Ω ≈ 19 mA.
+  Bei einer 3,3-V-Versorgung der LED statt 5 V: ca. 15–22 Ω.
+* **R6 10 kΩ** (optional) hält die LED aus, solange GPIO0 beim Start noch offen ist.
+  Ohne R6 kann die LED beim Einstecken kurz glimmen – das ist harmlos.
+
+Die Firmware schaltet GPIO0 per PWM (5 kHz, gleiche Kennlinie wie die Beleuchtung). Was die LED anzeigt, wird im
+Webinterface unter **Einstellungen → Weiße Status-LED** gewählt (siehe [Wartungsanleitung](Wartungsanleitung.md#weiße-status-led)).
 
 ## Lichtsensor
 

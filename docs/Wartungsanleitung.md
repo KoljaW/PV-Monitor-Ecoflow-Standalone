@@ -35,6 +35,26 @@ Version, Fehlercodes.
 Vollbildmeldungen (abwechselnd 5 s mit den Werten): E11, E01, E03, E02, E04, E07, E12 – in dieser Rangfolge.
 Alle anderen nur auf der Info-Seite und im Webinterface.
 
+## Weiße Status-LED
+
+Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED**:
+
+| Einstellung „Die LED leuchtet, wenn …“ | Bedeutung |
+|---|---|
+| **viel Sonne – jetzt waschen lohnt sich** (Standard) | gleiche Bedingung wie die Tipp-Seite (Überschuss ab „Tipp ab Überschuss“, für „Tipp nach … Minuten“) – auch wenn die Tipp-Seite selbst ausgeschaltet ist |
+| Strom aus dem Netz gekauft wird | an ab 50 W Netzbezug, aus unter 20 W (kein Flackern um 0 W); aus, wenn der Netzwert veraltet ist |
+| der Akku lädt | an, solange der Akku lädt |
+| nur bei Störungen (blinkt) | sonst immer aus |
+| nie (LED aus) | LED dauerhaft aus |
+
+* **Kurzes Aufblitzen alle 2 Sekunden** = es liegt eine Meldung vor (E01 … E12, abgesicherter Modus).
+  Abschaltbar mit „Bei Störung kurz aufblitzen“; im Modus „nur bei Störungen“ immer an.
+* **Mitdimmen** (Standard an): die LED wird mit der Display-Beleuchtung heller/dunkler und ist **aus, wenn das
+  Display aus ist** (Dunkelheit/Nacht) – so stört sie nachts nicht. Maximalhelligkeit: „Helligkeit (%)“ (Standard 60).
+* **Beim Einschalten** leuchtet die LED ca. 1 s schwach – Lebenszeichen der Firmware.
+* **„LED testen“** im Webinterface: LED blinkt 5 s schnell (prüft Verdrahtung und Helligkeit).
+* Aktueller Zustand: **Diagnose → Status-LED** (Helligkeit in %, „an“ wenn die gewählte Bedingung erfüllt ist).
+
 ## Selbstheilung (was das Gerät allein macht)
 
 | Situation | Reaktion |

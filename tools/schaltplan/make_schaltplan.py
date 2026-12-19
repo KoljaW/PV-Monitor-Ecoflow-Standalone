@@ -7,7 +7,7 @@ PDF/PNG: docs/Schaltplan.svg im Browser öffnen -> Drucken -> "Als PDF speichern
 """
 import os
 
-W, H = 1480, 960
+W, H = 1480, 1190
 out = []
 A = out.append
 
@@ -124,6 +124,20 @@ def pin(x, y, label, side):
     A(f'<circle cx="{x}" cy="{y}" r="3" class="pin"/>')
 
 
+def led_h(x1, x2, y, name, value):
+    """LED waagrecht: Anode rechts (x2), Kathode links (x1); Strom fließt nach links."""
+    mx = (x1 + x2) / 2
+    wire((x1, y), (mx - 12, y))
+    wire((mx + 12, y), (x2, y))
+    A(f'<polygon points="{mx+12},{y-12} {mx+12},{y+12} {mx-12},{y}" class="part"/>')
+    A(f'<line x1="{mx-12}" y1="{y-12}" x2="{mx-12}" y2="{y+12}" class="plate"/>')
+    for dx in (0, 10):  # Lichtpfeile
+        A(f'<line x1="{mx-4+dx}" y1="{y-16}" x2="{mx+6+dx}" y2="{y-28}" class="w"/>')
+        A(f'<polygon points="{mx+8+dx},{y-30} {mx+1+dx},{y-27} {mx+6+dx},{y-22}" class="fill"/>')
+    text(mx, y + 30, name, "n", "middle")
+    text(mx, y + 46, value, "v", "middle")
+
+
 def button(x, y1, y2, name):
     """Taster (Schließer) senkrecht zwischen y1 und y2."""
     my = (y1 + y2) / 2
@@ -169,7 +183,7 @@ text.pin{font-size:11px;fill:#555;stroke:none}
 A(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#fff"/>')
 A(f'<rect x="10" y="10" width="{W-20}" height="{H-20}" class="frame"/>')
 text(30, 44, "PV Monitor – Schaltplan", "h")
-text(30, 66, "ESP32-C3 Super Mini · LCD 2004 mit I²C-Adapter (PCF8574) · Pegelwandler · Dimmung · Lichtsensor · Taster", "v")
+text(30, 66, "ESP32-C3 Super Mini · LCD 2004 mit I²C-Adapter (PCF8574) · Pegelwandler · Dimmung · Lichtsensor · Taster · Status-LED", "v")
 
 # Bereiche (nur Orientierung)
 A('<rect x="300" y="140" width="560" height="400" class="area"/>'); text(310, 158, "I²C ZUM LCD (3,3 V ↔ 5 V)", "sec")
@@ -178,7 +192,7 @@ A('<rect x="690" y="580" width="720" height="282" class="area"/>'); text(700, 59
 A('<rect x="300" y="580" width="370" height="282" class="area"/>'); text(310, 598, "LICHTSENSOR UND TASTER", "sec")
 
 # ------------------------------------------------------------------ ESP32-C3
-block(60, 170, 220, 570, "ESP32-C3", "Super Mini")
+block(60, 170, 220, 660, "ESP32-C3", "Super Mini")
 P = {"5V": 220, "3V3": 260, "GND": 300, "GPIO6": 380, "GPIO7": 430, "GPIO4": 540, "GPIO3": 620, "GPIO10": 690}
 lab = {"5V": "5V", "3V3": "3V3", "GND": "GND", "GPIO6": "GPIO6 (SDA)", "GPIO7": "GPIO7 (SCL)",
        "GPIO4": "GPIO4 (PWM)", "GPIO3": "GPIO3 (ADC)", "GPIO10": "GPIO10"}
@@ -190,6 +204,7 @@ text(150, 506, "(CE, kurzes Kabel)", "v", "middle")
 A('<rect x="30" y="80" width="600" height="52" rx="6" fill="#eef6ff" stroke="#2b4a6f"/>')
 text(42, 100, "SDA/SCL bewusst auf GPIO6/GPIO7 (nicht GPIO8/9 wie auf vielen Pinout-Bildern):", "note")
 text(42, 120, "GPIO9 = BOOT-Taste, GPIO8 = blaue LED (beide Startpins). I²C geht an jedem Pin.", "note")
+pin(170, 830, "", "l"); text(170, 818, "GPIO0", "pl", "middle")
 text(170, 720, "BOOT-Taste (GPIO9) auf", "v", "middle")
 text(170, 734, "dem Board = Ersatz-Taster", "v", "middle")
 
@@ -272,6 +287,26 @@ cap(440, 740, 790, "C3", "100 nF, optional", dash=True)
 gnd(440, 790, dash=True)
 text(310, 852, "Pull-up für GPIO10 ist im Chip (kein Widerstand nötig).", "note")
 
+# ------------------------------------------------------------------ Status-LED (GPIO0)
+A('<rect x="300" y="880" width="1110" height="200" class="area"/>')
+text(310, 898, "WEISSE STATUS-LED (GPIO0, PWM) – Werte als Empfehlung", "sec")
+wire((170, 830), (170, 990), (520, 990)); dot(520, 990)
+resistor(520, 990, 700, 990, "R5", "1 kΩ")
+resistor(520, 990, 520, 1050, "R6", "10 kΩ (optional)", side=-1, dash=True)
+gnd(520, 1050, dash=True)
+transistor(730, 990, "Q3", ["NPN: BC337-25", "oder BC547"], pnp=False)
+wire((740, 1030), (740, 1050)); gnd(740, 1050)
+wire((740, 950), (740, 945), (790, 945))
+led_h(790, 860, 945, "LED1", "weiß")
+resistor(860, 945, 1000, 945, "R7", "100 Ω")
+wire((1000, 945), (1000, 932)); supply(1000, 932, "+5V")
+text(1060, 930, "R7 begrenzt den LED-Strom auf ca. 15–20 mA:", "note")
+text(1060, 948, "R7 ≈ (5 V − 3 V LED − 0,1 V) / 20 mA ≈ 100 Ω", "note")
+text(1060, 972, "R6 hält die LED beim Einschalten sicher aus.", "note")
+text(1060, 996, "GPIO0 = HIGH → Q3 leitet → LED an (PWM = dimmen).", "note")
+text(1060, 1020, "Was die LED anzeigt: Webinterface →", "note")
+text(1060, 1036, "Einstellungen → Weiße Status-LED", "note")
+
 # ------------------------------------------------------------------ Hinweise / Pinbelegung
 A('<rect x="1180" y="84" width="280" height="190" rx="6" fill="#fffbea" stroke="#d4b106"/>')
 text(1192, 106, "Transistoren (TO-92)", "n")
@@ -285,12 +320,12 @@ for lx, l in [(1285, "C"), (1305, "B"), (1325, "E")]:
 text(1192, 252, "Flache Seite vorn, Beine unten: C – B – E", "v")
 text(1192, 267, "gilt für BC327, BC337, BC547, BC556", "v")
 
-A('<rect x="30" y="872" width="1420" height="70" rx="6" fill="#fff4f4" stroke="#c00"/>')
-text(44, 892, "* BC556B statt BC327-25: gleiche Beinbelegung, aber nur 100 mA Dauerstrom (BC327: 800 mA). Vor dem Einbau den Strom der "
+A('<rect x="30" y="1098" width="1420" height="70" rx="6" fill="#fff4f4" stroke="#c00"/>')
+text(44, 1118, "* BC556B statt BC327-25: gleiche Beinbelegung, aber nur 100 mA Dauerstrom (BC327: 800 mA). Vor dem Einbau den Strom der "
      "Beleuchtung messen:", "note")
-text(44, 910, "Steckbrücke „LED“ abziehen, Multimeter (mA-Bereich) zwischen die beiden Jumper-Stifte, USB einstecken. "
+text(44, 1136, "Steckbrücke „LED“ abziehen, Multimeter (mA-Bereich) zwischen die beiden Jumper-Stifte, USB einstecken. "
      "Bis ca. 90 mA: BC556B ist in Ordnung.", "note")
-text(44, 928, "Darüber: Widerstand 10 Ω (¼ W) zwischen Q1-Kollektor und LED-Stift einfügen (Beleuchtung wird etwas dunkler) "
+text(44, 1154, "Darüber: Widerstand 10 Ω (¼ W) zwischen Q1-Kollektor und LED-Stift einfügen (Beleuchtung wird etwas dunkler) "
      "– oder einen BC327-25 / BC807 / 2N2907A verwenden.", "note")
 text(1440, 44, "Stand: Dezember 2026 · noch nicht nachgemessen", "v", "end")
 

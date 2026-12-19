@@ -132,6 +132,13 @@ static LcdDriver lcd;
 static constexpr uint8_t kPwmBits = 10;
 static constexpr uint32_t kPwmFreq = 5000;  // über der Flimmergrenze
 
+static void statusLedSet(uint8_t pct) {
+  uint32_t maxv = (1u << kPwmBits) - 1;
+  uint32_t v = static_cast<uint32_t>(pct) * pct * maxv / 10000u;
+  if (pct > 0 && v == 0) v = 1;
+  ledcWrite(pins::kStatusLed, v);
+}
+
 static void backlightSet(uint8_t pct) {
   // Leicht quadratische Kennlinie: wirkt fürs Auge gleichmäßiger
   uint32_t maxv = (1u << kPwmBits) - 1;
@@ -216,6 +223,7 @@ static void uiTask(void*) {
   pv::EnergyCounter energy;
   pv::SurplusTip tip;
   pv::PageRotator rotator;
+  pv::StatusLed statusLed;
   pv::LcdScreen screen;
   pv::DayTotals restored;
   if (store::loadToday(restored)) energy.restore(restored);
@@ -302,7 +310,24 @@ static void uiTask(void*) {
         lcd.displayOn(bo.displayOn);
         displayWasOn = bo.displayOn;
       }
+      // Status-LED (gleicher 10-Hz-Takt, dimmt mit der Beleuchtung)
+      pv::LedInput li;
+      li.displayPct = bo.pwmPct;
+      li.displayOn = bo.displayOn;
+      li.nowMs = now;
+      pv::Model mdl;
+      {
+        StateLock l2;
+        li.tipActive = g.tipActive;
+        li.message = g.safeMode ? pv::E_SAFE : pv::primaryMessage(g.errorMask);
+        li.testActive = now < g.ledTestUntil;
+        mdl = g.model;
+      }
+      uint8_t ledPct = statusLed.update(cfg.led, mdl, li);
+      statusLedSet(ledPct);
       StateLock l;
+      g.ledPct = ledPct;
+      g.ledLit = statusLed.lit();
       g.lux = bo.lux;
       g.pwmPct = bo.pwmPct;
       g.displayOn = bo.displayOn;
@@ -479,6 +504,8 @@ void setup() {
   pinMode(pins::kBootButton, INPUT_PULLUP);
   ledcAttach(pins::kBacklightPwm, kPwmFreq, kPwmBits);
   backlightSet(40);
+  ledcAttach(pins::kStatusLed, kPwmFreq, kPwmBits);
+  statusLedSet(30);  // Lebenszeichen beim Start; die Anzeige-Aufgabe übernimmt nach ca. 1 s
   analogSetPinAttenuation(pins::kLdrAdc, ADC_11db);
   Wire.begin(pins::kI2cSda, pins::kI2cScl, 100000);
   Wire.setTimeOut(50);

@@ -8,6 +8,7 @@
 #include "calc.h"
 #include "lcd_screen.h"
 #include "pages.h"
+#include "status_led.h"
 
 namespace pv {
 
@@ -56,6 +57,9 @@ struct Settings {
   BigField bigField = BigField::Sun;
   uint16_t tipThresholdW = 400;
   uint16_t tipMinMinutes = 10;
+
+  // Weiße Status-LED (GPIO0)
+  LedSettings led;
 
   // Helligkeit
   BrightnessSettings bright;
