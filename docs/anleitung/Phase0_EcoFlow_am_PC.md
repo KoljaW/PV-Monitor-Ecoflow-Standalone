@@ -180,6 +180,17 @@ Weiter mit **Teil D** (Vergleich mit der App).
 
 ## Teil D: Werte mit der App vergleichen (das Wichtigste dieser Phase)
 
+> **Steht im Skript `!! Diese Seriennummer ist ein NEBENGERÄT`** (bzw. `distributedDeviceStatus 2`): In Ihrem
+> EcoFlow-System sind mehrere Geräte verbunden, und Sie haben nicht das Hauptgerät erwischt. Ein Nebengerät meldet
+> nur seinen eigenen Akkustand (`bmsBattSoc`); Sonne, Haus, Netz und `cmsBattSoc` stehen dort immer auf 0.
+> Lösung: In der EcoFlow-App das **andere** Gerät des Systems öffnen → Zahnrad → Geräteinformationen →
+> Seriennummer, und das Skript mit dieser starten. Dort muss `distributedDeviceStatus 1` stehen.
+
+> **Ohne PV, mit fast leerem Akku und ohne Verbraucher** stehen fast alle Leistungen auf 0. Dann lassen sich die
+> Vorzeichen hier nicht prüfen – das ist in Ordnung. Notieren Sie das, und holen Sie den Vergleich am Einsatzort
+> nach (Phase 3, Teil C, und Phase 6, Teil E). Die Feldnummern selbst sind durch drei unabhängige Integrationen
+> (Home Assistant ×2, ioBroker) gut belegt.
+
 Lassen Sie das Skript laufen (Teil B, oder Teil C) und öffnen Sie daneben die EcoFlow-App mit der Stream-Übersicht.
 Ideal: ein sonniger Moment **ohne** große schaltende Verbraucher (Wasserkocher, Waschmaschine aus).
 
@@ -209,19 +220,26 @@ Wichtig ist nur, dass es **notiert** wird.
 
 ## Teil E: Mit Shelly vergleichen (optional)
 
-Skript wie oben starten, zusätzlich mit `--shelly` und der IP:
+1. Hat der Shelly ein Passwort, zuerst **in derselben PowerShell** (vor dem Skript):
 
-```
-python tools\phase0\ecoflow_probe.py openapi --sn BK11Z... --shelly 192.168.178.50
-```
+   ```
+   $env:SHELLY_PASSWORD = "IhrShellyPasswort"
+   ```
 
-Hat der Shelly ein Passwort, vorher **in derselben PowerShell**:
+   (macOS/Linux: `export SHELLY_PASSWORD="…"`). Einen Benutzernamen brauchen Sie nicht: Bei Gen2/Gen3/Pro-Geräten
+   heißt der Benutzer immer `admin`, das Skript setzt ihn selbst.
 
-```
-$env:SHELLY_PASSWORD = "IhrShellyPasswort"
-```
+2. Dann **dasselbe Skript wie in Teil B** (EcoFlow-Login) starten, zusätzlich mit `--shelly` und der IP:
 
-(macOS/Linux: `export SHELLY_PASSWORD="…"`)
+   ```
+   python tools\phase0\ecoflow_probe.py app --sn BK11Z... --email ihre@adresse.de --shelly 192.168.178.50
+   ```
+
+   > Nur wer die Open API nutzt, ersetzt `app … --email …` durch `openapi …`. Fragt das Skript nach
+   > „Access Key“, haben Sie versehentlich `openapi` geschrieben: **Strg+C** und mit `app` neu starten.
+
+3. Der Shelly muss **nicht** in EcoFlow eingebunden sein und braucht **keine** Shelly-Cloud – das Skript fragt ihn
+   direkt im Heimnetz ab.
 
 > **Erwartet** zusätzlich:
 > ```

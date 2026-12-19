@@ -29,7 +29,7 @@ const char* errorShortText(ErrorCode e) {
 
 ErrorCode primaryMessage(uint32_t mask) {
   // Reihenfolge = Wichtigkeit für die Nutzerin / den Nutzer
-  const ErrorCode order[] = {E_NOCONFIG, E_WIFI, E_AUTH, E_CLOUD, E_STREAM_OFFLINE, E_SN};
+  const ErrorCode order[] = {E_NOCONFIG, E_WIFI, E_AUTH, E_CLOUD, E_STREAM_OFFLINE, E_SN, E_SLAVE};
   for (ErrorCode e : order)
     if (mask & (1u << e)) return e;
   return E_NONE;  // Shelly, Uhr, Sensor usw. nur als kleiner Hinweis
@@ -305,6 +305,7 @@ void renderMessage(const UiContext& c, LcdScreen& s) {
     case E_AUTH: l0 = "EcoFlow-Zugang"; l1 = "abgelehnt."; l2 = "Passwort prüfen"; break;
     case E_STREAM_OFFLINE: l0 = "Akku meldet sich"; l1 = "nicht."; l2 = "Stream prüfen"; break;
     case E_SN: l0 = "Keine Daten vom"; l1 = "Akku. Seriennummer"; l2 = "prüfen"; break;
+    case E_SLAVE: l0 = "Nebengerät gewählt:"; l1 = "Seriennummer des"; l2 = "Hauptgeräts nehmen"; break;
     case E_NOCONFIG: l0 = "Bitte einrichten:"; l1 = "Taste 5 s halten"; l2 = ""; break;
     default: l0 = errorShortText(c.message); break;
   }

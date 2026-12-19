@@ -74,7 +74,7 @@ Das Feld **Zugang** steht schon auf „EcoFlow-Login (E-Mail und Passwort wie in
 | „keine Daten – Seriennummer nicht im Konto gefunden“ / **E07** | SN gehört nicht zu diesem Konto oder Tippfehler | Seriennummer prüfen (Phase 0, A1). |
 | „Gerät offline“ / **E04** | Die Cloud meldet die Stream als offline | In der EcoFlow-App prüfen, ob die Stream online ist. |
 | „Fehler … HTTP …“ / **E02** | Server nicht erreichbar | Internet? Server-Auswahl richtig? |
-| Hinweis **E12** „Nebengerät eingetragen“ | Bei mehreren Streams wurde die SN eines Nebengeräts eingetragen | SN des **Hauptgeräts** eintragen. |
+| Meldung **E12** „Nebengerät gewählt: Seriennummer des Hauptgeräts nehmen“ | Im EcoFlow-System sind mehrere Geräte; die eingetragene SN ist ein Nebengerät (nur eigener Akkustand, Sonne/Haus „--“) | SN des **Hauptgeräts** eintragen. |
 | Hinweis **E13** „Viele unlesbare Nachrichten“ | Das Protokoll ist anders als erwartet | Protokoll herunterladen (Diagnose → Fernhilfe) und mir schicken; Open API probieren. |
 
 ---

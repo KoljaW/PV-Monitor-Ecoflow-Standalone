@@ -73,8 +73,14 @@ Die Demo-Firmware zeigt simulierte Werte, ohne dass ein Konto eingerichtet ist.
 1. VS Code öffnen. Falls das Projekt nicht schon offen ist: **File → Open Folder…** → `C:\PV-Monitor` → **Ordner auswählen**.
 2. Links auf das **PlatformIO-Symbol** (Ameisenkopf) klicken.
 3. Unter **PROJECT TASKS** den Eintrag **esp32c3_demo** aufklappen (**nicht** `esp32c3_absturztest`!).
-4. **General → Upload** anklicken.
-5. Im Terminal unten läuft der Bau, danach das Hochladen:
+4. **Beim allerersten Aufspielen** (fabrikneues Board) das Board in den Download-Modus bringen – sonst findet das
+   Hochladen das Board meist nicht:
+   1. USB-Kabel abziehen.
+   2. Die Taste **BOOT** (auch „B“ oder „9“) auf dem Board **gedrückt halten**.
+   3. USB-Kabel einstecken, dann BOOT **loslassen**.
+   > Später (wenn unsere Firmware schon läuft) ist das in der Regel nicht mehr nötig.
+5. **General → Upload** anklicken.
+6. Im Terminal unten läuft der Bau, danach das Hochladen:
 
 > **Erwartet** am Ende:
 > ```
@@ -86,11 +92,14 @@ Die Demo-Firmware zeigt simulierte Werte, ohne dass ein Konto eingerichtet ist.
 > ========== [SUCCESS] Took ... seconds ==========
 > ```
 >
+> Nach dem Hochladen im Download-Modus einmal die Taste **RESET** („R“/„RST“) drücken (oder USB kurz abziehen),
+> damit die neue Firmware startet.
+>
 > **Wenn nicht:**
 >
 > | Meldung | Lösung |
 > |---|---|
-> | `Failed to connect to ESP32-C3: No serial data received` | Download-Modus erzwingen (siehe 1.2, Punkt 3), dann erneut **Upload**. Nach dem Hochladen einmal die Taste **RESET** („R“/„RST“) drücken. |
+> | `Failed to connect to ESP32-C3: No serial data received` | Download-Modus erzwingen (Schritt 4), dann erneut **Upload**. |
 > | `could not open port 'COM5': PermissionError` | Ein anderes Programm (z. B. ein offener Monitor, Arduino IDE, Cura) belegt den Port → schließen. Im VS-Code-Terminal mit dem Mülleimer-Symbol alte Monitor-Fenster beenden. |
 > | mehrere COM-Ports, falscher gewählt | In `platformio.ini` unter `[env]` die Zeile `upload_port = COM5` ergänzen (Ihre Nummer). |
 
@@ -106,8 +115,12 @@ Der serielle Monitor zeigt, was das Gerät gerade tut (das Protokoll).
 > +0s I sys    PV Monitor 0.9.0, Start #1, Grund: Einschalten, Partition app0
 > +0s I cfg    Keine Einstellungen gefunden - Einrichtung nötig
 > +0s W lcd    Kein LCD am I2C-Bus gefunden
+> +0s I wifi   Hotspot PV-Monitor-133C geöffnet (Ersteinrichtung)
+> +10s W lcd   Kein LCD gefunden (SDA GPIO6 / SCL GPIO7, Pegelwandler, 5 V am LCD prüfen)
 > ```
-> „Kein LCD“ ist **richtig** – es ist ja noch keins angeschlossen.
+> „Kein LCD“ ist **richtig** – es ist ja noch keins angeschlossen. Die Meldung wiederholt sich alle 10 Minuten;
+> das Gerät sucht im Hintergrund weiter. Fehlen die ersten Zeilen (der USB-Anschluss meldet sich nach dem Start
+> erst neu an), ist das ebenfalls normal.
 >
 > **Wenn nichts erscheint:** Nach einem RESET dauert es 1–2 s, bis der USB-Port wieder da ist; die ersten Zeilen
 > können fehlen. Dann im Monitor-Fenster **Strg+T** und danach **Strg+R** drücken oder das Monitor-Terminal
@@ -212,7 +225,7 @@ klar und der Hintergrund der Zeichen nicht mehr als graue Kästchen zu sehen ist
 |---|---|
 | Beleuchtung an, aber nichts zu sehen | **Kontrast** drehen (häufigste Ursache!). In beide Richtungen probieren. |
 | Obere Zeilen voller Kästchen, sonst nichts | Kontrast passt, aber das LCD bekommt keine Daten → Monitor prüfen: „Kein LCD am I2C-Bus“? Dann SDA/SCL vertauscht oder Pegelwandler LV/HV verwechselt. |
-| Monitor: `Kein LCD am I2C-Bus gefunden` | USB ziehen. SDA ↔ SCL vertauscht? LV an 3V3 und HV an 5V? GND am Pegelwandler verbunden? |
+| Monitor: `Kein LCD am I2C-Bus gefunden` bzw. `Kein LCD gefunden …` | USB ziehen. SDA ↔ SCL vertauscht? LV an 3V3 und HV an 5V? GND am Pegelwandler verbunden? |
 | Monitor: `I2C-Fehler beim Schreiben (Verkabelung/Pegelwandler prüfen)` | Wackelkontakt; Steckbrett-Kontakte, Litze zu lang (über 30 cm)? |
 | Umlaute (ä, ö, ü) sehen falsch aus | Normal möglich, wird in Phase 2 über den Zeichensatz (A00/A02) eingestellt. Notieren. |
 | Board startet ständig neu | Netzteil/USB-Port zu schwach oder Kurzschluss → Multimeter-Prüfung 2.5 wiederholen. |

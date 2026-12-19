@@ -11,6 +11,7 @@ const char* fieldName(Field f) {
   switch (f) {
     case Field::EfCmsBattSoc: return "cmsBattSoc";
     case Field::EfBmsBattSoc: return "bmsBattSoc";
+    case Field::EfPackSoc: return "bmsHeartbeatSoc";
     case Field::EfBattPower: return "powGetBpCms";
     case Field::EfChgDsgState: return "cmsChgDsgState";
     case Field::EfPvSum: return "powGetPvSum";
@@ -96,7 +97,8 @@ bool decodeBmsHeartbeat(const uint8_t* d, size_t l, EcoflowParseResult& tmp) {
   while (r.next(f)) {
     if (f.number == 6 && f.type == WireType::Varint) {
       uint32_t soc = f.asUint32();
-      if (soc <= 100) tmp.add(Field::EfBmsBattSoc, static_cast<float>(soc));
+      // Eigenes Feld: echter Mitschnitt (BK11) zeigt 25 hier vs. 26,0 in Feld 242 -> sonst springt die Anzeige
+      if (soc <= 100) tmp.add(Field::EfPackSoc, static_cast<float>(soc));
     }
   }
   return r.ok();

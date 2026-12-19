@@ -28,11 +28,11 @@ Version, Fehlercodes.
 | E09 | (Info-Seite) | Lichtsensor gestört (verrauscht/offen oder > 20 h am Anschlag) | Verkabelung GPIO3 prüfen. Bis dahin feste mittlere Helligkeit. |
 | E10 | Abgesicherter Modus | 3 Abstürze in Folge vor 60 s Laufzeit | Nur WLAN + Webinterface laufen. Protokoll holen, ggf. andere Firmware einspielen oder Werkseinstellungen. Ein Neustart per Stromstecker beendet den Modus. |
 | E11 | Bitte einrichten | Kein WLAN eingerichtet | Hotspot `PV-Monitor-XXXX` (Passwort steht auf dem LCD) → Einrichtung. |
-| E12 | (Info-Seite) | Seriennummer gehört zu einem Nebengerät | Bei mehreren Streams die SN des **Hauptgeräts** eintragen (dessen Systemwerte zählen). |
+| E12 | Nebengerät gewählt: Seriennummer des Hauptgeräts nehmen | Seriennummer gehört zu einem Nebengerät (`distributedDeviceStatus = 2`) | Bei mehreren Geräten im EcoFlow-System die SN des **Hauptgeräts** eintragen. Bis dahin zeigt das Gerät nur den eigenen Akkustand, Sonne/Haus/Akkuleistung als „--“ (ein Nebengerät sendet dort 0). |
 | E13 | (Info-Seite) | Mehr als die Hälfte der EcoFlow-Nachrichten unlesbar | Protokoll hat sich evtl. geändert → Phase-0-Skript laufen lassen, Mitschnitt an Entwickler; Umstieg auf Open API prüfen. |
 | E14 | (Info-Seite) | Freier Speicher < 20 KB | Protokoll schicken (Speicherleck?). Gerät rettet sich ggf. selbst per Watchdog. |
 
-Vollbildmeldungen (abwechselnd 5 s mit den Werten): E11, E01, E03, E02, E04, E07 – in dieser Rangfolge.
+Vollbildmeldungen (abwechselnd 5 s mit den Werten): E11, E01, E03, E02, E04, E07, E12 – in dieser Rangfolge.
 Alle anderen nur auf der Info-Seite und im Webinterface.
 
 ## Selbstheilung (was das Gerät allein macht)

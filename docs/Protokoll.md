@@ -83,6 +83,29 @@ Eine Nachricht kann mehrere Header enthalten; jeder Header nur eine Teilmenge de
 `powGetBpCms` +1915 W) passen dazu (Stream lädt zusätzlich aus dem Netz). **In Phase 0 bestätigen.**
 Für den Fall einer Abweichung kann jedes Vorzeichen im Webinterface umgekehrt werden.
 
+## Echte Mitschnitte (Dezember 2026)
+
+Erster eigener Mitschnitt mit `ecoflow_probe.py app --capture` (anonymisiert, liegt unter
+`test/native/fixtures/captures_bk11/`, als PC-Test eingebunden). Gerät: **Stream Ultra (BK11)**, im EcoFlow-System
+mit einem zweiten Gerät verbunden, nur am Netz, **ohne PV**, Akku ca. 26 %, keine Last.
+
+| Beobachtung | Bedeutung |
+|---|---|
+| EcoFlow-Login, Zertifikat, MQTT TLS 8883, Abo, `latestQuotas` | **funktioniert** wie beschrieben (Antwort nach ca. 3 s) |
+| Rahmen 254/21 (605 Byte), 32/50 (367 Byte), dazu 32/2 und 254/22 | 254/21 und 32/50 dekodiert; 32/2 und 254/22 unbekannt, werden verworfen |
+| alle Rahmen `enc_type = 0` | kein XOR nötig (die XOR-Regel bleibt für andere Firmware drin) |
+| 990 = 2, 758 = 2 | eingetragene SN ist ein **Nebengerät** in einem Verbund aus 2 Geräten |
+| 262 = 0,0 bei 242 = 26,0 | Nebengerät sendet System-SoC als 0 → Anzeige nimmt 242 |
+| 515, 516, 517, 518, 992, 1003, 1004 = 0,0 | Systemwerte beim Nebengerät 0 → werden jetzt als „--“ gezeigt, nicht als „0 W“ |
+| 32/50 Feld 6 = 25 (uint), Feld 25 = 25,40 (float) | BMS-SoC; weicht von 242 (26,0) ab → eigenes Feld, sonst springt die Anzeige 25/26 % |
+| 602 = −43 | WLAN-Stärke der Stream (dBm) |
+| 613 = 233 V, 615 = 50,0 Hz, 619 = 1 | Netzspannung, Frequenz, Netzanschlussstatus (1 = „grid_in“ laut shuette42) |
+| 248 = 1920 | vermutlich Kapazität in Wh (Stream Ultra 1,92 kWh) – nicht genutzt |
+| 380/442/998/1000 ≈ 2,7 V bei Strom 0 | PV-Eingänge offen (keine Module) |
+
+**Noch offen** (am Einsatzort mit PV und Last): Vorzeichen von 518, 616, 515 in echten Lade-/Entladesituationen,
+Werte des Hauptgeräts, Summe 992 im Verbund.
+
 ## Abgleich mit shuette42/ecoflow-energy-ha (Dezember 2026)
 
 Diese Integration wertet die Stream-Familie aus eigenen Mitschnitten aus (`parsers/stream_proto.py`).

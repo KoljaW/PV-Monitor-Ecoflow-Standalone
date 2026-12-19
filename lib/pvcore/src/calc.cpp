@@ -53,10 +53,17 @@ Quantity efQuantity(const DataStore& ds, Field f, const CalcSettings& s, uint64_
 
 Model Calculator::compute(const DataStore& ds, const CalcSettings& s, uint64_t now, float dtS) {
   Model m;
+  // Haupt-/Nebengerät zuerst: Ein Nebengerät sendet die Systemwerte (515-518, 262, 992) als 0,0.
+  // Echter Mitschnitt BK11 (Nebengerät): 262 = 0,0, 517 = 0,0 bei 26 % eigenem Akku.
+  {
+    Quantity ms = efQuantity(ds, Field::EfMasterState, s, now);
+    m.efSlave = ms.shown() && ms.w > 1.5f && ms.w < 2.5f;
+  }
   const float keep = s.smoothing < 0 ? 0 : (s.smoothing > 0.95f ? 0.95f : s.smoothing);
 
   // --- Sonne
   m.sun = efQuantity(ds, Field::EfPvSum, s, now);
+  if (m.efSlave) m.sun.fresh = Fresh::Missing;  // Systemwert, beim Nebengerät 0,0 -> nicht anzeigen
   if (m.sun.shown()) {
     if (m.sun.w < 0) m.sun.w = 0;  // PV kann nicht negativ sein (Messrauschen)
     if (m.sun.w > 20000) m.sun.fresh = Fresh::Missing;  // unplausibel
@@ -70,13 +77,17 @@ Model Calculator::compute(const DataStore& ds, const CalcSettings& s, uint64_t n
   // --- Akku
   Quantity socC = efQuantity(ds, Field::EfCmsBattSoc, s, now);
   Quantity socB = efQuantity(ds, Field::EfBmsBattSoc, s, now);
-  // Manche Ultra-Firmware meldet cmsBattSoc = 0 und den echten Wert nur in soc (HA #923)
-  if (socC.shown() && socC.w > 0.5f) m.soc = socC;
+  Quantity socP = efQuantity(ds, Field::EfPackSoc, s, now);
+  // Manche Ultra-Firmware meldet cmsBattSoc = 0 und den echten Wert nur in soc (HA #923);
+  // ein Nebengerät meldet 262 immer als 0 -> dann eigener Akku (242), zuletzt BMS-Herzschlag
+  if (socC.shown() && socC.w > 0.5f && !m.efSlave) m.soc = socC;
   else if (socB.shown()) m.soc = socB;
+  else if (socP.shown()) m.soc = socP;
   else m.soc = socC;
   if (m.soc.shown() && (m.soc.w < 0 || m.soc.w > 100)) m.soc.fresh = Fresh::Missing;
 
   m.battPower = efQuantity(ds, Field::EfBattPower, s, now, s.invertBattery ? -1.0f : 1.0f);
+  if (m.efSlave) m.battPower.fresh = Fresh::Missing;
   Quantity st = efQuantity(ds, Field::EfChgDsgState, s, now);
   if (st.shown() && st.w > 0.5f && st.w < 2.5f) {
     m.battDir = st.w > 1.5f ? BattDir::Charging : BattDir::Discharging;
@@ -91,6 +102,13 @@ Model Calculator::compute(const DataStore& ds, const CalcSettings& s, uint64_t n
 
   // --- Stream am Hausnetz
   m.stream = efQuantity(ds, Field::EfGridConn, s, now, s.invertStream ? -1.0f : 1.0f);
+  {
+    // Mehrere Streams im Verbund: Das Hauptgerät meldet in 992 die Summe aller Geräte am Hausnetz,
+    // 616 nur sein eigenes. Vorzeichen wie 616 angenommen (am Verbund noch zu bestätigen).
+    Quantity cnt = efQuantity(ds, Field::EfDeviceCount, s, now);
+    Quantity sys = efQuantity(ds, Field::EfSysGridConn, s, now, s.invertStream ? -1.0f : 1.0f);
+    if (!m.efSlave && cnt.shown() && cnt.w > 1.5f && sys.fresh == Fresh::Ok) m.stream = sys;
+  }
 
   // --- Steckdosen
   Quantity s1 = efQuantity(ds, Field::EfSchuko1, s, now), s2 = efQuantity(ds, Field::EfSchuko2, s, now);
@@ -109,6 +127,7 @@ Model Calculator::compute(const DataStore& ds, const CalcSettings& s, uint64_t n
     sh.lastEpoch = v.epoch;
   }
   Quantity efg = efQuantity(ds, Field::EfSysGrid, s, now, s.invertEfGrid ? -1.0f : 1.0f);
+  if (m.efSlave) efg.fresh = Fresh::Missing;
   switch (s.gridSource) {
     case GridSource::ShellyOnly: m.grid = sh; break;
     case GridSource::EcoflowOnly: m.grid = efg; break;
@@ -123,6 +142,7 @@ Model Calculator::compute(const DataStore& ds, const CalcSettings& s, uint64_t n
 
   // --- Haus
   Quantity efh = efQuantity(ds, Field::EfSysLoad, s, now);
+  if (m.efSlave) efh.fresh = Fresh::Missing;
   m.efHouseValid = efh.shown();
   m.efHouseRaw = efh.w;
   Quantity calc;
@@ -147,9 +167,6 @@ Model Calculator::compute(const DataStore& ds, const CalcSettings& s, uint64_t n
     if (m.house.w > 50000) m.house.fresh = Fresh::Missing;
   }
 
-  // Haupt-/Nebengerät
-  Quantity ms = efQuantity(ds, Field::EfMasterState, s, now);
-  m.efSlave = ms.shown() && ms.w > 1.5f && ms.w < 2.5f;
 
   // --- Glättung (nur frische Werte; bei Fehlen zurücksetzen)
   auto smooth = [&](Quantity& q, Ema& e) {

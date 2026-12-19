@@ -10,6 +10,7 @@
 #include "ecoflow_proto.h"
 #include "energy.h"
 #include "fixtures/stream_fixture.h"
+#include "fixtures/real_bk11.h"
 #include "lcd_screen.h"
 #include "pages.h"
 #include "pb_reader.h"
@@ -73,8 +74,68 @@ TEST(ecoflow_two_frames_and_bms) {
   CHECK(!res.malformed);
   CHECK(res.frames == 2);
   float v;
+  CHECK(res.has(Field::EfPackSoc, &v));
+  CHECK_NEAR(v, 9, 0);  // BMS-Herzschlag hat ein eigenes Feld (kein Springen gegen 242)
+}
+
+// ----------------------------------------------------------------- echte Mitschnitte (BK11)
+TEST(real_bk11_all_captures_parse) {
+  for (const auto& c : kBk11Captures) {
+    EcoflowParseResult res;
+    parseEcoflowPayload(c.data, c.len, res);
+    CHECK(!res.malformed);
+    CHECK(res.frames >= 1);
+    CHECK(res.knownFrames + res.unknownFrames == res.frames);  // 32/2 und 254/22 werden still verworfen
+  }
+}
+
+TEST(real_bk11_values_and_slave_detection) {
+  EcoflowParseResult res;
+  parseEcoflowPayload(kBk11_1, sizeof kBk11_1, res);  // 32/2, 32/50, 254/22, 254/21
+  CHECK(res.frames == 4);
+  CHECK(res.knownFrames == 2);
+  float v;
   CHECK(res.has(Field::EfBmsBattSoc, &v));
-  CHECK_NEAR(v, 9, 0);  // aus dem BMS-Herzschlag (späterer Rahmen gewinnt)
+  CHECK_NEAR(v, 26, 0.01);
+  CHECK(res.has(Field::EfPackSoc, &v));
+  CHECK_NEAR(v, 25, 0.01);
+  CHECK(res.has(Field::EfCmsBattSoc, &v));
+  CHECK_NEAR(v, 0, 0.01);
+  CHECK(res.has(Field::EfMasterState, &v));
+  CHECK_NEAR(v, 2, 0.01);
+  CHECK(res.has(Field::EfDeviceCount, &v));
+  CHECK_NEAR(v, 2, 0.01);
+  CHECK(res.has(Field::EfWifiRssi, &v));
+  CHECK_NEAR(v, -43, 0.01);
+  CHECK(res.has(Field::EfPvSum, &v));
+  CHECK_NEAR(v, 0, 0.01);
+
+  DataStore ds;
+  for (int i = 0; i < res.count; ++i) ds.set(res.updates[i].field, res.updates[i].value, 1000, 1700000000);
+  CalcSettings s;
+  Calculator calc;
+  Model m = calc.compute(ds, s, 2000, 1);
+  CHECK(m.efSlave);
+  CHECK_NEAR(m.soc.w, 26, 0.01);               // eigener Akku statt System-0 %
+  CHECK(m.sun.fresh == Fresh::Missing);        // Systemwerte eines Nebengeräts nicht als "0 W" zeigen
+  CHECK(m.house.fresh == Fresh::Missing);
+  CHECK(m.battPower.fresh == Fresh::Missing);
+  CHECK(primaryMessage(1u << E_SLAVE) == E_SLAVE);
+}
+
+TEST(soc_does_not_flap_between_242_and_heartbeat) {
+  DataStore ds;
+  CalcSettings s;
+  Calculator calc;
+  for (int k = 0; k < 2; ++k) {  // beide Reihenfolgen der Rahmen
+    for (const auto& c : kBk11Captures) {
+      EcoflowParseResult res;
+      parseEcoflowPayload(c.data, c.len, res);
+      for (int i = 0; i < res.count; ++i) ds.set(res.updates[i].field, res.updates[i].value, 1000, 1700000000);
+      Model m = calc.compute(ds, s, 2000, 1);
+      if (m.soc.shown()) CHECK_NEAR(m.soc.w, 26, 0.01);
+    }
+  }
 }
 
 TEST(ecoflow_unknown_cmd_is_ignored) {
@@ -221,6 +282,19 @@ TEST(calc_soc_fallback_when_cms_zero) {
   CalcSettings s;
   Calculator c;
   CHECK_NEAR(c.compute(ds, s, 1000, 1).soc.w, 55, 0.01);
+}
+
+TEST(calc_stream_uses_system_sum_on_master_of_group) {
+  DataStore ds;
+  CalcSettings s;
+  s.smoothing = 0;
+  Calculator c;
+  ds.set(Field::EfGridConn, 200, 0, 0);
+  ds.set(Field::EfSysGridConn, 500, 0, 0);
+  CHECK_NEAR(c.compute(ds, s, 1000, 1).stream.w, 200, 0.01);  // Einzelgerät: 616
+  ds.set(Field::EfDeviceCount, 2, 0, 0);
+  ds.set(Field::EfMasterState, 1, 0, 0);
+  CHECK_NEAR(c.compute(ds, s, 1000, 1).stream.w, 500, 0.01);  // Hauptgerät im Verbund: Summe 992
 }
 
 TEST(calc_smoothing_and_jump) {

@@ -8,7 +8,7 @@ namespace pv {
 enum class Field : uint8_t {
   // EcoFlow Stream (Namen wie in der App-API / Open API)
   EfCmsBattSoc = 0,     // cmsBattSoc  [%]
-  EfBmsBattSoc,         // bmsBattSoc / soc [%] (Ersatz, falls cmsBattSoc 0 meldet)
+  EfBmsBattSoc,         // bmsBattSoc (Feld 242) [%] Akkustand dieses einzelnen Geräts
   EfBattPower,          // powGetBpCms [W]  (+ = lädt, aus Referenzdaten abgeleitet)
   EfChgDsgState,        // cmsChgDsgState  0 = ruht, 1 = entlädt, 2 = lädt
   EfPvSum,              // powGetPvSum [W]
@@ -25,6 +25,7 @@ enum class Field : uint8_t {
   EfMasterState,        // distributedDeviceStatus 0 = Wahl, 1 = Haupt, 2 = Neben
   EfDeviceCount,        // gridSysDeviceCnt
   EfWifiRssi,           // moduleWifiRssi [dBm]
+  EfPackSoc,            // BMS-Herzschlag 32/50 Feld 6 [%] (letzter Ersatz; weicht von 242 um ~1 % ab)
   // Shelly
   ShellyGrid,           // Summe aller Phasen [W] (+ = Bezug)
   Count

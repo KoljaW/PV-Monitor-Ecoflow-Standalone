@@ -377,7 +377,19 @@ static void uiTask(void*) {
       if (holding) page = pv::PageId::HoldCountdown;
       if (factoryPending) page = pv::PageId::FactoryReset;
       pv::renderPage(page, ctx, screen);
-      if (!lcd.show(screen)) {
+      if (!lcd.present()) {
+        // Kein LCD gefunden: alle 10 s erneut suchen (z. B. erst später angesteckt), selten melden
+        static uint64_t lastSearch = 0, lastWarn = 0;
+        if (now - lastSearch >= 10000) {
+          lastSearch = now;
+          if (lcd.begin(Wire, cfg.lcdAddr)) {
+            LOGI("lcd", "LCD gefunden an Adresse 0x%02X", lcd.address());
+          } else if (lastWarn == 0 || now - lastWarn >= 10 * 60 * 1000UL) {
+            lastWarn = now;
+            LOGW("lcd", "Kein LCD gefunden (SDA GPIO6 / SCL GPIO7, Pegelwandler, 5 V am LCD prüfen)");
+          }
+        }
+      } else if (!lcd.show(screen)) {
         static uint32_t errs = 0;
         if ((errs++ % 60) == 0) LOGW("lcd", "I2C-Fehler beim Schreiben (Verkabelung/Pegelwandler prüfen)");
       }

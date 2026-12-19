@@ -209,6 +209,9 @@ def print_table(shelly=None):
         print(f"  {'Shelly gesamt (' + model.strip() + ')':26s} {sw:10.1f}   (+ = Bezug)")
         if "gridConnectionPower" in vals:
             print(f"  {'Haus berechnet':26s} {sw + vals['gridConnectionPower']:10.1f}   (Shelly + gridConnectionPower)")
+    if vals.get("distributedDeviceStatus") == 2:
+        print("  !! Diese Seriennummer ist ein NEBENGERÄT (distributedDeviceStatus = 2). Systemwerte (Sonne, Haus,"
+              " Netz, cmsBattSoc) sendet nur das Hauptgerät -> bitte die Seriennummer des anderen Geräts verwenden.")
     if "powGetBpCms" in vals and "cmsChgDsgState" in vals:
         print(f"  -> Akku: Status {vals['cmsChgDsgState']} (2=lädt, 1=entlädt), powGetBpCms {vals['powGetBpCms']:+.0f} W."
               " Bitte mit der App vergleichen: Ist + = laden?")
