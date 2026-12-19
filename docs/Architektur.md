@@ -1,0 +1,46 @@
+# Architektur
+
+## Schichten
+
+```
+ Datenquellen (src/)             Kernlogik (lib/pvcore, PC-getestet)          Ausgabe (src/)
+ ┌───────────────────┐          ┌──────────────────────────────┐          ┌───────────────┐
+ │ ecoflow_app.cpp   │─Protobuf→│ ecoflow_proto  (Decoder)     │          │ lcd_driver    │
+ │ ecoflow_openapi   │─JSON────→│ api_parsers    (JSON, Digest)│          │ (HD44780/I²C) │
+ │ demo_source       │          │        ↓                     │          └───────▲───────┘
+ │ shelly_client     │─JSON────→│ DataStore (Wert+Zeitstempel) │                  │
+ └───────────────────┘          │        ↓                     │                  │
+                                │ calc  (Vorzeichen, Auswahl,  │                  │
+                                │        Glättung, alt/fehlt)  │→ Model → pages ──┘
+                                │ energy (Tageswerte, Tipp)    │          LcdScreen
+                                │ brightness, control (Taster, │
+                                │   Backoff, Login-Sperre, S5) │
+                                └──────────────────────────────┘
+```
+
+Auslesen, Berechnen und Anzeigen sind getrennt (Lastenheft 13.1). Alles in `lib/pvcore` kommt ohne
+Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
+
+## Aufgaben (FreeRTOS)
+
+| Aufgabe | Prio | Takt | Inhalt |
+|---|---|---|---|
+| ui | 3 | 25 Hz / 1 Hz | Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
+| net | 2 | 200 Hz | WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP, Webserver |
+| ecoflow | 1 | ständig | gewählte Quelle; darf bei TLS-Aufbau blockieren |
+| shelly | 1 | 3 s | Shelly-Abfrage mit 1,5 s Timeout |
+
+Gemeinsamer Zustand `AppState g` wird nur mit `StateLock` (rekursiver Mutex) gelesen/geschrieben.
+Einstellungsänderungen erhöhen `g.cfgGen`; jede Aufgabe lädt dann ihre Kopie neu. Die EcoFlow-Quelle wird nur neu
+aufgebaut, wenn sich EcoFlow-relevante Einstellungen ändern (Client-ID-Limit, Login-Zähler).
+
+## Speicher
+
+* Einstellungen: NVS, Schlüssel `cfg` (JSON ohne Geheimnisse) + je Geheimnis ein AES-256-GCM-Blob.
+* Tageswerte: `today` (alle 15 min), `hist` (31 Tage, bei Tageswechsel), MQTT-Client-ID `mqcid`.
+* Fehlstartzähler: RTC-Speicher (übersteht Absturz, nicht Stromausfall).
+
+## Zeit
+
+Monotone Zeit immer 64 Bit (`esp_timer_get_time`) → kein Überlauf nach 49 Tagen. Uhrzeit per NTP mit
+POSIX-Zeitzone `CET-1CEST,M3.5.0,M10.5.0/3` (Sommerzeit automatisch).

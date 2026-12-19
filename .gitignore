@@ -8,3 +8,4 @@ __pycache__/
 tools/phase0/captures/
 tools/phase0/.env
 *.local.json
+tools/phase0/.client_id

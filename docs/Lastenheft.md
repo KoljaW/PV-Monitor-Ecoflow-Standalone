@@ -1,0 +1,240 @@
+# Lastenheft PV Monitor
+
+> Ursprüngliche Fassung des Auftraggebers. Abweichungen und Umsetzungsstand: [Umsetzung_und_Abweichungen.md](Umsetzung_und_Abweichungen.md).
+> Ergänzende Vorgabe: **kein BLE, Daten über die Cloud.** Das Lastenheft ist Richtung, nicht in Stein gemeißelt.
+
+## 1. Ziel und Prioritäten
+
+Der PV Monitor ist ein kleines, eigenständiges Gerät, das die Werte einer EcoFlow Stream Ultra auf einem 4x20-LCD zeigt. Er braucht keine Smart-Home-Zentrale und keinen eigenen Server. Er soll auch von älteren Menschen ohne Technikkenntnisse benutzt werden können: einstecken und ablesen + optional Werte auf einem Dashboard in jedem Browser im Heimnetzwerk einsehen.
+
+Bei Zielkonflikten gilt diese Reihenfolge:
+
+1. Sicherheit der Integration (Benutzerdaten, API, Logins usw.)
+2. Stabilität
+3. Richtige und ehrliche Werte (nie Altes als aktuell zeigen)
+4. Einfache Bedienung
+5. Funktionsumfang
+
+## 2. Einsatz und Rahmenbedingungen
+
+- Einsatzort ist ein fremder Haushalt mit WLAN (nur 2,4 GHz nutzbar), einer EcoFlow Stream Ultra mit aktuell noch 3 PV-Modulen und später 4 und einem vorhandenen Shelly 3EM am Netzanschlusspunkt, der über die Shelly Cloud angebunden ist und ebenfalls in EcoFlow integriert ist.
+- Entwickelt und getestet wird beim Auftraggeber, der selbst eine EcoFlow-Anlage hat und einen Shelly 3EM, aber nicht am Netzanschlusspunkt und nicht in der Cloud und nicht in EcoFlow integriert. Zu Testzwecken kann dieser aber sicherlich benutzt werden.
+- Der Auftraggeber richtet das Gerät ein. Die Nutzerin oder der Nutzer muss im Alltag nichts bedienen und nur nach Bedarf auf das Webinterface mit Dashboard schauen für weitere Daten oder evtl. Verläufe.
+- Der Monitor liest nur. Er schaltet und verstellt nichts, weder an EcoFlow noch am Shelly.
+
+## 3. Hardware
+
+| Bauteil | Anforderung | Kommentar |
+|---|---|---|
+| Mikrocontroller | ESP32-C3 Super Mini | |
+| Display | 2004-LCD (HD44780) mit I²C-Adapter (PCF8574) und Hintergrundbeleuchtung | |
+| Pegelwandler | Zwischen 3,3-V-I²C des ESP32 und 5-V-LCD | Muss geprüft werden, ob notwendig. |
+| Dimmschaltung | Beleuchtung per PWM über Transistor am LED-Jumper des I²C-Adapters; der Adapter allein kann nur ein/aus | |
+| Lichtsensor | KY-018 LDR | |
+| Taster | Ein gut erreichbarer Taster | Multifunktional |
+| Netzteil | Geprüftes USB-Netzteil (CE), 5 V, mindestens 1 A, gutes Kabel | |
+| Gehäuse | Standfuß oder Wandmontage, Zugentlastung, Sensorfenster ohne Streulicht vom Display | |
+
+## 4. Datenquellen
+
+### 4.1 EcoFlow über den App-Zugang
+
+- Login mit E-Mail und Passwort gegen api-e.ecoflow.com, danach MQTT-Zugangsdaten abrufen (MQTT über TLS).
+- Daten vom Topic /app/device/property/{SN}, kodiert als Protobuf, teils XOR-verschleiert.
+- Nachrichten können nur Teilmengen enthalten. Werte zusammenführen und je Wert den Zeitstempel merken.
+- Einzige erlaubte Sendung an EcoFlow ist die Datenanforderung (get). Nie Stellbefehle.
+- Der Zugang ist inoffiziell und kann sich ändern. Die Datenquelle ist deshalb ein austauschbares Modul, damit später die offizielle Entwickler-API eingesetzt werden kann.
+
+Erwartete Felder der Stream Ultra, am echten Gerät samt Vorzeichen zu prüfen:
+
+| Anzeige | Feld |
+|---|---|
+| Akkustand | cmsBattSoc |
+| Akkuleistung und Richtung | powGetBpCms, cmsChgDsgState |
+| Sonne gesamt | powGetPvSum (einzelne Eingänge powGetPv1 bis powGetPv4) |
+| Netz | powGetSysGrid |
+| Hausverbrauch | powGetSysLoad |
+| Anschluss der Stream ans Hausnetz | gridConnectionPower |
+
+Bei mehreren verbundenen Stream-Geräten die Systemwerte des Hauptgeräts verwenden.
+
+### 4.2 Shelly 3EM lokal (SOLL)
+
+- Direkte Abfrage im Heimnetz, alle 2 bis 5 Sekunden mit kurzem Timeout. Funktioniert auch ohne Internet.
+- Generation automatisch über /shelly erkennen: Gen1 /status (total_power), Gen2 und neuer /rpc/EM.GetStatus?id=0 (total_act_power).
+- Passwortschutz des Shelly unterstützen (Gen1 Basic, ab Gen2 Digest).
+- Suche per mDNS, alternativ IP von Hand. Im Router eine feste IP vergeben.
+- Bei der Installation prüfen: Misst der Shelly wirklich am Hausanschluss, und stimmt die Richtung?
+
+### 4.3 Auswahl und Berechnung
+
+- Einheitliche Vorzeichen intern: Netz positiv = Bezug, Stream positiv = liefert ins Haus.
+- Netzwert: Einstellung „Automatisch“ (Shelly, sonst EcoFlow), „nur Shelly“ oder „nur EcoFlow“.
+- Hausverbrauch: EcoFlow-Wert, wenn er sich im Test als richtig erweist. Sonst Netz (Shelly) + Leistung der Stream am Hausnetzanschluss.
+- Verbraucher an den Steckdosen der Stream und weitere PV-Anlagen getrennt betrachten, sonst stimmt die Rechnung nicht.
+- Messwerte aus zwei Quellen sind zeitlich versetzt. Leicht glätten; unplausible Werte (z. B. negativer Hausverbrauch) nicht anzeigen.
+- Ohne Shelly muss alles Übrige voll funktionieren. Ohne EcoFlow zeigt das Gerät weiter den Netzwert des Shelly.
+
+## 5. Anzeige
+
+### 5.1 Standardseite (MUSS)
+
+```
+Sonne:        642 W
+Haus:         310 W
+Akku:   87 %   lädt
+Netzbezug:      0 W
+```
+
+Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder „liefert“. Werksseitig bleibt diese eine Seite stehen, ohne Durchblättern.
+
+### 5.2 Weitere Seiten, einzeln zuschaltbar
+
+| Seite | Inhalt | Prio |
+|---|---|---|
+| Heute | Sonnenertrag, Verbrauch, Bezug, Einspeisung in kWh | SOLL |
+| Großanzeige | Ein Wert in großen Ziffern aus Sonderzeichen | SOLL |
+| Tipp | Bei längerem Überschuss „Viel Sonne: jetzt waschen lohnt“, Schwelle einstellbar | SOLL |
+| Info | Uhrzeit, IP-Adresse, WLAN-Stärke, Version, Fehlercode | MUSS |
+
+### 5.3 Darstellung
+
+- Nur geänderte Zeichen neu schreiben, kein Flackern.
+- Umlaute korrekt: je nach Zeichensatz des LCD fehlen Ä, Ö, Ü. Es gibt nur 8 eigene Zeichen, deshalb je Seite planen und nur beim Seitenwechsel neu laden.
+- LCD regelmäßig neu initialisieren, damit Zeichensalat durch Störungen von selbst verschwindet.
+- Zahlen rechtsbündig, ab 1000 W als kW.
+
+### 5.4 Alte Werte und Fehler (MUSS)
+
+- EcoFlow-Wert älter als 90 Sekunden: als alt kennzeichnen. Älter als 5 Minuten: -- anzeigen mit Uhrzeit des letzten Empfangs. Beim Shelly gilt 15 bzw. 60 Sekunden.
+- Meldungen in Alltagssprache, mit dem nächsten Schritt:
+
+| Fall | Meldung |
+|---|---|
+| WLAN fehlt | Kein WLAN, bitte Router prüfen |
+| Internet oder EcoFlow nicht erreichbar | Keine Verbindung, ich versuche es weiter |
+| Login abgelehnt | EcoFlow-Passwort prüfen |
+| Stream offline | Akku meldet sich nicht |
+| Shelly fehlt | Kleiner Hinweis, Rest läuft weiter |
+
+## 6. Helligkeit und Taster
+
+- Helligkeit folgt dem Lichtsensor, mit Mindest- und Höchstwert, sanften Übergängen und Hysterese gegen Pendeln (MUSS).
+- Bei völliger Dunkelheit Beleuchtung und Anzeige aus; erst nach einer Wartezeit, damit ein kurzer Schatten nichts auslöst (MUSS).
+- Schwellwerte im Webinterface einstellbar, mit Anzeige des aktuellen Lux-Werts (MUSS).
+- Fällt der Sensor aus: feste mittlere Helligkeit (MUSS). Zusätzlich optionale Nachtzeit nach Uhr (KANN).
+
+| Tastendruck | Wirkung |
+|---|---|
+| Kurz | Anzeige für 30 Sekunden aufwecken; wenn hell, nächste Seite |
+| 5 Sekunden | IP-Adresse zeigen und Einrichtungs-Hotspot öffnen |
+| 15 Sekunden | Werkseinstellungen, mit sichtbarem Countdown; Loslassen bricht ab |
+
+## 7. Einrichtung und Webinterface
+
+### 7.1 Ablauf (MUSS)
+
+1. Einstecken. Das Gerät öffnet den Hotspot „PV-Monitor-XXXX“; Name und Passwort stehen auf dem LCD.
+2. Die Einrichtungsseite öffnet sich selbst (Captive Portal). WLAN aus einer Liste mit Signalstärke wählen.
+3. Das LCD zeigt pvmonitor.local und die IP-Adresse.
+4. Webpasswort vergeben.
+5. EcoFlow: E-Mail, Passwort, Seriennummer. Knopf „Verbindung testen“ zeigt echte Werte.
+6. Shelly suchen + Verbinden oder überspringen.
+7. Anzeige wählen. Fertig.
+
+### 7.2 Seiten
+
+- Übersicht mit Livewerten und Status jeder Verbindung.
+- Einstellungen: WLAN, EcoFlow, Shelly, Anzeige, Helligkeit.
+- Diagnose, Update, Sichern und Wiederherstellen der Einstellungen (ohne Passwörter).
+
+Deutsch, große Schrift, fürs Handy gebaut, ohne Inhalte aus fremden Quellen (läuft auch ohne Internet). Passwörter lassen sich nur neu setzen, nie anzeigen. Im Webinterface soll man alles einstellen können, auch was das LCD anzeigt.
+
+### 7.3 Wenn das WLAN wegfällt
+
+Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzlich den Hotspot (z. B. nach einem Routertausch) und schließt ihn wieder, sobald das WLAN zurück ist.
+
+## 8. Stabilität (alle MUSS)
+
+| ID | Anforderung |
+|---|---|
+| S1 | 30 Tage Dauerlauf ohne Eingriff, ohne ungeklärte Neustarts, freier Speicher ohne Abwärtstrend |
+| S2 | Nach Stromausfall, Routerneustart oder EcoFlow-Störung von selbst wieder betriebsbereit |
+| S3 | Watchdog; nichts blockiert. Anzeige und Taster reagieren auch, wenn das Netzwerk hängt |
+| S4 | Neuversuche mit wachsenden Pausen. Bei falschem Passwort höchstens 3 Versuche, dann warten |
+| S5 | MQTT kann stumm einfrieren, ohne zu trennen. Stufen: 60 s ohne Daten neu anfordern, 3 min MQTT neu verbinden, 10 min neu anmelden |
+| S6 | Neustart nur als letzte Rettung bei hängender Verbindungstechnik, höchstens einmal pro Stunde, nie wegen eines offline gemeldeten Akkus |
+| S7 | Eine einmal erzeugte MQTT-Client-ID speichern und wiederverwenden |
+| S8 | Flash schonen: nur bei Änderungen schreiben, Verläufe gebündelt |
+| S9 | Stromausfall beim Speichern darf keine Einstellungen zerstören |
+| S10 | Update mit zwei Firmware-Plätzen und automatischem Rückfall; nach 3 Fehlstarts abgesicherter Modus mit Webinterface |
+| S11 | TLS-Zertifikate prüfen (Zertifikatsbündel), Prüfung nie abschalten |
+| S12 | Zeit per NTP inklusive Sommerzeit; Laufzeit über 49 Tage ohne Überlauffehler |
+| S13 | Fehlerhafte oder unbekannte Daten werden verworfen und protokolliert, nie ein Absturz |
+
+## 9. Wartung, Sicherheit, Datenschutz
+
+- Update durch Hochladen einer Datei im Webinterface (MUSS).
+- Fernhilfe: Diagnoseseite mit Neustartgrund, Laufzeit, WLAN-Stärke, letztem Datenempfang und Version; Protokoll ohne Geheimnisse als Datei, die man verschicken kann (MUSS).
+- Webinterface mit Passwort, keine Portfreigabe ins Internet (MUSS). Vergessenes Webpasswort: Werkseinstellungen per Taster.
+- Zugangsdaten nie in Protokollen oder Sicherungen (MUSS). Verschlüsselte Ablage im Flash (SOLL).
+- Die betroffene Person muss wissen und zustimmen, dass ihr EcoFlow-Passwort auf dem Gerät liegt. Vor Weitergabe des Geräts auf Werkseinstellungen setzen.
+
+## 10. Tageswerte und Verläufe
+
+- Tageswerte aus der Leistung aufsummieren, alle 15 Minuten sichern, Tageswechsel um Mitternacht. Tage mit Datenlücken kennzeichnen (SOLL).
+- Netzbezug und Einspeisung aus der Summe aller drei Phasen bilden, nicht aus getrennten Phasenzählern, denn deutsche Stromzähler saldieren (SOLL).
+- Version 2: Tageskurve im Webinterface, Summen für 7 und 30 Tage, CSV-Export.
+
+## 11. Nicht im Umfang
+
+Schalten oder Steuern von Geräten, Zugriff von außerhalb, eigener Cloud-Dienst, App, Verkauf an Dritte.
+
+## 12. Abnahme
+
+| Test | Erwartung |
+|---|---|
+| Vergleich mit der EcoFlow-App über einen sonnigen Tag | Abweichung höchstens 5 % oder 20 W, bei ruhiger Last |
+| Router 30 Minuten aus | Verständliche Meldung, danach selbst wieder verbunden |
+| Stecker ziehen, auch während des Speicherns | Startet normal, Einstellungen erhalten |
+| Internet aus, WLAN an | Shelly-Wert läuft weiter |
+| Shelly aus / Stream offline | Nur die betroffenen Werte fehlen |
+| Falsches EcoFlow-Passwort | Klare Meldung, keine Login-Schleife |
+| Defektes Update einspielen | Rückfall auf die alte Version |
+| EcoFlow-App und ggf. Home Assistant parallel | Beide laufen ungestört |
+| Raum hell, dämmrig, dunkel | Dimmen und Abschalten ohne Flackern |
+| Ältere Testperson | Sagt in 5 Sekunden, ob die Sonne liefert und ob Strom gekauft wird |
+| Einrichtung mit Kurzanleitung | Unter 10 Minuten |
+| Dauerlauf 30 Tage | Anforderung S1 erfüllt |
+
+## 13. Vorgaben für die umsetzende KI
+
+### 13.1 Arbeitsweise
+
+- Keine Protokolldetails erfinden. Bei Unklarheit nachfragen oder am echten Gerät messen.
+- Nie behaupten, etwas sei getestet, wenn es nur geschrieben wurde.
+- PlatformIO, alle Bibliotheken auf feste Versionen. Lizenz prüfen, bevor Code oder Protobuf-Definitionen übernommen werden.
+- Auslesen, Berechnen und Anzeigen trennen. Parser und Berechnungen mit Tests am PC, gespeist aus echten, anonymisierten Nachrichten.
+- Demo-Modus mit simulierten Werten für Anzeige- und Fehlertests.
+
+### 13.2 Phasen
+
+| Phase | Ergebnis |
+|---|---|
+| 0 | Python-Skript am PC: Login, Daten dekodieren, mit App und Shelly vergleichen, Feldtabelle bestätigen |
+| 1 | Hardware mit LCD, Lichtsensor, Taster im Demo-Modus |
+| 2 | WLAN-Einrichtung, Webinterface, Speichern, Update mit Rückfall |
+| 3 | EcoFlow-Anbindung auf dem ESP32 |
+| 4 | Shelly und Berechnungen |
+| 5 | Fehlertests und Dauerlauf |
+| 6 | Zusatzseiten, Tageswerte, später Dashboards |
+
+### 13.3 Zu liefern
+
+Quellcode, Schaltplan, Stückliste, Anleitung zum Flashen, eine Seite Kurzanleitung in großer Schrift für die Nutzer und eine Wartungsanleitung mit Fehlercodes.
+
+### 13.4 Referenzen
+
+- HA-Integration tolwi/hassio-ecoflow-cloud: App-Zugang und Stream-Protokoll
+- Feldliste Stream Ultra (ioBroker)
+- Beschreibung von Login und Protobuf-Rahmen (anderes Gerät, gleicher Zugang)

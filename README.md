@@ -1,1 +1,76 @@
-# PV-Monitor-Ecoflow-Standalone
+# PV Monitor – EcoFlow Stream Ultra auf einem 4×20-LCD
+
+Kleines, eigenständiges Anzeigegerät (ESP32-C3 + 2004-LCD) für eine **EcoFlow Stream Ultra** – ohne
+Smart-Home-Zentrale, ohne eigenen Server. Einstecken und ablesen; optional Dashboard im Browser
+(`http://pvmonitor.local`). Daten kommen **über die EcoFlow-Cloud** (kein Bluetooth) und optional
+lokal von einem **Shelly 3EM** am Hausanschluss. Das Gerät **liest nur** – es schaltet und verstellt nichts.
+
+```
+Sonne:         642 W
+Haus:          310 W
+Akku:   87 %    lädt
+Netzbezug:       0 W
+```
+
+## Stand
+
+| Teil | Stand |
+|---|---|
+| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **35 PC-Tests grün** (mit Address-/UB-Sanitizer, Fuzzing) |
+| Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`), **noch nicht auf Hardware getestet** |
+| Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
+| EcoFlow-Protokoll | aus HA-Integration + ioBroker übernommen, **am echten Gerät noch zu bestätigen (Phase 0)** |
+
+Details und Abweichungen vom Lastenheft: [docs/Umsetzung_und_Abweichungen.md](docs/Umsetzung_und_Abweichungen.md)
+
+## Wichtigste Entscheidung: zwei EcoFlow-Zugänge
+
+1. **Offizielle Open API (empfohlen):** Access-/Secret-Key aus dem EcoFlow-Entwicklerportal. Kein Kontopasswort
+   auf dem Gerät, offizielle Schnittstelle, JSON über HTTPS.
+2. **App-Zugang (wie im Lastenheft):** E-Mail/Passwort → MQTT über TLS → Protobuf. Inoffiziell, kann sich ändern.
+
+Beide stecken hinter derselben austauschbaren Schnittstelle (`src/ecoflow_source.h`), dazu ein **Demo-Modus**.
+
+## Schnellstart
+
+```bash
+./test/native/run_tests.sh                 # Tests am PC
+pio run -e esp32c3_demo -t upload          # Hardware im Demo-Modus testen (Phase 1)
+pio run -e esp32c3 -t upload               # normale Firmware
+```
+
+Phase 0 (EcoFlow am PC prüfen):
+
+```bash
+pip install -r tools/phase0/requirements.txt
+python tools/phase0/ecoflow_probe.py openapi --sn BK11Z... --shelly 192.168.178.50
+python tools/phase0/ecoflow_probe.py app --sn BK11Z... --email ich@example.org --capture tools/phase0/captures
+```
+
+## Dokumentation
+
+| Dokument | Inhalt |
+|---|---|
+| [docs/Lastenheft.md](docs/Lastenheft.md) | ursprüngliche Anforderungen |
+| [docs/Schaltplan.md](docs/Schaltplan.md) | Verdrahtung, Pegelwandler, Dimmschaltung |
+| [docs/Stueckliste.md](docs/Stueckliste.md) | Bauteile |
+| [docs/Flashen.md](docs/Flashen.md) | Bauen, Flashen, Update, Tests |
+| [docs/Installation.md](docs/Installation.md) | Einrichtung beim Nutzer, Shelly-Prüfung, Vorzeichen |
+| [docs/Kurzanleitung.html](docs/Kurzanleitung.html) | eine Seite in großer Schrift für die Nutzer (ausdrucken) |
+| [docs/Wartungsanleitung.md](docs/Wartungsanleitung.md) | Fehlercodes E01–E14, Fernhilfe, Selbstheilung |
+| [docs/Protokoll.md](docs/Protokoll.md) | EcoFlow-/Shelly-Protokoll, Quellen, Herleitung der Vorzeichen |
+| [docs/Architektur.md](docs/Architektur.md) | Aufbau der Software |
+
+## Aufbau
+
+```
+lib/pvcore/        plattformunabhängige Logik (am PC getestet)
+src/               ESP32-spezifisch: Aufgaben, WLAN, Web, EcoFlow, Shelly, LCD, Speicher
+web/index.html     Webinterface (wird beim Build gzip-komprimiert eingebettet)
+test/native/       PC-Tests
+tools/phase0/      Python-Skript für Phase 0
+tools/fixtures/    Erzeugung der Testnachricht
+docs/              Dokumentation
+```
+
+Lizenz: MIT (siehe `LICENSE`), fremde Quellen siehe `NOTICE.md`.

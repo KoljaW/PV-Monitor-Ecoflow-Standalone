@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PV Monitor – Kurzanleitung</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 17pt; line-height: 1.35; color: #000; max-width: 180mm; margin: 0 auto; }
+  h1 { font-size: 28pt; margin: 0 0 6mm; }
+  h2 { font-size: 20pt; margin: 7mm 0 2mm; border-bottom: 2px solid #000; }
+  .lcd { font-family: "Courier New", monospace; font-size: 18pt; background: #dfe9c8; border: 3px solid #333; padding: 3mm 5mm; white-space: pre; display: inline-block; line-height: 1.25; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 1.5mm 2mm; vertical-align: top; border-bottom: 1px solid #999; }
+  td:first-child { font-weight: bold; white-space: nowrap; width: 36%; }
+  .small { font-size: 13pt; }
+</style>
+</head>
+<body>
+<h1>PV Monitor – so lesen Sie ihn ab</h1>
+
+<div class="lcd">Sonne:         642 W
+Haus:          310 W
+Akku:   87 %    lädt
+Netzbezug:       0 W</div>
+
+<h2>Was bedeuten die Zeilen?</h2>
+<table>
+<tr><td>Sonne</td><td>So viel Strom liefern die Solarmodule gerade.</td></tr>
+<tr><td>Haus</td><td>So viel Strom verbraucht die Wohnung gerade.</td></tr>
+<tr><td>Akku</td><td>Füllstand des Speichers. „lädt“ = er wird voller, „liefert“ = er gibt Strom ab.</td></tr>
+<tr><td>Netzbezug</td><td>So viel Strom wird gerade <b>gekauft</b>. 0 W ist am besten.</td></tr>
+<tr><td>Einspeisung</td><td>So viel Strom wird gerade ins Netz <b>abgegeben</b> (Sonne übrig).</td></tr>
+</table>
+
+<h2>Zeichen auf dem Display</h2>
+<table>
+<tr><td>⌛ Sanduhr</td><td>Der Wert ist etwas älter (über 1½ Minuten). Meist kommt gleich ein neuer.</td></tr>
+<tr><td>-- seit 14:32</td><td>Keine neuen Werte seit dieser Uhrzeit. Das Gerät versucht es selbst weiter.</td></tr>
+<tr><td>Display dunkel</td><td>Im dunklen Raum schaltet es sich ab. Taste drücken → 30 Sekunden an.</td></tr>
+</table>
+
+<h2>Die Taste</h2>
+<table>
+<tr><td>kurz drücken</td><td>Anzeige an / nächste Seite</td></tr>
+<tr><td>5 Sekunden halten</td><td>nur für die Einrichtung (zeigt Netzwerk-Daten)</td></tr>
+<tr><td>15 Sekunden halten</td><td>löscht alle Einstellungen – <b>bitte nicht</b></td></tr>
+</table>
+
+<h2>Wenn eine Meldung erscheint</h2>
+<table>
+<tr><td>Kein WLAN</td><td>Ist der Router an? Er braucht ein paar Minuten nach dem Einschalten. Danach geht es von selbst weiter.</td></tr>
+<tr><td>Keine Verbindung</td><td>Das Internet ist gestört. Nichts tun – das Gerät versucht es weiter.</td></tr>
+<tr><td>Akku meldet sich nicht</td><td>Ist der Stromspeicher eingeschaltet?</td></tr>
+<tr><td>Passwort prüfen</td><td>Bitte bei <b>________________</b> (Tel. ______________) melden.</td></tr>
+</table>
+
+<p class="small">Das Gerät liest nur ab und verstellt nichts. Den Stecker darf man jederzeit ziehen.
+Im Heimnetz zeigt die Seite <b>http://pvmonitor.local</b> weitere Werte (Webpasswort beim Einrichter).</p>
+</body>
+</html>

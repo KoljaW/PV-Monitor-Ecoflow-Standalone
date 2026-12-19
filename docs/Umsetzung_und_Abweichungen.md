@@ -1,0 +1,62 @@
+# Umsetzung des Lastenhefts: Stand, Abweichungen, offene Punkte
+
+Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = automatische Tests am PC ·
+**offen** = braucht echte Hardware/Anlage. **Nichts wurde bisher auf dem ESP32 oder an der Anlage getestet.**
+
+## Wichtige Entscheidungen / Abweichungen
+
+| Thema | Lastenheft | Umsetzung | Grund |
+|---|---|---|---|
+| EcoFlow-Zugang | App-Login (E-Mail/Passwort) | **Beides**: offizielle Open API (empfohlen) *und* App-Login, im Webinterface wählbar | Priorität 1 Sicherheit: Open API braucht kein Kontopasswort, ist offiziell und stabiler. Das Lastenheft wollte die Quelle ohnehin austauschbar. |
+| Open API Abfrage | – | HTTPS-Abfrage alle 15 s (einstellbar) statt MQTT | einfacher, robuster; 15 s reicht für die Anzeige |
+| Pegelwandler | „prüfen“ | **nötig** (BSS138-Modul) | PCF8574 bei 5 V braucht ≥ 3,5 V High; Adapter-Pull-ups legen 5 V an den nicht 5-V-festen ESP32-C3 |
+| Verschlüsselte Ablage | SOLL | AES-256-GCM im NVS mit gerätespezifischem Zufallsschlüssel | ehrlich: schützt vor Mitlesen in Sicherung/Protokoll/Standardwerkzeugen, nicht vor gezieltem Chip-Auslesen. Voller Schutz nur mit Flash-Verschlüsselung (eFuses, irreversibel) – dokumentiert, nicht aktiviert |
+| Kennzeichnung „alt“ | „als alt kennzeichnen“ | Sanduhr-Zeichen vor dem Wert | passt in 20 Spalten, in der Kurzanleitung erklärt |
+| Taster 5 s / 15 s | wie Lastenheft | Ab 5 s Countdown sichtbar; Loslassen zwischen 5 und 15 s öffnet Hotspot, bei 15 s Werkseinstellungen | |
+| Lux-Wert | „aktueller Lux-Wert“ | **ca.**-Lux aus LDR-Kennlinie | ein LDR misst keine echten Lux; Schwellen werden relativ eingestellt |
+| Neustart als letzte Rettung (S6) | – | nur wenn WLAN da, aber 60 min kein Verbindungsaufbau **und** Heimnetz (Shelly) antwortet nicht; bzw. Aufgabe hängt | reiner Internetausfall löst keinen Neustart aus |
+| Fehlstarts (S10) | 3 Fehlstarts → abgesicherter Modus | Zähler im RTC-Speicher (Panic/Watchdog), + Bootloader-Rollback | Stromausfälle zählen nicht als Fehlstart |
+| Sicherung | ohne Passwörter | zusätzlich ohne E-Mail; WLAN wird beim Wiederherstellen nie geändert | Aussperren vermeiden |
+| BOOT-Taste | – | dient nach dem Start als Ersatz-Taster | Bedienung auch bei defektem Taster |
+| Version 2 (Tageskurve) | später | Summen 7/30 Tage + CSV schon da; **Tageskurve fehlt** noch | |
+
+## Anforderungen
+
+| ID / Kapitel | Stand |
+|---|---|
+| 4.1 Login, MQTT-TLS, Protobuf, XOR, Teilmengen zusammenführen, Zeitstempel je Wert | umgesetzt, Parser PC-getestet (re-enkodierte Referenzdaten, Fuzzing), **offen: echtes Gerät** |
+| 4.1 nur `get` senden | umgesetzt, PC-getestet (Anforderung enthält keine Nutzdaten) |
+| 4.1 austauschbares Modul | umgesetzt (`EcoflowSource`: App, Open API, Demo) |
+| 4.2 Shelly lokal, Gen-Erkennung, Basic/Digest, mDNS-Suche, manuelle IP | umgesetzt, Parser/Digest PC-getestet, **offen: echter Shelly** |
+| 4.3 Vorzeichen, Netzquelle auto/Shelly/EcoFlow, Hausverbrauch, Glättung, Plausibilität | umgesetzt, PC-getestet |
+| 5.1–5.3 Seiten, Umlaute (A00/A02), nur Änderungen schreiben, Neu-Init, rechtsbündig, kW | umgesetzt, Seitenaufbau PC-getestet, **offen: echtes LCD** |
+| 5.4 alt (90 s / 15 s), „-- seit hh:mm“ (5 min / 60 s), Meldungen | umgesetzt, PC-getestet |
+| 6 Helligkeit, Hysterese, Dunkelabschaltung mit Wartezeit, Sensorausfall, Nachtzeit | umgesetzt, PC-getestet, **offen: Schaltung** |
+| 6 Taster kurz / 5 s / 15 s | umgesetzt, PC-getestet |
+| 7.1 Einrichtung mit Hotspot, Captive Portal, WLAN-Liste, Webpasswort, EcoFlow-Test, Shelly, Anzeige | umgesetzt, Oberfläche im Browser gegen Attrappe geprüft, **offen: am Gerät** |
+| 7.2 Übersicht, Einstellungen, Diagnose, Update, Sichern/Wiederherstellen | umgesetzt |
+| 7.3 endlos neu verbinden, Hotspot nach 5 min, schließen bei Rückkehr | umgesetzt |
+| S1 30 Tage Dauerlauf | **offen** (Phase 5). Vorkehrungen: keine dynamischen Strings in Dauerschleifen wo vermeidbar, Speicher-Minimum in Diagnose/Protokoll stündlich |
+| S2 selbst wieder betriebsbereit | umgesetzt (Backoff, Hotspot, Stufen) – **offen: Abnahmetest** |
+| S3 Watchdog, nichts blockiert | getrennte Aufgaben; UI hat Hardware-Watchdog 30 s |
+| S4 Backoff, 3 Login-Versuche | umgesetzt, PC-getestet |
+| S5 60 s / 3 min / 10 min | umgesetzt, PC-getestet |
+| S6 Neustart max. 1×/h, nie wegen Akku offline | umgesetzt, PC-getestet |
+| S7 Client-ID speichern | umgesetzt |
+| S8 Flash schonen | nur bei Änderung schreiben, Tageswerte alle 15 min |
+| S9 Stromausfall beim Speichern | NVS schreibt atomar je Schlüssel – **offen: Abnahmetest** |
+| S10 zwei Firmware-Plätze, Rückfall, abgesicherter Modus | umgesetzt (Bootloader mit Rollback im Core aktiv) – **offen: Test mit defektem Update** |
+| S11 TLS mit Zertifikatsbündel | umgesetzt (eingebautes Mozilla-Bündel), nie `setInsecure` |
+| S12 NTP + Sommerzeit, kein 49-Tage-Überlauf | umgesetzt (64-Bit-Zeitbasis `esp_timer`) |
+| S13 kaputte Daten verwerfen | umgesetzt, Fuzz-getestet (20 000 Zufallsnachrichten, ASan/UBSan) |
+| 9 Datenschutz, Zustimmung | Zustimmungs-Haken beim App-Login Pflicht; nichts Geheimes in Protokoll/Sicherung (PC-getestet für Sicherung) |
+| 10 Tageswerte, 15 min sichern, Mitternacht, Lücken, saldiert | umgesetzt, PC-getestet |
+
+## Offene Punkte für Phase 0 (bitte am echten Gerät)
+
+1. `ecoflow_probe.py` mit Open API **und** App-Zugang laufen lassen, mit der App vergleichen.
+2. Vorzeichen `powGetBpCms`, `gridConnectionPower`, `powGetSysGrid` bestätigen.
+3. Mit `--capture` echte, anonymisierte Nachrichten speichern und als Testdaten einchecken
+   (ersetzen die re-enkodierte Testnachricht `test/native/fixtures/stream_fixture.h`).
+4. Prüfen, ob die App und Home Assistant parallel ungestört laufen (eigene Client-ID → ja erwartet).
+5. Prüfen, ob die `latestQuotas`-Anforderung beantwortet wird (sonst reicht der periodische Upload alle ~2 s ebenfalls).
