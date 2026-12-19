@@ -187,6 +187,9 @@ for k, y in P.items():
 text(150, 472, "USB-C:", "pl", "middle")
 text(150, 490, "Netzteil 5 V, ≥ 1 A", "v", "middle")
 text(150, 506, "(CE, kurzes Kabel)", "v", "middle")
+A('<rect x="30" y="80" width="600" height="52" rx="6" fill="#eef6ff" stroke="#2b4a6f"/>')
+text(42, 100, "SDA/SCL bewusst auf GPIO6/GPIO7 (nicht GPIO8/9 wie auf vielen Pinout-Bildern):", "note")
+text(42, 120, "GPIO9 = BOOT-Taste, GPIO8 = blaue LED (beide Startpins). I²C geht an jedem Pin.", "note")
 text(170, 720, "BOOT-Taste (GPIO9) auf", "v", "middle")
 text(170, 734, "dem Board = Ersatz-Taster", "v", "middle")
 

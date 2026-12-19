@@ -59,6 +59,9 @@ text.pin{font-size:11px;fill:#555;stroke:none}
 <text x="150" y="472" class="pl" text-anchor="middle">USB-C:</text>
 <text x="150" y="490" class="v" text-anchor="middle">Netzteil 5 V, ≥ 1 A</text>
 <text x="150" y="506" class="v" text-anchor="middle">(CE, kurzes Kabel)</text>
+<rect x="30" y="80" width="600" height="52" rx="6" fill="#eef6ff" stroke="#2b4a6f"/>
+<text x="42" y="100" class="note" text-anchor="start">SDA/SCL bewusst auf GPIO6/GPIO7 (nicht GPIO8/9 wie auf vielen Pinout-Bildern):</text>
+<text x="42" y="120" class="note" text-anchor="start">GPIO9 = BOOT-Taste, GPIO8 = blaue LED (beide Startpins). I²C geht an jedem Pin.</text>
 <text x="170" y="720" class="v" text-anchor="middle">BOOT-Taste (GPIO9) auf</text>
 <text x="170" y="734" class="v" text-anchor="middle">dem Board = Ersatz-Taster</text>
 <polyline points="280,220 330,220 330,196" class="w"/>

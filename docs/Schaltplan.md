@@ -62,7 +62,13 @@ Die Textfassung unten enthält dieselben Verbindungen.
 | GPIO10 | Taster nach GND | interner Pull-up |
 | GPIO9 | (BOOT-Taste auf dem Board) | dient nach dem Start als Ersatz-Taster |
 
-Gemiedene Pins: GPIO2/8/9 (Startverhalten, GPIO8 = blaue LED), GPIO18/19 (USB), GPIO20/21 (serielle Konsole).
+Gemiedene Pins: GPIO2/8/9 (Startverhalten, GPIO8 = blaue LED, GPIO9 = BOOT-Taste), GPIO18/19 (USB), GPIO20/21 (serielle Konsole).
+
+**Hinweis zu Pinout-Bildern:** Dort steht oft „SDA = GPIO8, SCL = GPIO9“. Das ist nur die Arduino-Voreinstellung;
+der ESP32-C3 kann I²C auf jeden freien Pin legen. Hier bewusst **GPIO6/GPIO7**, weil GPIO9 an der BOOT-Taste hängt
+(ein Druck würde SCL kurzschließen) und GPIO8 die blaue LED treibt; beide sind außerdem Startpins.
+Lage am Board (USB-C oben): links Pin 2 = GPIO6, Pin 3 = GPIO7, Pin 6 = GPIO10; rechts Pin 1–3 = 5V/GND/3,3V,
+Pin 4 = GPIO4, Pin 5 = GPIO3.
 
 ## Warum ein Pegelwandler nötig ist (Prüfung aus dem Lastenheft)
 

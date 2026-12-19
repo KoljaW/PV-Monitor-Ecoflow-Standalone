@@ -153,6 +153,33 @@ Auf der Rückseite des LCD sitzt die kleine Platine mit dem Chip **PCF8574**. Si
    einen hellen Streifen mit „–“ – diese Seite an **GND**. Falsch herum kann ein Elko platzen.
 4. **C2 (100 nF, Keramik, ohne Polung)** ebenfalls zwischen 5 V und GND, möglichst nah an der Stelle, an der später das LCD angeschlossen wird.
 
+### 2.2b Wo welcher Pin am Board ist
+
+Board so hinlegen, dass die **USB-C-Buchse oben** ist und die Bauteile zu Ihnen zeigen:
+
+| Linke Reihe (von oben) | genutzt für | | Rechte Reihe (von oben) | genutzt für |
+|---|---|---|---|---|
+| GPIO5 | – | | **5V** | 5-V-Schiene |
+| **GPIO6** | **SDA** → Pegelwandler LV1 | | **GND** | GND-Schiene |
+| **GPIO7** | **SCL** → Pegelwandler LV2 | | **3,3V** | 3V3-Schiene |
+| GPIO8 | – (nicht benutzen) | | **GPIO4** | Beleuchtung (R1) |
+| GPIO9 | – (nicht benutzen) | | **GPIO3** | Lichtsensor „S“ |
+| **GPIO10** | **Taster** | | GPIO2 | – |
+| GPIO20 | – | | GPIO1 | – |
+| GPIO21 | – | | GPIO0 | – |
+
+> **Warum nicht GPIO8/GPIO9 für SDA/SCL, wie es auf vielen Pinout-Bildern steht?** Diese Beschriftung ist nur die
+> Arduino-Voreinstellung. Beim ESP32-C3 kann I²C auf **jeden** freien Pin gelegt werden. GPIO8 und GPIO9 sind
+> schlecht geeignet:
+> * **GPIO9** hängt an der **BOOT-Taste**: Ein Druck darauf würde die SCL-Leitung kurzschließen. Außerdem nutzt die
+>   Firmware die BOOT-Taste als Ersatz-Taster.
+> * **GPIO8** treibt auf dem Board die **blaue LED**. Sie belastet die Leitung und würde bei jedem Datenbit flackern.
+> * Beide sind **Startpins**: Ihr Pegel beim Einschalten entscheidet, ob der Chip normal startet oder auf ein Update
+>   wartet.
+>
+> GPIO6 und GPIO7 sind frei von all dem und liegen direkt nebeneinander. Die Firmware ist darauf eingestellt
+> (`src/pins.h`). Die Aufdrucke MISO/MOSI/SS auf dem Bild betreffen SPI, das hier nicht benutzt wird.
+
 ### 2.3 Pegelwandler (BSS138-Modul)
 
 Das Modul hat eine Seite **LV** (low voltage, 3,3 V) und eine Seite **HV** (high voltage, 5 V).
