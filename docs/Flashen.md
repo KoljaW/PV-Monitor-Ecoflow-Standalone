@@ -28,6 +28,13 @@ pio device monitor
 
 Wird der ESP nicht erkannt: BOOT-Taste halten, kurz RESET drücken, BOOT loslassen, erneut hochladen.
 
+Test des automatischen Rückfalls (Phase 2): `pio run -e esp32c3_absturztest` bauen (**nur bauen**) und die Datei
+`.pio/build/esp32c3_absturztest/firmware.bin` **ausschließlich über das Webinterface** einspielen. Sie stürzt 10 s nach
+dem Start ab; das Gerät muss von selbst zur vorherigen Version zurückkehren. **Nie per USB aufspielen** – dann gibt es
+keine alte Version, zu der es zurückkehren könnte (Abhilfe: normale Firmware per USB aufspielen).
+
+Ausführliche Schritt-für-Schritt-Anleitungen: [anleitung/README.md](anleitung/README.md).
+
 ## Updates über das Webinterface
 
 1. Bauen: `pio run -e esp32c3` → Datei `.pio/build/esp32c3/firmware.bin`

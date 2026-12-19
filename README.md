@@ -16,12 +16,17 @@ Netzbezug:       0 W
 
 | Teil | Stand |
 |---|---|
-| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **35 PC-Tests grün** (mit Address-/UB-Sanitizer, Fuzzing) |
-| Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`), **noch nicht auf Hardware getestet** |
+| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **36 PC-Tests grün** (mit Address-/UB-Sanitizer, Fuzzing) |
+| Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`, `esp32c3_absturztest`), **noch nicht auf Hardware getestet** |
 | Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
 | EcoFlow-Protokoll | aus HA-Integration + ioBroker übernommen, **am echten Gerät noch zu bestätigen (Phase 0)** |
 
 Details und Abweichungen vom Lastenheft: [docs/Umsetzung_und_Abweichungen.md](docs/Umsetzung_und_Abweichungen.md)
+
+## Schritt-für-Schritt-Anleitungen (hier anfangen)
+
+Für jede Phase gibt es eine ausführliche Anleitung mit allen Klicks, erwarteten Ausgaben und Lösungen:
+**[docs/anleitung/README.md](docs/anleitung/README.md)** – Vorbereitung am PC, Phase 0 bis 6, Protokollvorlage.
 
 ## Wichtigste Entscheidung: zwei EcoFlow-Zugänge
 
@@ -51,6 +56,7 @@ python tools/phase0/ecoflow_probe.py app --sn BK11Z... --email ich@example.org -
 
 | Dokument | Inhalt |
 |---|---|
+| [docs/anleitung/](docs/anleitung/README.md) | **Schritt-für-Schritt-Anleitungen je Phase** und Protokollvorlage |
 | [docs/Lastenheft.md](docs/Lastenheft.md) | ursprüngliche Anforderungen |
 | [docs/Schaltplan.md](docs/Schaltplan.md) | Verdrahtung, Pegelwandler, Dimmschaltung |
 | [docs/Stueckliste.md](docs/Stueckliste.md) | Bauteile |
@@ -69,6 +75,7 @@ src/               ESP32-spezifisch: Aufgaben, WLAN, Web, EcoFlow, Shelly, LCD, 
 web/index.html     Webinterface (wird beim Build gzip-komprimiert eingebettet)
 test/native/       PC-Tests
 tools/phase0/      Python-Skript für Phase 0
+tools/dauerlauf_monitor.py   Aufzeichnung für den 30-Tage-Dauerlauf (Phase 5)
 tools/fixtures/    Erzeugung der Testnachricht
 docs/              Dokumentation
 ```

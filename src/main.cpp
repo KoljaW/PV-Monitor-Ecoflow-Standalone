@@ -368,7 +368,9 @@ static void uiTask(void*) {
       ctx.message = msg;
       pv::PageId page = rotator.tick(dt, ctx.tipActive, msg);
       if (safe) page = pv::PageId::SafeMode;
-      else if (setupMode && (now < setupShowUntil || !cfg.wifiSsid[0] || apActive))
+      else if (setupMode && (now < setupShowUntil || (!cfg.demo && (!cfg.wifiSsid[0] || apActive)) ||
+                             (cfg.demo && !cfg.wifiSsid[0] && now < 60000)))
+        // Demo ohne WLAN: Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten), danach Demo-Werte
         page = pv::PageId::Setup;
       else if (apActive && page == pv::PageId::Main && msg == pv::E_WIFI)
         page = pv::PageId::Setup;  // nach Routertausch: Hotspot-Daten zeigen
@@ -400,6 +402,10 @@ static void uiTask(void*) {
       saveEnergy();
     }
 
+#ifdef PV_CRASH_TEST
+    // Absichtlich defekte Firmware für den Rückfall-Test (Phase 2): stürzt nach 10 s ab
+    if (now > 10000) abort();
+#endif
     // --- Stabiler Lauf: Fehlstartzähler zurücksetzen, Firmware bestätigen
     if (!g_validated && now > 60000) {
       rtcBootFails = 0;

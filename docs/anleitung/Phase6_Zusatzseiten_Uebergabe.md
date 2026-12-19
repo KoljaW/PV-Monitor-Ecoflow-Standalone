@@ -1,0 +1,174 @@
+# Phase 6 – Zusatzseiten, Tageswerte und Übergabe
+
+**Ziel:** Die gewünschten Zusatzseiten sind eingestellt, die Tageswerte (kWh) stimmen, und das Gerät ist beim Nutzer
+installiert und übergeben.
+
+**Voraussetzung:** [Phase 4](Phase4_Shelly_Berechnung.md) abgeschlossen. Die Teile A–C können Sie schon vor dem
+Dauerlauf (Phase 5, Teil I) erledigen, die Übergabe (Teil E) erst danach.
+
+---
+
+## Teil A: Zusatzseiten einschalten
+
+Werksseitig zeigt das LCD **nur die Standardseite** (Sonne, Haus, Akku, Netz) – so ist es für ältere Nutzer am
+einfachsten. Weitere Seiten können zugeschaltet werden:
+
+| Seite | Inhalt | Empfehlung |
+|---|---|---|
+| Heute (kWh) | Sonne heute, Verbrauch, Bezug, Einspeisung des laufenden Tages | sinnvoll, wenn die Nutzer sich für den Tag interessieren |
+| Großanzeige | **ein** Wert in großen Ziffern über alle 4 Zeilen (Sonne, Haus, Netz oder Akkustand) | für schlechte Augen / großen Abstand |
+| Tipp bei viel Sonne | „Viel Sonne! Jetzt waschen oder spülen lohnt sich.“ – erscheint **nur** bei Überschuss | sehr empfehlenswert |
+| Info | Uhrzeit, Datum, IP, WLAN-Stärke, Version, Fehlercodes | für Fernhilfe; muss nicht im Wechsel laufen |
+
+1. Webinterface → **Einstellungen → Anzeige**.
+2. Gewünschte Seiten anhaken.
+3. **Automatisch weiterblättern alle … Sekunden:**
+   * `0` = nicht blättern; der Nutzer wechselt die Seite mit **kurzem Tastendruck**, nach einiger Zeit kehrt die
+     Anzeige zur Standardseite zurück.
+   * z. B. `10` = alle 10 s die nächste Seite.
+   > Empfehlung für ältere Nutzer: **0** (ruhige Anzeige) und nur die Tipp-Seite zuschalten. Der Tipp erscheint
+   > dann bei Überschuss **von selbst**, im Wechsel mit der Standardseite (je 10 s), und verschwindet, wenn der
+   > Überschuss vorbei ist.
+4. **Großanzeige zeigt:** Wert auswählen (falls die Großanzeige an ist).
+5. **Akkuleistung auf der Standardseite (wenn Platz):** zeigt z. B. „Akku: 87% lädt 210W“ statt „Akku: 87 % lädt“.
+   Wird bei großen Zahlen automatisch weggelassen.
+6. **Tipp ab Überschuss (W)** (Standard 400 W) und **Tipp nach … Minuten Überschuss** (Standard 10): Der Tipp erscheint erst, wenn
+   der Überschuss so lange anhält – das verhindert, dass er bei jeder Wolke kommt und geht.
+7. **Speichern**.
+
+**Prüfen:**
+
+- [ ] Kurzer Tastendruck wechselt durch die eingeschalteten Seiten.
+- [ ] Großanzeige ist aus 2–3 m Entfernung lesbar.
+- [ ] Tipp-Seite: Zum Testen kurz **Tipp ab Überschuss** auf `50` und „Tipp nach … Minuten“ auf `1` stellen, bei Sonne
+      warten → Tipp erscheint im Wechsel mit der Standardseite. Danach **zurückstellen**!
+- [ ] Info-Seite zeigt Uhrzeit und „Fehler: keine“.
+
+---
+
+## Teil B: Tageswerte (kWh) prüfen
+
+Die Tageswerte werden aus den Leistungen aufaddiert (Leistung × Zeit) und um Mitternacht in die Liste der letzten Tage
+übernommen (31 Tage). Dafür muss die **Uhr** gestellt sein (Info-Seite / Diagnose zeigt die Uhrzeit; sonst Hinweis E08).
+
+1. Webinterface → **Tageswerte**.
+
+> **Erwartet:** Oben „Heute“ mit Sonne, Verbrauch, Bezug, Einspeisung in kWh; darunter „Letzte Tage“ (am ersten Tag
+> noch leer) sowie Summen für 7 und 30 Tage.
+
+2. **Abends vergleichen** (für mindestens 2 Tage):
+
+| Wert | Vergleich mit | Erwartung |
+|---|---|---|
+| Sonne heute | EcoFlow-App → Statistik/Energie → Solarertrag heute | ± 10 % |
+| Bezug / Einspeisung | Shelly-Oberfläche → Energie (Tageswerte) bzw. Stromzähler | ± 10 % |
+
+> Die Werte sind aus Momentwerten aufaddiert und deshalb **nicht** so genau wie ein Zähler. Fehlen Daten länger
+> (z. B. WLAN weg), markiert das Gerät den Tag mit einem `*` hinter „Sonne heute“.
+
+3. Am nächsten Morgen: **Letzte Tage** enthält den Vortag.
+4. **Als CSV herunterladen** → Datei `pv-monitor-tageswerte.csv` lässt sich mit Excel öffnen.
+
+Ergebnisse in die Protokollvorlage.
+
+---
+
+## Teil C: Kurzanleitung vorbereiten
+
+1. Die Datei `docs/Kurzanleitung.html` im Browser öffnen (Doppelklick im Explorer).
+2. **Strg+P** → Drucker wählen → drucken (eine Seite, große Schrift).
+3. Von Hand ergänzen: **Ihren Namen und Ihre Telefonnummer** für Fragen.
+4. Optional laminieren.
+
+> In der Kurzanleitung stehen **keine** Passwörter. Das Webpasswort behalten **Sie** (Einrichter) – z. B. in Ihrem
+> Passwort-Manager.
+
+---
+
+## Teil D: Vor dem Termin beim Nutzer
+
+- [ ] Phase 5 abgeschlossen (bzw. bewusst entschieden, den Dauerlauf beim Nutzer zu machen)
+- [ ] Neueste Firmware-Version aufgespielt
+- [ ] **Werkseinstellungen** am Gerät (Taster 15 s) – Ihre eigenen Zugangsdaten müssen weg
+- [ ] Beim Nutzer geklärt (telefonisch, vorab):
+  - [ ] **Zustimmung** zur Speicherung der Zugangsdaten auf dem Gerät
+  - [ ] Open-API-Schlüssel des Nutzers beantragt und erhalten (empfohlen) – oder App-Zugang mit Zustimmung
+  - [ ] WLAN-Name und -Passwort (2,4 GHz)
+  - [ ] Seriennummer der Stream (Hauptgerät)
+  - [ ] Shelly-IP (feste IP im Router) und -Passwort
+- [ ] Mitnehmen: Gerät, Netzteil + Kabel, Kurzanleitung, Laptop oder Handy, [Installation.md](../Installation.md),
+      Protokollvorlage
+
+> Den Phase-0-Test (Python-Skript) können Sie mit dem Konto des Nutzers vorab bei sich machen, wenn er Ihnen die
+> Schlüssel gibt – dann wissen Sie vorher, dass der Zugang funktioniert.
+
+---
+
+## Teil E: Installation beim Nutzer
+
+Folgen Sie [Installation.md](../Installation.md). Kurzfassung mit den Prüfungen:
+
+1. **Aufstellort** wählen: Steckdose in der Nähe, gutes WLAN (auf dem Handy am Ort mindestens 2 von 3 Balken),
+   Display auf Augenhöhe, Lichtsensor nicht direkt zu einer Lampe oder zum Fenster.
+2. Netzteil einstecken → Einrichtung über den Hotspot (wie Phase 2, Teil B):
+   WLAN → Webpasswort → EcoFlow (Zugang des Nutzers, Zustimmungshaken) → Shelly → Anzeige.
+3. **EcoFlow prüfen** (Phase 3, Teil C): Werte mit der App des Nutzers vergleichen.
+4. **Shelly am Hausanschluss prüfen** – das geht nur hier! Phase 4, **Teil C komplett**:
+   - [ ] Wasserkocher-Test: Netzbezug steigt um ca. 2 kW
+   - [ ] Richtung: Einspeisung negativ / „Einspeisung“ auf dem LCD
+   - [ ] Hausverbrauch: „Haus laut EcoFlow“ vs. „Haus berechnet“ verglichen, Einstellung gewählt
+5. **Helligkeit** am Aufstellort (Phase 5, Teil F): bei Tag und – wenn möglich – abends bei Lampenlicht.
+6. **Zusatzseiten** nach Wunsch des Nutzers (Teil A).
+7. **WLAN-Stärke** unter Diagnose → Gerät: besser als −75 dBm. Schlechter: anderen Platz wählen oder WLAN-Verstärker.
+8. **Sicherung herunterladen** (Diagnose → Sichern) und bei sich ablegen.
+
+---
+
+## Teil F: Übergabe an den Nutzer (5 Minuten)
+
+Erklären Sie **nur das Nötigste** – mit der Kurzanleitung in der Hand:
+
+1. „**Sonne**: so viel Strom machen die Solarmodule gerade.“
+2. „**Haus**: so viel verbrauchen Sie gerade.“
+3. „**Akku**: wie voll der Speicher ist, und ob er **lädt** oder **liefert**.“
+4. „**Netzbezug** heißt: Sie kaufen gerade Strom. **Einspeisung**: Sie geben Strom ab.“
+5. „Wenn **‚Viel Sonne! Jetzt waschen‘** erscheint: guter Zeitpunkt für Waschmaschine/Spülmaschine.“
+6. „Das **Sanduhr-Zeichen** heißt: Wert ist etwas älter. ‚**--**‘ heißt: gerade kein Wert.“
+7. „Steht eine **Meldung** auf dem Display (z. B. ‚Kein WLAN‘): erst den Router prüfen. Das Gerät versucht selbst
+   weiter. Hilft das nicht: mich anrufen.“
+8. „Die **Taste** kurz drücken: Anzeige an / nächste Seite. **Nicht** lange gedrückt halten.“
+9. „Nachts geht die Anzeige aus, wenn es dunkel ist – das ist richtig.“
+
+Lassen Sie den Nutzer zum Schluss selbst sagen, ob gerade die Sonne liefert und ob Strom gekauft wird (wie Phase 5,
+Teil G).
+
+---
+
+## Teil G: Nach der Übergabe
+
+* **Erster Anruf nach 1–2 Tagen:** Läuft alles? Ist die Helligkeit angenehm? Kommt der Tipp zu oft/zu selten?
+* **Fernhilfe:** Nutzer öffnet `http://pvmonitor.local` → Sie geben das Webpasswort durch oder sind vor Ort.
+  Protokoll herunterladen lassen (Diagnose → Fernhilfe) – enthält keine Passwörter. Fehlercodes:
+  [Wartungsanleitung](../Wartungsanleitung.md).
+* **Updates:** Neue `firmware.bin` per Webinterface (Phase 2, Teil G2) – bei einem Besuch oder per Fernhilfe.
+* **Weitergabe/Entsorgung des Geräts:** vorher **Werkseinstellungen** (Taster 15 s).
+
+> **Dashboards** (Lastenheft Phase 6 „später“) sind noch nicht umgesetzt. Die Tageswerte lassen sich bis dahin als
+> CSV herunterladen.
+
+---
+
+## Abschluss-Checkliste Phase 6
+
+- [ ] Zusatzseiten nach Wunsch eingestellt und geprüft
+- [ ] Tageswerte an 2 Tagen mit App/Shelly verglichen, Vortag erscheint in der Liste
+- [ ] Kurzanleitung gedruckt, Telefonnummer eingetragen
+- [ ] Gerät vor dem Termin auf Werkseinstellungen gesetzt
+- [ ] Beim Nutzer: Zustimmung eingeholt, eingerichtet, EcoFlow und Shelly am Hausanschluss geprüft
+- [ ] Hausverbrauch-Einstellung gewählt und notiert
+- [ ] Helligkeit am Aufstellort passt, WLAN besser als −75 dBm
+- [ ] Sicherung beim Einrichter abgelegt
+- [ ] Übergabe: Nutzer kann Sonne / Netzbezug selbst ablesen
+- [ ] Protokollvorlage vollständig
+
+**Fertig!** 🎉

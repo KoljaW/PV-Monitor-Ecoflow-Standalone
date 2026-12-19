@@ -418,6 +418,10 @@ PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   } else if (rotS_ > 0 && t_ >= rotS_) {
     next(tipActive);
     manualHoldS_ = 0;
+  } else if (rotS_ == 0 && enabled(PageId::Tip, tipActive) && t_ >= 10) {
+    // Ohne Durchblättern erscheint der Tipp trotzdem von selbst: je 10 s im Wechsel mit der Standardseite
+    cur_ = cur_ == PageId::Tip ? PageId::Main : PageId::Tip;
+    t_ = 0;
   }
   if (msg != E_NONE) {
     msgT_ += dtS;

@@ -401,6 +401,24 @@ TEST(message_priority_and_rotation) {
   CHECK(r.tick(1, false, E_WIFI) == PageId::Message);
 }
 
+TEST(page_rotator_tip_shows_without_rotation) {
+  PageRotator r;
+  r.configure((1 << 0) | (1 << 3), 0);  // Standardseite + Tipp, kein Durchblättern
+  for (int i = 0; i < 30; ++i) CHECK(r.tick(1, false, E_NONE) == PageId::Main);  // kein Überschuss: nie Tipp
+  bool sawTip = false, sawMain = false;
+  for (int i = 0; i < 30; ++i) {
+    PageId p = r.tick(1, true, E_NONE);
+    sawTip |= p == PageId::Tip;
+    sawMain |= p == PageId::Main;
+  }
+  CHECK(sawTip);
+  CHECK(sawMain);  // im Wechsel, nicht dauerhaft
+  r.tick(1, true, E_NONE);
+  CHECK(r.tick(1, false, E_NONE) == PageId::Main);  // Überschuss vorbei: sofort Standardseite
+  r.configure(1, 0);  // Tipp-Seite nicht eingeschaltet
+  for (int i = 0; i < 30; ++i) CHECK(r.tick(1, true, E_NONE) == PageId::Main);
+}
+
 // ----------------------------------------------------------------- Helligkeit
 TEST(brightness_dark_off_with_delay_and_wake) {
   BrightnessSettings s;
