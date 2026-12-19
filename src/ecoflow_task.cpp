@@ -1,0 +1,105 @@
+// EcoFlow-Aufgabe: wählt die Quelle nach Einstellung und lässt sie laufen.
+#include <esp_task_wdt.h>
+
+#include "ecoflow_source.h"
+#include "logger.h"
+
+void efSetState(SrcState st, const char* detail) {
+  StateLock l;
+  if (g.ef.state != st || strcmp(g.ef.detail, detail) != 0) {
+    g.ef.state = st;
+    strncpy(g.ef.detail, detail, sizeof g.ef.detail - 1);
+    g.ef.detail[sizeof g.ef.detail - 1] = 0;
+  }
+}
+
+void efApplyUpdates(const pv::EcoflowParseResult& r) {
+  uint64_t now = nowMs();
+  time_t wc = wallClock();
+  StateLock l;
+  if (r.malformed) {
+    g.ef.badMessages++;
+    return;
+  }
+  g.ef.messages++;
+  if (r.offlineHint) g.ef.deviceOffline = true;
+  if (r.count == 0) return;
+  for (int i = 0; i < r.count; ++i) g.ds.set(r.updates[i].field, r.updates[i].value, now, wc);
+  g.ef.lastDataMs = now;
+  g.ef.lastDataEpoch = wc;
+  g.ef.deviceOffline = false;
+  g.ef.state = SrcState::Online;
+  g.ef.detail[0] = 0;
+}
+
+bool wifiUp() {
+  StateLock l;
+  return g.staConnected;
+}
+
+// Kennung der EcoFlow-relevanten Einstellungen: nur deren Änderung verbindet neu
+static uint32_t efConfigHash(const pv::Settings& c, bool safe) {
+  uint32_t h = 2166136261u;
+  auto mix = [&h](const void* d, size_t n) {
+    const uint8_t* p = static_cast<const uint8_t*>(d);
+    for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 16777619u;
+  };
+  mix(&c.efMode, sizeof c.efMode);
+  mix(&c.demo, sizeof c.demo);
+  mix(c.efEmail, strlen(c.efEmail));
+  mix(c.efPassword, strlen(c.efPassword));
+  mix(c.efAccessKey, strlen(c.efAccessKey));
+  mix(c.efSecretKey, strlen(c.efSecretKey));
+  mix(c.efSn, strlen(c.efSn));
+  mix(c.efApiHost, strlen(c.efApiHost));
+  mix(&safe, sizeof safe);
+  return h;
+}
+
+static void ecoflowTask(void*) {
+  EcoflowSource* src = nullptr;
+  uint32_t seenGen = UINT32_MAX, curHash = 0;
+  bool first = true;
+  pv::Settings cfg;
+  for (;;) {
+    g.hbEf = nowMs();
+    bool force = false, safe = false;
+    {
+      StateLock l;
+      if (g.cfgGen != seenGen) {
+        seenGen = g.cfgGen;
+        cfg = g.cfg;
+      }
+      if (g.reqEfReconnect) {
+        g.reqEfReconnect = false;
+        force = true;
+      }
+      safe = g.safeMode;
+    }
+    uint32_t h = efConfigHash(cfg, safe);
+    if (first || force || h != curHash) {
+      first = false;
+      curHash = h;
+      if (src) {
+        src->stop();
+        delete src;
+        src = nullptr;
+      }
+      {
+        StateLock l;
+        g.ef = SourceStatus();
+        for (int f = 0; f <= static_cast<int>(pv::Field::EfWifiRssi); ++f) g.ds.clear(static_cast<pv::Field>(f));
+      }
+      if (safe) src = nullptr;
+      else if (cfg.demo) src = createDemoSource();
+      else if (cfg.efMode == pv::EcoflowMode::AppLogin) src = createAppSource();
+      else if (cfg.efMode == pv::EcoflowMode::OpenApi) src = createOpenApiSource();
+      if (src) LOGI("ecoflw", "Quelle: %s", src->name());
+      else efSetState(SrcState::Off, safe ? "abgesicherter Modus" : "nicht eingerichtet");
+    }
+    if (src) src->loop(cfg);
+    vTaskDelay(pdMS_TO_TICKS(src ? 20 : 500));
+  }
+}
+
+void startEcoflowTask() { xTaskCreate(ecoflowTask, "ecoflow", 10240, nullptr, 1, nullptr); }

@@ -1,0 +1,707 @@
+// PC-Tests der Kernlogik (lib/pvcore). Start: test/native/run_tests.sh
+#include <cstdlib>
+#include <ctime>
+#include <string>
+
+#include "api_parsers.h"
+#include "brightness.h"
+#include "calc.h"
+#include "control.h"
+#include "ecoflow_proto.h"
+#include "energy.h"
+#include "fixtures/stream_fixture.h"
+#include "lcd_screen.h"
+#include "pages.h"
+#include "pb_reader.h"
+#include "settings_json.h"
+#include "sha256.h"
+#include "tinytest.h"
+
+using namespace pv;
+
+static std::string row(const LcdScreen& s, int r) {
+  char b[21];
+  s.rowDebug(r, b);
+  return b;
+}
+
+// ----------------------------------------------------------------- Protobuf
+TEST(pb_reader_varint_and_truncation) {
+  const uint8_t ok[] = {0x08, 0x96, 0x01, 0x12, 0x02, 'h', 'i'};
+  PbReader r(ok, sizeof ok);
+  PbField f;
+  CHECK(r.next(f));
+  CHECK(f.number == 1 && f.varint == 150);
+  CHECK(r.next(f));
+  CHECK(f.number == 2 && f.len == 2 && f.data[0] == 'h');
+  CHECK(!r.next(f));
+  CHECK(r.ok());
+  const uint8_t bad[] = {0x12, 0x05, 'h', 'i'};  // Länge zeigt über das Ende
+  PbReader r2(bad, sizeof bad);
+  CHECK(!r2.next(f));
+  CHECK(!r2.ok());
+}
+
+TEST(ecoflow_display_property_with_xor) {
+  EcoflowParseResult res;
+  parseEcoflowPayload(kStreamDisplayXor, sizeof kStreamDisplayXor, res);
+  CHECK(!res.malformed);
+  CHECK(res.frames == 1 && res.knownFrames == 1);
+  float v;
+  CHECK(res.has(Field::EfPvSum, &v));
+  CHECK_NEAR(v, 142.0, 0.01);
+  CHECK(res.has(Field::EfCmsBattSoc, &v));
+  CHECK_NEAR(v, 8.0, 0.01);
+  CHECK(res.has(Field::EfBattPower, &v));
+  CHECK_NEAR(v, 30.7246, 0.001);
+  CHECK(res.has(Field::EfChgDsgState, &v));
+  CHECK_NEAR(v, 2, 0);
+  CHECK(res.has(Field::EfGridConn, &v));
+  CHECK_NEAR(v, 108.2754, 0.001);
+  CHECK(res.has(Field::EfSysLoad, &v));
+  CHECK_NEAR(v, 111.2754, 0.001);
+  CHECK(res.has(Field::EfPv2, &v));
+  CHECK_NEAR(v, 72.065, 0.001);
+  CHECK(res.has(Field::EfPv3, &v));
+  CHECK(res.has(Field::EfMasterState, &v));
+  CHECK_NEAR(v, 1, 0);
+}
+
+TEST(ecoflow_two_frames_and_bms) {
+  EcoflowParseResult res;
+  parseEcoflowPayload(kStreamTwoFrames, sizeof kStreamTwoFrames, res);
+  CHECK(!res.malformed);
+  CHECK(res.frames == 2);
+  float v;
+  CHECK(res.has(Field::EfBmsBattSoc, &v));
+  CHECK_NEAR(v, 9, 0);  // aus dem BMS-Herzschlag (späterer Rahmen gewinnt)
+}
+
+TEST(ecoflow_unknown_cmd_is_ignored) {
+  EcoflowParseResult res;
+  parseEcoflowPayload(kStreamUnknownCmd, sizeof kStreamUnknownCmd, res);
+  CHECK(!res.malformed);
+  CHECK(res.count == 0);
+  CHECK(res.unknownFrames == 1);
+}
+
+TEST(ecoflow_truncated_payload_rejected_entirely) {
+  for (size_t cut = 1; cut < sizeof kStreamDisplayXor; ++cut) {
+    EcoflowParseResult res;
+    parseEcoflowPayload(kStreamDisplayXor, cut, res);
+    // Abgeschnitten: entweder als kaputt erkannt oder (falls an Feldgrenze) ohne falsche Werte
+    if (!res.malformed) {
+      float v;
+      if (res.has(Field::EfPvSum, &v)) CHECK_NEAR(v, 142.0, 0.01);
+    } else {
+      CHECK(res.count == 0);
+    }
+  }
+}
+
+TEST(ecoflow_random_garbage_never_crashes) {
+  std::srand(42);
+  uint8_t buf[512];
+  for (int i = 0; i < 20000; ++i) {
+    size_t n = 1 + std::rand() % sizeof buf;
+    for (size_t k = 0; k < n; ++k) buf[k] = static_cast<uint8_t>(std::rand());
+    EcoflowParseResult res;
+    parseEcoflowPayload(buf, n, res);
+    for (int k = 0; k < res.count; ++k) CHECK(std::isfinite(res.updates[k].value));
+  }
+  // zusätzlich: Bitfehler in der echten Struktur
+  uint8_t m[sizeof kStreamDisplayXor];
+  for (size_t pos = 0; pos < sizeof m; ++pos) {
+    std::memcpy(m, kStreamDisplayXor, sizeof m);
+    m[pos] ^= 0x5A;
+    EcoflowParseResult res;
+    parseEcoflowPayload(m, sizeof m, res);
+  }
+}
+
+TEST(latest_quotas_request_is_get_only) {
+  uint8_t buf[64];
+  size_t n = buildLatestQuotasRequest(buf, sizeof buf, 4242);
+  CHECK(n > 0);
+  PbReader r(buf, n);
+  PbField f;
+  CHECK(r.next(f));
+  CHECK(f.number == 1 && f.type == WireType::LengthDelimited);
+  PbReader h(f.data, f.len);
+  PbField g;
+  int src = -1, dest = -1, seq = -1;
+  bool hasPdata = false, hasCmd = false;
+  while (h.next(g)) {
+    if (g.number == 2) src = g.asInt32();
+    if (g.number == 3) dest = g.asInt32();
+    if (g.number == 14) seq = g.asInt32();
+    if (g.number == 1) hasPdata = true;
+    if (g.number == 8 || g.number == 9) hasCmd = true;
+  }
+  CHECK(src == 32 && dest == 32 && seq == 4242);
+  CHECK(!hasPdata);  // keine Nutzdaten -> kein Stellbefehl möglich
+  CHECK(!hasCmd);
+  CHECK(buildLatestQuotasRequest(buf, 4, 1) == 0);
+}
+
+// ----------------------------------------------------------------- Rechnen
+static void feedFixture(DataStore& ds, uint64_t now, time_t epoch) {
+  EcoflowParseResult res;
+  parseEcoflowPayload(kStreamDisplayXor, sizeof kStreamDisplayXor, res);
+  for (int i = 0; i < res.count; ++i) ds.set(res.updates[i].field, res.updates[i].value, now, epoch);
+}
+
+TEST(calc_signs_from_reference_data) {
+  DataStore ds;
+  feedFixture(ds, 1000, 1700000000);
+  CalcSettings s;
+  s.smoothing = 0;
+  Calculator c;
+  Model m = c.compute(ds, s, 2000, 1);
+  CHECK(m.sun.fresh == Fresh::Ok);
+  CHECK_NEAR(m.sun.w, 142, 0.5);
+  CHECK(m.battDir == BattDir::Charging);
+  CHECK(m.battPower.w > 0);
+  CHECK_NEAR(m.soc.w, 8, 0.01);
+  CHECK_NEAR(m.stream.w, 108.3, 0.1);
+  // Ohne Shelly: Netz von EcoFlow, Haus von EcoFlow
+  CHECK(m.grid.origin == Origin::Ecoflow);
+  CHECK_NEAR(m.house.w, 111.3, 0.1);
+  CHECK(!m.efSlave);
+}
+
+TEST(calc_grid_prefers_fresh_shelly_and_house_calculated) {
+  DataStore ds;
+  feedFixture(ds, 1000, 1700000000);
+  ds.set(Field::ShellyGrid, -250, 5000, 1700000004);  // Einspeisung
+  CalcSettings s;
+  s.smoothing = 0;
+  s.houseMode = HouseMode::Calculated;
+  Calculator c;
+  Model m = c.compute(ds, s, 6000, 1);
+  CHECK(m.grid.origin == Origin::Shelly);
+  CHECK_NEAR(m.grid.w, -250, 0.01);
+  // Haus = Netz + Stream = -250 + 108 = -142 -> unplausibel -> nicht anzeigen
+  CHECK(m.house.fresh == Fresh::Missing);
+  ds.set(Field::ShellyGrid, 40, 7000, 1700000006);
+  m = c.compute(ds, s, 7000, 1);
+  CHECK_NEAR(m.house.w, 148.3, 0.1);
+  CHECK(m.house.origin == Origin::Calculated);
+  // Leicht negativ (Zeitversatz) -> 0
+  ds.set(Field::ShellyGrid, -120, 8000, 1700000007);
+  m = c.compute(ds, s, 8000, 1);
+  CHECK(m.house.shown());
+  CHECK_NEAR(m.house.w, 0, 0.01);
+  // Shelly falsch herum eingebaut -> Umkehrung
+  s.invertShelly = true;
+  m = c.compute(ds, s, 8000, 1);
+  CHECK_NEAR(m.grid.w, 120, 0.01);
+}
+
+TEST(calc_staleness_levels) {
+  DataStore ds;
+  feedFixture(ds, 0, 1700000000);
+  CalcSettings s;
+  Calculator c;
+  CHECK(c.compute(ds, s, 89000, 1).sun.fresh == Fresh::Ok);
+  CHECK(c.compute(ds, s, 91000, 1).sun.fresh == Fresh::Old);
+  Model m = c.compute(ds, s, 301000, 1);
+  CHECK(m.sun.fresh == Fresh::Missing);
+  CHECK(m.sun.lastEpoch == 1700000000);
+  ds.set(Field::ShellyGrid, 100, 301000, 1700000300);
+  s.gridSource = GridSource::ShellyOnly;
+  CHECK(c.compute(ds, s, 316500, 1).grid.fresh == Fresh::Old);     // > 15 s
+  CHECK(c.compute(ds, s, 362000, 1).grid.fresh == Fresh::Missing); // > 60 s
+}
+
+TEST(calc_soc_fallback_when_cms_zero) {
+  DataStore ds;
+  ds.set(Field::EfCmsBattSoc, 0, 0, 0);
+  ds.set(Field::EfBmsBattSoc, 55, 0, 0);
+  CalcSettings s;
+  Calculator c;
+  CHECK_NEAR(c.compute(ds, s, 1000, 1).soc.w, 55, 0.01);
+}
+
+TEST(calc_smoothing_and_jump) {
+  DataStore ds;
+  CalcSettings s;
+  s.smoothing = 0.5f;
+  Calculator c;
+  ds.set(Field::EfPvSum, 100, 0, 0);
+  c.compute(ds, s, 0, 1);
+  ds.set(Field::EfPvSum, 140, 1000, 0);
+  CHECK_NEAR(c.compute(ds, s, 1000, 1).sun.w, 120, 0.01);
+  ds.set(Field::EfPvSum, 2000, 2000, 0);  // großer Sprung -> sofort
+  CHECK_NEAR(c.compute(ds, s, 2000, 1).sun.w, 2000, 0.01);
+}
+
+// ----------------------------------------------------------------- Energie
+TEST(energy_integration_and_day_change) {
+  EnergyCounter e;
+  Model m;
+  m.sun = {1000, Fresh::Ok, Origin::Ecoflow, 0};
+  m.house = {500, Fresh::Ok, Origin::Ecoflow, 0};
+  m.grid = {-300, Fresh::Ok, Origin::Shelly, 0};
+  DayTotals fin;
+  CHECK(!e.tick(m, 20261218, 1, &fin));
+  for (int i = 0; i < 3599; ++i) e.tick(m, 20261218, 1, &fin);
+  CHECK_NEAR(e.today().sunWh, 1000, 0.5);
+  CHECK_NEAR(e.today().exportWh, 300, 0.2);
+  CHECK_NEAR(e.today().importWh, 0, 0.01);
+  CHECK(e.today().hasGap());  // nicht ab Mitternacht gezählt
+  CHECK(e.tick(m, 20261219, 1, &fin));
+  CHECK(fin.date == 20261218);
+  CHECK(e.today().date == 20261219);
+  CHECK(!e.today().hasGap());
+  m.grid.fresh = Fresh::Missing;
+  for (int i = 0; i < 400; ++i) e.tick(m, 20261219, 1, &fin);
+  CHECK(e.today().gapMin >= 6);
+  CHECK(e.today().hasGap());
+}
+
+TEST(energy_history_sum) {
+  DayHistory h;
+  for (int i = 0; i < 40; ++i) {
+    DayTotals d;
+    d.date = 20260101 + i;
+    d.sunWh = 1000;
+    h.push(d);
+  }
+  CHECK(h.count == DayHistory::kDays);
+  CHECK(h.days[0].date == 20260140);
+  CHECK_NEAR(h.sum(7).sunWh, 7000, 0.1);
+}
+
+TEST(surplus_tip) {
+  SurplusTip t;
+  Model m;
+  m.grid = {-600, Fresh::Ok, Origin::Shelly, 0};
+  for (int i = 0; i < 599; ++i) t.update(m, 400, 10, 1);
+  CHECK(!t.active());
+  t.update(m, 400, 10, 2);
+  CHECK(t.active());
+  m.grid.w = 100;
+  for (int i = 0; i < 200; ++i) t.update(m, 400, 10, 1);
+  CHECK(t.active());  // kurze Wolke: bleibt
+  for (int i = 0; i < 200; ++i) t.update(m, 400, 10, 1);
+  CHECK(!t.active());
+}
+
+// ----------------------------------------------------------------- LCD
+TEST(format_power_and_energy) {
+  char b[16];
+  formatPower(642.4f, b, sizeof b);
+  CHECK_STR(b, "642 W");
+  formatPower(-999.4f, b, sizeof b);
+  CHECK_STR(b, "999 W");
+  formatPower(999.6f, b, sizeof b);
+  CHECK_STR(b, "1,00 kW");
+  formatPower(1234, b, sizeof b);
+  CHECK_STR(b, "1,23 kW");
+  formatPower(12345, b, sizeof b);
+  CHECK_STR(b, "12,3 kW");
+  formatEnergy(3249, b, sizeof b);
+  CHECK_STR(b, "3,2 kWh");
+  formatEnergy(0, b, sizeof b);
+  CHECK_STR(b, "0,0 kWh");
+}
+
+TEST(lcd_umlauts_a00_and_a02) {
+  LcdScreen s(LcdRom::A00);
+  s.print(0, 0, "lädt Überschuss ß");
+  CHECK(s.code(0, 1) == 0xE1);
+  CHECK(s.code(0, 5) == 0);  // Ü -> eigenes Zeichen 0
+  CHECK(s.glyphCount() == 1);
+  CHECK(s.code(0, 16) == 0xE2);
+  LcdScreen t(LcdRom::A02);
+  t.print(0, 0, "Ü");
+  CHECK(t.code(0, 0) == 0xDC);
+  CHECK(t.glyphCount() == 0);
+  // ungültiges UTF-8 darf nicht abstürzen
+  t.print(1, 0, "\xC3");
+  CHECK(t.code(1, 0) == '?');
+}
+
+TEST(main_page_matches_spec_layout) {
+  UiContext c;
+  c.model.sun = {642, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.house = {310, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.soc = {87, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.battDir = BattDir::Charging;
+  c.model.battPower = {200, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.grid = {0, Fresh::Ok, Origin::Shelly, 0};
+  LcdScreen s;
+  renderPage(PageId::Main, c, s);
+  CHECK_STR(row(s, 0).c_str(), "Sonne:         642 W");
+  CHECK_STR(row(s, 1).c_str(), "Haus:          310 W");
+  CHECK_STR(row(s, 2).c_str(), "Akku:   87 %    ladt");
+  CHECK_STR(row(s, 3).c_str(), "Netzbezug:       0 W");
+  c.model.grid.w = -1530;
+  renderPage(PageId::Main, c, s);
+  CHECK_STR(row(s, 3).c_str(), "Einspeisung: 1,53 kW");
+  c.showBattPower = true;
+  c.model.battDir = BattDir::Discharging;
+  renderPage(PageId::Main, c, s);
+  CHECK_STR(row(s, 2).c_str(), "Akku:   87 % liefert");  // passt nicht -> ohne Leistung
+  c.model.battDir = BattDir::Charging;
+  renderPage(PageId::Main, c, s);
+  CHECK_STR(row(s, 2).c_str(), "Akku: 87% ladt 200W ");
+}
+
+TEST(main_page_old_and_missing_values) {
+  UiContext c;
+  c.model.sun = {642, Fresh::Old, Origin::Ecoflow, 0};
+  time_t t = 1700000000;
+  struct tm tmv;
+  localtime_r(&t, &tmv);
+  c.model.house = {0, Fresh::Missing, Origin::Ecoflow, t};
+  LcdScreen s;
+  renderPage(PageId::Main, c, s);
+  CHECK(s.code(0, 13) < 8);  // Sanduhr vor dem alten Wert
+  char exp[21];
+  std::snprintf(exp, sizeof exp, "Haus:  -- seit %02d:%02d", tmv.tm_hour, tmv.tm_min);
+  CHECK_STR(row(s, 1).c_str(), exp);
+  CHECK_STR(row(s, 2).c_str(), "Akku:             --");
+}
+
+TEST(big_page_and_info_page) {
+  UiContext c;
+  c.model.sun = {1234, Fresh::Ok, Origin::Ecoflow, 0};
+  LcdScreen s;
+  renderPage(PageId::Big, c, s);
+  CHECK(s.glyphCount() >= 2);
+  CHECK(row(s, 3).find("kW") != std::string::npos);
+  CHECK(row(s, 0).find("Sonne") != std::string::npos);
+  c.errorMask = (1u << E_SHELLY) | (1u << E_TIME);
+  std::strcpy(c.ip, "192.168.178.45");
+  std::strcpy(c.version, "1.0.0");
+  c.rssi = -61;
+  renderPage(PageId::Info, c, s);
+  CHECK_STR(row(s, 1).c_str(), "IP 192.168.178.45   ");
+  CHECK_STR(row(s, 3).c_str(), "Fehler: E05 E08     ");
+}
+
+TEST(message_priority_and_rotation) {
+  CHECK(primaryMessage((1u << E_SHELLY)) == E_NONE);
+  CHECK(primaryMessage((1u << E_SHELLY) | (1u << E_CLOUD)) == E_CLOUD);
+  CHECK(primaryMessage((1u << E_CLOUD) | (1u << E_WIFI)) == E_WIFI);
+  PageRotator r;
+  r.configure(1, 0);  // nur Standardseite
+  CHECK(r.tick(1, false, E_NONE) == PageId::Main);
+  r.next(false);
+  CHECK(r.current() == PageId::Main);
+  r.configure((1 << 0) | (1 << 1) | (1 << 4), 0);
+  r.next(false);
+  CHECK(r.current() == PageId::Today);
+  r.next(false);
+  CHECK(r.current() == PageId::Info);  // Tipp ohne Überschuss übersprungen
+  for (int i = 0; i < 121; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() == PageId::Main);  // nach 2 min zurück
+  CHECK(r.tick(1, false, E_WIFI) == PageId::Message);
+}
+
+// ----------------------------------------------------------------- Helligkeit
+TEST(brightness_dark_off_with_delay_and_wake) {
+  BrightnessSettings s;
+  s.darkDelayS = 10;
+  BrightnessController b;
+  BrightnessOut o;
+  // hell: ca. 1,6 V
+  for (int i = 0; i < 100; ++i) o = b.update(1600, 0.1f, s, false, false);
+  CHECK(o.displayOn);
+  CHECK(o.pwmPct > s.minPct);
+  CHECK(!o.sensorFault);
+  // stockdunkel: 30 mV
+  for (int i = 0; i < 50; ++i) o = b.update(30, 0.1f, s, false, false);
+  CHECK(o.displayOn);  // kurzer Schatten: noch an
+  for (int i = 0; i < 200; ++i) o = b.update(30, 0.1f, s, false, false);
+  CHECK(o.pwmPct == 0);
+  CHECK(!o.displayOn);
+  o = b.update(30, 0.1f, s, true, false);  // Taster weckt
+  for (int i = 0; i < 20; ++i) o = b.update(30, 0.1f, s, true, false);
+  CHECK(o.displayOn && o.pwmPct > 0);
+}
+
+TEST(brightness_sensor_fault_fallback) {
+  BrightnessSettings s;
+  BrightnessController b;
+  BrightnessOut o;
+  for (int i = 0; i < 100; ++i) o = b.update(-1, 0.1f, s, false, false);
+  CHECK(o.sensorFault);
+  CHECK(o.pwmPct == s.fallbackPct);
+  // stark verrauscht (offener Eingang)
+  BrightnessController b2;
+  for (int i = 0; i < 2000; ++i) o = b2.update((i % 2) ? 3000 : 200, 0.05f, s, false, false);
+  CHECK(o.sensorFault);
+  CHECK(o.displayOn);
+}
+
+TEST(brightness_no_flicker_on_small_changes) {
+  BrightnessSettings s;
+  BrightnessController b;
+  BrightnessOut o;
+  for (int i = 0; i < 200; ++i) o = b.update(1000, 0.1f, s, false, false);
+  uint8_t base = o.pwmPct;
+  for (int i = 0; i < 200; ++i) o = b.update(1000 + (i % 2) * 15, 0.1f, s, false, false);
+  CHECK(std::abs(static_cast<int>(o.pwmPct) - base) <= 4);
+}
+
+// ----------------------------------------------------------------- Taster
+TEST(button_short_hold_factory) {
+  Button b;
+  uint64_t t = 1000;
+  CHECK(b.update(true, t) == ButtonEvent::None);
+  t += 100;
+  b.update(true, t);
+  t += 200;
+  CHECK(b.update(false, t) == ButtonEvent::None);
+  t += 40;
+  CHECK(b.update(false, t) == ButtonEvent::Short);
+  // 7 s halten -> Einrichtung
+  ButtonEvent seen = ButtonEvent::None;
+  bool hold = false;
+  for (int i = 0; i < 700; ++i) {
+    t += 10;
+    ButtonEvent e = b.update(true, t);
+    if (e == ButtonEvent::HoldStarted) hold = true;
+  }
+  CHECK(hold);
+  for (int i = 0; i < 5; ++i) {
+    t += 10;
+    ButtonEvent e = b.update(false, t);
+    if (e != ButtonEvent::None) seen = e;
+  }
+  CHECK(seen == ButtonEvent::SetupRelease);
+  // 16 s -> Werkseinstellungen, Loslassen danach erzeugt nichts mehr
+  bool factory = false;
+  for (int i = 0; i < 1600; ++i) {
+    t += 10;
+    if (b.update(true, t) == ButtonEvent::Factory) factory = true;
+  }
+  CHECK(factory);
+  ButtonEvent after = ButtonEvent::None;
+  for (int i = 0; i < 5; ++i) {
+    t += 10;
+    ButtonEvent e = b.update(false, t);
+    if (e != ButtonEvent::None) after = e;
+  }
+  CHECK(after == ButtonEvent::None);
+}
+
+// ----------------------------------------------------------------- Überwachung
+TEST(recovery_stages_s5) {
+  RecoveryPolicy p;
+  RecoveryInput in;
+  in.wifiUp = true;
+  in.connected = true;
+  in.lastDataMs = 1000;
+  in.lastTransportOkMs = 1000;
+  in.localNetOk = true;
+  in.nowMs = 30000;
+  CHECK(p.step(in) == RecoveryAction::None);
+  in.nowMs = 62000;
+  CHECK(p.step(in) == RecoveryAction::RequestData);
+  in.nowMs = 90000;
+  CHECK(p.step(in) == RecoveryAction::None);
+  in.nowMs = 182000;
+  CHECK(p.step(in) == RecoveryAction::ReconnectMqtt);
+  in.nowMs = 245000;
+  CHECK(p.step(in) == RecoveryAction::RequestData);
+  in.nowMs = 602000;
+  CHECK(p.step(in) == RecoveryAction::Relogin);
+  // danach nur noch alle 10 min etwas
+  in.nowMs = 700000;
+  CHECK(p.step(in) == RecoveryAction::None);
+  in.nowMs = 1203000;
+  CHECK(p.step(in) == RecoveryAction::RequestData);
+  p.dataReceived();
+  CHECK(p.stage() == 0);
+}
+
+TEST(recovery_reboot_only_as_last_resort_s6) {
+  RecoveryPolicy p;
+  RecoveryInput in;
+  in.wifiUp = true;
+  in.nowMs = 2 * 3600 * 1000ULL;
+  in.lastTransportOkMs = 1000;
+  in.localNetOk = true;  // nur Internet weg -> kein Neustart
+  CHECK(p.step(in) != RecoveryAction::Reboot);
+  in.localNetOk = false;
+  in.deviceReportedOffline = true;  // Akku offline -> nie Neustart
+  CHECK(p.step(in) != RecoveryAction::Reboot);
+  in.deviceReportedOffline = false;
+  CHECK(p.step(in) == RecoveryAction::Reboot);
+  in.nowMs = 3000 * 1000ULL;  // < 1 h Laufzeit -> nein
+  in.lastTransportOkMs = 0;
+  CHECK(p.step(in) != RecoveryAction::Reboot);
+  in.wifiUp = false;  // ohne WLAN nie
+  in.nowMs = 5 * 3600 * 1000ULL;
+  CHECK(p.step(in) == RecoveryAction::None);
+}
+
+TEST(auth_guard_three_attempts_s4) {
+  AuthGuard g(1000000);
+  CHECK(g.mayTry(0));
+  g.rejected(10);
+  g.rejected(20);
+  CHECK(g.mayTry(30));
+  g.rejected(30);
+  CHECK(!g.mayTry(40));
+  CHECK(!g.mayTry(999000));
+  CHECK(g.mayTry(1000031));
+  g.rejected(1000040);  // nach Sperre wieder abgelehnt -> erneut gesperrt
+  CHECK(!g.mayTry(1000050));
+  g.credentialsChanged();
+  CHECK(g.mayTry(1000060));
+}
+
+TEST(backoff_grows_and_caps) {
+  Backoff b(1000, 60000);
+  CHECK(b.next(0.5f) == 1000);
+  CHECK(b.next(0.5f) == 2000);
+  CHECK(b.next(0.5f) == 4000);
+  for (int i = 0; i < 20; ++i) b.next(0.5f);
+  CHECK(b.next(0.5f) == 60000);
+  CHECK(b.next(0.0f) == 48000);
+}
+
+// ----------------------------------------------------------------- Krypto
+TEST(sha256_and_hmac_vectors) {
+  uint8_t d[32];
+  char hx[65];
+  sha256("abc", 3, d);
+  toHex(d, 32, hx);
+  CHECK_STR(hx, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  std::string a(1000, 'a');
+  sha256(a.data(), a.size(), d);
+  toHex(d, 32, hx);
+  CHECK_STR(hx, "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+  openApiSign("AK_TEST", "SK_TEST_SECRET", "123456", "1700000000000", "sn=BK11ZANONYMOUS1", hx);
+  CHECK_STR(hx, "46d93b2a8e3a9157326f1c953b9357d6e1944abaf161700e8941d8f8eb6873dc");
+}
+
+TEST(shelly_digest_sha256) {
+  DigestChallenge ch;
+  CHECK(parseDigestChallenge("Digest qop=\"auth\", realm=\"shellypro3em-a8032ab1d1c4\", nonce=\"60dc59c6\", algorithm=SHA-256", ch));
+  CHECK_STR(ch.realm, "shellypro3em-a8032ab1d1c4");
+  CHECK(ch.qopAuth);
+  char out[512];
+  CHECK(buildDigestAuthorization(ch, "admin", "geheim123", "GET", "/rpc/EM.GetStatus?id=0", "abcdef01", 1, out, sizeof out));
+  CHECK(std::strstr(out, "response=\"aec322923a462d10cdf015643f1c8f1557837354a8cafba0862aa24d4aebb20b\"") != nullptr);
+  CHECK(std::strstr(out, "nc=00000001") != nullptr);
+  DigestChallenge md5;
+  parseDigestChallenge("Digest realm=\"x\", nonce=\"y\", algorithm=MD5", md5);
+  CHECK(!buildDigestAuthorization(md5, "a", "b", "GET", "/", "c", 1, out, sizeof out));
+}
+
+// ----------------------------------------------------------------- JSON
+TEST(shelly_parsers) {
+  ShellyInfo i;
+  const char* g1 = R"({"type":"SHEM-3","mac":"A4CF12345678","auth":true,"fw":"20230913"})";
+  CHECK(parseShellyInfo(g1, std::strlen(g1), i));
+  CHECK(i.gen == 1 && i.authEnabled);
+  const char* g2 = R"({"name":null,"id":"shellypro3em-a8032ab1d1c4","model":"SPEM-003CEBEU","gen":2,"auth_en":false})";
+  CHECK(parseShellyInfo(g2, std::strlen(g2), i));
+  CHECK(i.gen == 2 && !i.authEnabled);
+  CHECK_STR(i.model, "SPEM-003CEBEU");
+  float w = 0;
+  const char* s1 = R"({"emeters":[{"power":10},{"power":20},{"power":-5}],"total_power":25.0,"uptime":5})";
+  CHECK(parseShellyGen1Status(s1, std::strlen(s1), w));
+  CHECK_NEAR(w, 25, 0.001);
+  const char* s2 = R"({"id":0,"a_act_power":-300.1,"b_act_power":50,"c_act_power":10,"total_act_power":-240.123})";
+  CHECK(parseShellyEmStatus(s2, std::strlen(s2), w));
+  CHECK_NEAR(w, -240.123, 0.001);
+  CHECK(!parseShellyEmStatus("{\"id\":0}", 8, w));
+  CHECK(!parseShellyEmStatus("<html>", 6, w));
+}
+
+TEST(ecoflow_app_login_and_cert) {
+  AppLoginResult r;
+  const char* ok = R"({"code":"0","message":"Success","data":{"token":"tok123","user":{"userId":"1234567890","name":"X"}}})";
+  parseAppLogin(ok, std::strlen(ok), r);
+  CHECK(r.status == ApiStatus::Ok);
+  CHECK_STR(r.userId, "1234567890");
+  const char* num = R"({"code":0,"message":"Success","data":{"token":"t","user":{"userId":987654321012}}})";
+  parseAppLogin(num, std::strlen(num), r);
+  CHECK(r.status == ApiStatus::Ok);
+  CHECK_STR(r.userId, "987654321012");
+  const char* bad = R"({"code":"2026","message":"Wrong password","data":null})";
+  parseAppLogin(bad, std::strlen(bad), r);
+  CHECK(r.status == ApiStatus::AuthRejected);
+  parseAppLogin("<html>502", 9, r);
+  CHECK(r.status == ApiStatus::BadResponse);
+  MqttCredentials m;
+  const char* cert = R"({"code":"0","message":"Success","data":{"url":"mqtt-e.ecoflow.com","port":"8883","protocol":"mqtts","certificateAccount":"app-abc","certificatePassword":"pw"}})";
+  CHECK(parseMqttCertification(cert, std::strlen(cert), m) == ApiStatus::Ok);
+  CHECK(m.port == 8883);
+  CHECK_STR(m.host, "mqtt-e.ecoflow.com");
+}
+
+TEST(ecoflow_open_api_parsers) {
+  EcoflowParseResult r;
+  const char* q = R"({"code":"0","message":"Success","data":{"powGetPvSum":512.5,"cmsBattSoc":66,"powGetBpCms":-120.5,
+    "cmsChgDsgState":1,"gridConnectionPower":300,"powGetSysGrid":12,"powGetSysLoad":312,"distributedDeviceStatus":"MASTER","other":1}})";
+  CHECK(parseOpenApiQuota(q, std::strlen(q), r) == ApiStatus::Ok);
+  float v;
+  CHECK(r.has(Field::EfPvSum, &v));
+  CHECK_NEAR(v, 512.5, 0.01);
+  CHECK(r.has(Field::EfMasterState, &v));
+  CHECK_NEAR(v, 1, 0);
+  const char* auth = R"({"code":"8513","message":"accessKey is invalid"})";
+  CHECK(parseOpenApiQuota(auth, std::strlen(auth), r) == ApiStatus::AuthRejected);
+  int online;
+  const char* list = R"({"code":"0","message":"Success","data":[{"sn":"BK11ZA","online":0},{"sn":"BK11ZB","online":1}]})";
+  CHECK(parseOpenApiDeviceList(list, std::strlen(list), "BK11ZB", online) == ApiStatus::Ok);
+  CHECK(online == 1);
+  parseOpenApiDeviceList(list, std::strlen(list), "XX", online);
+  CHECK(online == -1);
+}
+
+TEST(settings_json_never_exports_secrets) {
+  Settings s;
+  std::strcpy(s.wifiSsid, "Heimnetz");
+  std::strcpy(s.wifiPass, "WLAN-GEHEIM");
+  std::strcpy(s.efEmail, "oma@example.org");
+  std::strcpy(s.efPassword, "EF-GEHEIM");
+  std::strcpy(s.efSecretKey, "SK-GEHEIM");
+  std::strcpy(s.shellyPass, "SH-GEHEIM");
+  std::strcpy(s.webPassHash, "abcdef");
+  JsonDocument doc;
+  settingsToJson(s, doc.to<JsonObject>());
+  std::string out;
+  serializeJson(doc, out);
+  CHECK(out.find("GEHEIM") == std::string::npos);
+  CHECK(out.find("oma@") == std::string::npos);
+  CHECK(out.find("abcdef") == std::string::npos);
+  CHECK(out.find("\"passwordSet\":true") != std::string::npos);
+  // Wiederherstellen ohne Geheimnisse lässt vorhandene stehen
+  Settings t;
+  std::strcpy(t.efPassword, "BLEIBT");
+  JsonDocument in;
+  deserializeJson(in, out);
+  in["ecoflow"]["password"] = "NEU";
+  settingsFromJson(in.as<JsonObjectConst>(), t, false);
+  CHECK_STR(t.efPassword, "BLEIBT");
+  CHECK_STR(t.wifiSsid, "Heimnetz");
+  // Formular: Geheimnis setzen, leer = unverändert
+  JsonDocument f;
+  f["ecoflow"]["password"] = "NEU";
+  f["ecoflow"]["email"] = "";
+  f["ecoflow"]["sn"] = "bk11zabc";
+  bool changed = settingsFromJson(f.as<JsonObjectConst>(), t, true);
+  CHECK(changed);
+  CHECK_STR(t.efPassword, "NEU");
+  CHECK_STR(t.efSn, "BK11ZABC");
+  // Bereichsgrenzen
+  JsonDocument g;
+  g["bright"]["minPct"] = 0;
+  g["display"]["rotateS"] = 1;
+  g["system"]["hostname"] = "PV Monitor!";
+  settingsFromJson(g.as<JsonObjectConst>(), t, true);
+  CHECK(t.bright.minPct == 1);
+  CHECK(t.rotateS == 3);
+  CHECK_STR(t.hostname, "pv-monitor-");
+}
+
+int main() { return tt::runAll(); }

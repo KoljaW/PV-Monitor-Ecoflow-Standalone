@@ -1,0 +1,78 @@
+// Alle Einstellungen des Geräts. Geheimnisse (Passwörter, Schlüssel, E-Mail)
+// werden NIE nach JSON ausgegeben (weder Webinterface noch Sicherung);
+// dort erscheint nur "...Set": true/false.
+#pragma once
+#include <cstdint>
+
+#include "brightness.h"
+#include "calc.h"
+#include "lcd_screen.h"
+#include "pages.h"
+
+namespace pv {
+
+enum class EcoflowMode : uint8_t { Off = 0, AppLogin = 1, OpenApi = 2 };
+enum class ShellyGenPref : uint8_t { Auto = 0, Gen1 = 1, Gen2Plus = 2 };
+
+struct Settings {
+  static constexpr uint16_t kVersion = 1;
+  uint16_t version = kVersion;
+
+  // WLAN
+  char wifiSsid[33] = "";
+  char wifiPass[65] = "";  // geheim
+
+  // Webinterface (Hash + Salz, PBKDF2-HMAC-SHA256)
+  char webPassHash[65] = "";  // geheim
+  char webSalt[33] = "";
+
+  // EcoFlow
+  EcoflowMode efMode = EcoflowMode::Off;
+  char efEmail[96] = "";     // personenbezogen -> wie Geheimnis behandelt
+  char efPassword[96] = "";  // geheim
+  char efAccessKey[64] = ""; // geheim
+  char efSecretKey[96] = ""; // geheim
+  char efSn[24] = "";
+  char efApiHost[48] = "api-e.ecoflow.com";
+  uint16_t openApiPollS = 15;
+  bool consentGiven = false;  // Nutzerin/Nutzer hat der Speicherung zugestimmt
+
+  // Shelly
+  bool shellyEnabled = false;
+  char shellyHost[64] = "";
+  char shellyUser[24] = "admin";
+  char shellyPass[64] = "";  // geheim
+  uint16_t shellyPollMs = 3000;
+  ShellyGenPref shellyGen = ShellyGenPref::Auto;
+
+  CalcSettings calc;
+
+  // Anzeige
+  LcdRom lcdRom = LcdRom::A00;
+  uint8_t lcdAddr = 0;      // 0 = automatisch suchen
+  uint8_t pagesMask = 1;    // Bit je PageId; werksseitig nur Standardseite
+  uint16_t rotateS = 0;     // 0 = nicht durchblättern
+  bool showBattPower = false;
+  BigField bigField = BigField::Sun;
+  uint16_t tipThresholdW = 400;
+  uint16_t tipMinMinutes = 10;
+
+  // Helligkeit
+  BrightnessSettings bright;
+  bool nightEnabled = false;
+  uint16_t nightStartMin = 23 * 60;
+  uint16_t nightEndMin = 6 * 60;
+
+  // System
+  char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
+  char ntpServer[48] = "pool.ntp.org";
+  char hostname[24] = "pvmonitor";
+  bool demo = false;
+  uint8_t demoScenario = 0;
+
+  bool hasWebPassword() const { return webPassHash[0] != 0; }
+  bool ecoflowConfigured() const;
+  void clampAll();  // Werte in gültige Bereiche bringen
+};
+
+}  // namespace pv

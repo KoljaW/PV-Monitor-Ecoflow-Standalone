@@ -1,0 +1,113 @@
+#include "control.h"
+
+namespace pv {
+
+// ---------------------------------------------------------------- Taster
+ButtonEvent Button::update(bool rawNow, uint64_t now) {
+  if (rawNow != raw_) {
+    raw_ = rawNow;
+    rawChangeMs_ = now;
+  }
+  ButtonEvent ev = ButtonEvent::None;
+  bool stable = (now - rawChangeMs_) >= 30;  // 30 ms Entprellung
+  if (stable && raw_ != pressed_) {
+    pressed_ = raw_;
+    if (pressed_) {
+      downMs_ = now;
+      holdShown_ = false;
+      factoryFired_ = false;
+    } else {
+      uint64_t held = now - downMs_;
+      if (factoryFired_) ev = ButtonEvent::None;
+      else if (held >= 5000) ev = ButtonEvent::SetupRelease;
+      else ev = ButtonEvent::Short;
+      holdShown_ = false;
+    }
+  }
+  if (pressed_ && !factoryFired_) {
+    uint64_t held = now - downMs_;
+    if (!holdShown_ && held >= 5000) {
+      holdShown_ = true;
+      ev = ButtonEvent::HoldStarted;
+    }
+    if (held >= 15000) {
+      factoryFired_ = true;
+      ev = ButtonEvent::Factory;
+    }
+  }
+  return ev;
+}
+
+// ------------------------------------------------------- Backoff
+uint32_t Backoff::next(float jitter01) {
+  uint64_t d = base_;
+  for (uint32_t i = 0; i < n_ && d < max_; ++i) d *= 2;
+  if (d > max_) d = max_;
+  if (n_ < 30) n_++;
+  float j = 0.8f + 0.4f * jitter01;
+  uint64_t r = static_cast<uint64_t>(static_cast<float>(d) * j);
+  return static_cast<uint32_t>(r > 0xFFFFFFFFULL ? 0xFFFFFFFFULL : r);
+}
+
+// ------------------------------------------------------- AuthGuard
+bool AuthGuard::mayTry(uint64_t now) const {
+  if (fails_ < 3) return true;
+  return lockedSince_ != 0 && now - lockedSince_ >= lockMs_;
+}
+
+void AuthGuard::rejected(uint64_t now) {
+  if (fails_ < 255) fails_++;
+  if (fails_ >= 3) lockedSince_ = now;
+  if (fails_ > 3) fails_ = 3;  // nach Ablauf der Sperre genau ein neuer Versuch
+}
+
+// ------------------------------------------------------- RecoveryPolicy
+RecoveryAction RecoveryPolicy::step(const RecoveryInput& in) {
+  if (!in.wifiUp || in.authLocked) {
+    stage_ = 0;
+    stageStartMs_ = in.nowMs;
+    return RecoveryAction::None;
+  }
+
+  // Letzte Rettung (S6): WLAN da, aber seit langem kein einziger erfolgreicher
+  // TLS-Aufbau/Login und auch das Heimnetz antwortet nicht -> Netzwerk-Stack hängt
+  // vermutlich. Nie wegen "Akku offline", nie wenn nur das Internet fehlt.
+  uint64_t transportAge = in.lastTransportOkMs ? in.nowMs - in.lastTransportOkMs : in.nowMs;
+  if (!in.deviceReportedOffline && !in.localNetOk && transportAge >= t_.rebootMs && in.nowMs >= t_.minUptimeForRebootMs)
+    return RecoveryAction::Reboot;
+
+  uint64_t ref = in.lastDataMs ? in.lastDataMs : stageStartMs_;
+  uint64_t silent = in.nowMs > ref ? in.nowMs - ref : 0;
+
+  // Dauerhaft stumm (z. B. Stream offline): Stufen nicht endlos wiederholen,
+  // sondern nach dem Neuanmelden nur noch alle 10 min neu anfordern.
+  if (stage_ >= 3) {
+    if (in.nowMs - lastActionMs_ >= t_.reloginMs) {
+      lastActionMs_ = in.nowMs;
+      relogins_++;
+      // alle 6 Runden (1 h) ein frisches Login, sonst nur Anforderung
+      return (relogins_ % 6 == 0) ? RecoveryAction::Relogin : RecoveryAction::RequestData;
+    }
+    return RecoveryAction::None;
+  }
+  if (!in.connected) return RecoveryAction::None;  // Verbindungsaufbau macht die Quelle selbst
+
+  if (silent >= t_.reloginMs && stage_ < 3) {
+    stage_ = 3;
+    lastActionMs_ = in.nowMs;
+    return RecoveryAction::Relogin;
+  }
+  if (silent >= t_.reconnectMs && stage_ < 2) {
+    stage_ = 2;
+    lastActionMs_ = in.nowMs;
+    return RecoveryAction::ReconnectMqtt;
+  }
+  if (silent >= t_.requestMs && in.nowMs - lastActionMs_ >= t_.requestMs) {
+    if (stage_ < 1) stage_ = 1;
+    lastActionMs_ = in.nowMs;
+    return RecoveryAction::RequestData;
+  }
+  return RecoveryAction::None;
+}
+
+}  // namespace pv

@@ -1,0 +1,10 @@
+.pio/
+.vscode/
+test/native/build/
+test/native/vendor/
+src/generated/
+__pycache__/
+*.pyc
+tools/phase0/captures/
+tools/phase0/.env
+*.local.json

@@ -1,0 +1,256 @@
+#include "settings_json.h"
+
+#include <cstring>
+
+namespace pv {
+
+bool Settings::ecoflowConfigured() const {
+  if (efSn[0] == 0) return false;
+  if (efMode == EcoflowMode::AppLogin) return efEmail[0] && efPassword[0];
+  if (efMode == EcoflowMode::OpenApi) return efAccessKey[0] && efSecretKey[0];
+  return false;
+}
+
+template <typename T>
+static void clampv(T& v, T lo, T hi) {
+  if (v < lo) v = lo;
+  if (v > hi) v = hi;
+}
+
+void Settings::clampAll() {
+  clampv<uint16_t>(openApiPollS, 5, 300);
+  clampv<uint16_t>(shellyPollMs, 1000, 10000);
+  clampv<uint16_t>(calc.efOldS, 30, 600);
+  clampv<uint16_t>(calc.efMissingS, 60, 3600);
+  if (calc.efMissingS <= calc.efOldS) calc.efMissingS = calc.efOldS + 30;
+  clampv<uint16_t>(calc.shOldS, 5, 300);
+  clampv<uint16_t>(calc.shMissingS, 10, 1200);
+  if (calc.shMissingS <= calc.shOldS) calc.shMissingS = calc.shOldS + 10;
+  clampv<float>(calc.smoothing, 0.0f, 0.95f);
+  clampv<uint16_t>(rotateS, 0, 600);
+  if (rotateS > 0 && rotateS < 3) rotateS = 3;
+  clampv<uint16_t>(tipThresholdW, 50, 5000);
+  clampv<uint16_t>(tipMinMinutes, 1, 120);
+  clampv<uint8_t>(bright.minPct, 1, 100);
+  clampv<uint8_t>(bright.maxPct, 1, 100);
+  if (bright.maxPct < bright.minPct) bright.maxPct = bright.minPct;
+  clampv<uint8_t>(bright.fallbackPct, 5, 100);
+  clampv<float>(bright.luxLow, 0.1f, 5000.0f);
+  clampv<float>(bright.luxHigh, 1.0f, 50000.0f);
+  clampv<float>(bright.darkLux, 0.0f, 100.0f);
+  clampv<uint16_t>(bright.darkDelayS, 5, 3600);
+  clampv<uint16_t>(nightStartMin, 0, 1439);
+  clampv<uint16_t>(nightEndMin, 0, 1439);
+  if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
+  if (static_cast<uint8_t>(calc.gridSource) > 2) calc.gridSource = GridSource::Auto;
+  if (static_cast<uint8_t>(calc.houseMode) > 2) calc.houseMode = HouseMode::Auto;
+  if (static_cast<uint8_t>(bigField) > 3) bigField = BigField::Sun;
+  if (static_cast<uint8_t>(lcdRom) > 1) lcdRom = LcdRom::A00;
+  pagesMask |= 1;
+  // Hostname: nur a-z, 0-9 und '-' (mDNS)
+  for (char* p = hostname; *p; ++p) {
+    if (*p >= 'A' && *p <= 'Z') *p = static_cast<char>(*p + 32);
+    if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '-')) *p = '-';
+  }
+  if (!hostname[0]) std::strcpy(hostname, "pvmonitor");
+}
+
+void settingsToJson(const Settings& s, JsonObject o) {
+  o["version"] = s.version;
+  JsonObject w = o["wifi"].to<JsonObject>();
+  w["ssid"] = s.wifiSsid;
+  w["passwordSet"] = s.wifiPass[0] != 0;
+
+  o["webPasswordSet"] = s.hasWebPassword();
+
+  JsonObject e = o["ecoflow"].to<JsonObject>();
+  e["mode"] = static_cast<int>(s.efMode);
+  e["sn"] = s.efSn;
+  e["host"] = s.efApiHost;
+  e["pollS"] = s.openApiPollS;
+  e["consent"] = s.consentGiven;
+  e["emailSet"] = s.efEmail[0] != 0;
+  e["passwordSet"] = s.efPassword[0] != 0;
+  e["accessKeySet"] = s.efAccessKey[0] != 0;
+  e["secretKeySet"] = s.efSecretKey[0] != 0;
+
+  JsonObject sh = o["shelly"].to<JsonObject>();
+  sh["enabled"] = s.shellyEnabled;
+  sh["host"] = s.shellyHost;
+  sh["user"] = s.shellyUser;
+  sh["passwordSet"] = s.shellyPass[0] != 0;
+  sh["pollMs"] = s.shellyPollMs;
+  sh["gen"] = static_cast<int>(s.shellyGen);
+
+  JsonObject c = o["calc"].to<JsonObject>();
+  c["gridSource"] = static_cast<int>(s.calc.gridSource);
+  c["houseMode"] = static_cast<int>(s.calc.houseMode);
+  c["invertShelly"] = s.calc.invertShelly;
+  c["invertBattery"] = s.calc.invertBattery;
+  c["invertStream"] = s.calc.invertStream;
+  c["invertEfGrid"] = s.calc.invertEfGrid;
+  c["efOldS"] = s.calc.efOldS;
+  c["efMissingS"] = s.calc.efMissingS;
+  c["shOldS"] = s.calc.shOldS;
+  c["shMissingS"] = s.calc.shMissingS;
+  c["smoothing"] = s.calc.smoothing;
+  c["schukoInHouse"] = s.calc.schukoInHouse;
+
+  JsonObject d = o["display"].to<JsonObject>();
+  d["rom"] = static_cast<int>(s.lcdRom);
+  d["addr"] = s.lcdAddr;
+  d["pagesMask"] = s.pagesMask;
+  d["rotateS"] = s.rotateS;
+  d["showBattPower"] = s.showBattPower;
+  d["bigField"] = static_cast<int>(s.bigField);
+  d["tipThresholdW"] = s.tipThresholdW;
+  d["tipMinMinutes"] = s.tipMinMinutes;
+
+  JsonObject b = o["bright"].to<JsonObject>();
+  b["minPct"] = s.bright.minPct;
+  b["maxPct"] = s.bright.maxPct;
+  b["luxLow"] = s.bright.luxLow;
+  b["luxHigh"] = s.bright.luxHigh;
+  b["darkLux"] = s.bright.darkLux;
+  b["darkDelayS"] = s.bright.darkDelayS;
+  b["fallbackPct"] = s.bright.fallbackPct;
+  b["sensorInverted"] = s.bright.sensorInverted;
+  b["sensorEnabled"] = s.bright.sensorEnabled;
+  b["nightEnabled"] = s.nightEnabled;
+  b["nightStartMin"] = s.nightStartMin;
+  b["nightEndMin"] = s.nightEndMin;
+
+  JsonObject y = o["system"].to<JsonObject>();
+  y["tz"] = s.tz;
+  y["ntp"] = s.ntpServer;
+  y["hostname"] = s.hostname;
+  y["demo"] = s.demo;
+  y["demoScenario"] = s.demoScenario;
+}
+
+namespace {
+void setStr(JsonVariantConst v, char* dst, size_t cap) {
+  if (!v.is<const char*>()) return;
+  const char* src = v.as<const char*>();
+  std::strncpy(dst, src, cap - 1);
+  dst[cap - 1] = 0;
+}
+// Geheimnis: nur nicht-leere Werte übernehmen; "\x01clear" löscht
+bool setSecret(JsonVariantConst v, char* dst, size_t cap) {
+  if (!v.is<const char*>()) return false;
+  const char* src = v.as<const char*>();
+  if (!src[0]) return false;
+  if (std::strcmp(src, "\x01clear") == 0) {
+    bool ch = dst[0] != 0;
+    std::memset(dst, 0, cap);
+    return ch;
+  }
+  if (std::strlen(src) >= cap) return false;  // zu lang: ablehnen statt abschneiden
+  bool changed = std::strcmp(dst, src) != 0;
+  std::memset(dst, 0, cap);
+  std::strncpy(dst, src, cap - 1);
+  return changed;
+}
+template <typename T>
+void setNum(JsonVariantConst v, T& dst) {
+  if (v.is<float>() || v.is<long>()) dst = v.as<T>();
+}
+void setBool(JsonVariantConst v, bool& dst) {
+  if (v.is<bool>()) dst = v.as<bool>();
+}
+template <typename E>
+void setEnum(JsonVariantConst v, E& dst) {
+  if (v.is<int>()) dst = static_cast<E>(v.as<int>());
+}
+}  // namespace
+
+bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
+  bool credChanged = false;
+  JsonObjectConst w = o["wifi"];
+  if (!w.isNull()) {
+    setStr(w["ssid"], s.wifiSsid, sizeof s.wifiSsid);
+    if (allowSecrets) setSecret(w["password"], s.wifiPass, sizeof s.wifiPass);
+  }
+  JsonObjectConst e = o["ecoflow"];
+  if (!e.isNull()) {
+    EcoflowMode before = s.efMode;
+    char snBefore[sizeof s.efSn];
+    std::memcpy(snBefore, s.efSn, sizeof snBefore);
+    setEnum(e["mode"], s.efMode);
+    setStr(e["sn"], s.efSn, sizeof s.efSn);
+    for (char* p = s.efSn; *p; ++p)  // Seriennummer: Großbuchstaben, ohne Leerzeichen
+      if (*p >= 'a' && *p <= 'z') *p = static_cast<char>(*p - 32);
+    setStr(e["host"], s.efApiHost, sizeof s.efApiHost);
+    setNum(e["pollS"], s.openApiPollS);
+    setBool(e["consent"], s.consentGiven);
+    if (allowSecrets) {
+      credChanged |= setSecret(e["email"], s.efEmail, sizeof s.efEmail);
+      credChanged |= setSecret(e["password"], s.efPassword, sizeof s.efPassword);
+      credChanged |= setSecret(e["accessKey"], s.efAccessKey, sizeof s.efAccessKey);
+      credChanged |= setSecret(e["secretKey"], s.efSecretKey, sizeof s.efSecretKey);
+    }
+    if (before != s.efMode || std::strcmp(snBefore, s.efSn) != 0) credChanged = true;
+  }
+  JsonObjectConst sh = o["shelly"];
+  if (!sh.isNull()) {
+    setBool(sh["enabled"], s.shellyEnabled);
+    setStr(sh["host"], s.shellyHost, sizeof s.shellyHost);
+    setStr(sh["user"], s.shellyUser, sizeof s.shellyUser);
+    if (allowSecrets) setSecret(sh["password"], s.shellyPass, sizeof s.shellyPass);
+    setNum(sh["pollMs"], s.shellyPollMs);
+    setEnum(sh["gen"], s.shellyGen);
+  }
+  JsonObjectConst c = o["calc"];
+  if (!c.isNull()) {
+    setEnum(c["gridSource"], s.calc.gridSource);
+    setEnum(c["houseMode"], s.calc.houseMode);
+    setBool(c["invertShelly"], s.calc.invertShelly);
+    setBool(c["invertBattery"], s.calc.invertBattery);
+    setBool(c["invertStream"], s.calc.invertStream);
+    setBool(c["invertEfGrid"], s.calc.invertEfGrid);
+    setNum(c["efOldS"], s.calc.efOldS);
+    setNum(c["efMissingS"], s.calc.efMissingS);
+    setNum(c["shOldS"], s.calc.shOldS);
+    setNum(c["shMissingS"], s.calc.shMissingS);
+    setNum(c["smoothing"], s.calc.smoothing);
+    setBool(c["schukoInHouse"], s.calc.schukoInHouse);
+  }
+  JsonObjectConst d = o["display"];
+  if (!d.isNull()) {
+    setEnum(d["rom"], s.lcdRom);
+    setNum(d["addr"], s.lcdAddr);
+    setNum(d["pagesMask"], s.pagesMask);
+    setNum(d["rotateS"], s.rotateS);
+    setBool(d["showBattPower"], s.showBattPower);
+    setEnum(d["bigField"], s.bigField);
+    setNum(d["tipThresholdW"], s.tipThresholdW);
+    setNum(d["tipMinMinutes"], s.tipMinMinutes);
+  }
+  JsonObjectConst b = o["bright"];
+  if (!b.isNull()) {
+    setNum(b["minPct"], s.bright.minPct);
+    setNum(b["maxPct"], s.bright.maxPct);
+    setNum(b["luxLow"], s.bright.luxLow);
+    setNum(b["luxHigh"], s.bright.luxHigh);
+    setNum(b["darkLux"], s.bright.darkLux);
+    setNum(b["darkDelayS"], s.bright.darkDelayS);
+    setNum(b["fallbackPct"], s.bright.fallbackPct);
+    setBool(b["sensorInverted"], s.bright.sensorInverted);
+    setBool(b["sensorEnabled"], s.bright.sensorEnabled);
+    setBool(b["nightEnabled"], s.nightEnabled);
+    setNum(b["nightStartMin"], s.nightStartMin);
+    setNum(b["nightEndMin"], s.nightEndMin);
+  }
+  JsonObjectConst y = o["system"];
+  if (!y.isNull()) {
+    setStr(y["tz"], s.tz, sizeof s.tz);
+    setStr(y["ntp"], s.ntpServer, sizeof s.ntpServer);
+    setStr(y["hostname"], s.hostname, sizeof s.hostname);
+    setBool(y["demo"], s.demo);
+    setNum(y["demoScenario"], s.demoScenario);
+  }
+  s.clampAll();
+  return credChanged;
+}
+
+}  // namespace pv
