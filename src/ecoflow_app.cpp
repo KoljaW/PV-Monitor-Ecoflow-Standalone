@@ -4,6 +4,7 @@
 //   3. MQTT über TLS, Abo /app/device/property/<SN> und .../get_reply
 //   4. Einzige Sendung: Datenanforderung auf .../thing/property/get
 // Ablauf wie in tolwi/hassio-ecoflow-cloud und foxthefox/ioBroker.ecoflow-mqtt.
+#include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 #include <PubSubClient.h>
@@ -43,7 +44,7 @@ class AppSource : public EcoflowSource {
   ~AppSource() override {
     stop();
     g_active = nullptr;
-    memset(&cred_, 0, sizeof cred_);
+    cred_ = pv::MqttCredentials();
   }
   const char* name() const override { return "EcoFlow App-Zugang (MQTT)"; }
 

@@ -37,8 +37,6 @@ ErrorCode primaryMessage(uint32_t mask) {
 
 namespace {
 
-void twoDigits(char* b, size_t n, int v) { std::snprintf(b, n, "%02d", v); }
-
 // Eine Zeile "Label   Wert" mit Kennzeichnung alter/fehlender Werte
 void valueRow(LcdScreen& s, int row, const char* label, const Quantity& q, bool power = true) {
   s.clearRow(row);

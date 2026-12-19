@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PV Monitor</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1d2320;--mut:#5d6762;--acc:#1f6f4a;--warn:#a35a00;--err:#b3261e;--line:#d9ddd8}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2420;--ink:#eef1ee;--mut:#a7b0ab;--acc:#5fc493;--warn:#f0a845;--err:#ff8a80;--line:#333b36}}
+*{box-sizing:border-box}
+body{margin:0;font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+header h1{font-size:20px;margin:0}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;padding:8px 12px;font:inherit;font-size:16px;color:var(--mut);border-radius:8px;white-space:nowrap;cursor:pointer}
+nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{font-size:18px;margin:0 0 12px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tile .l{color:var(--mut);font-size:16px}
+.tile .v{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.tile .s{font-size:15px;color:var(--mut);min-height:1.4em}
+.old .v{color:var(--warn)} .miss .v{color:var(--mut)}
+label{display:block;margin:12px 0 4px;font-weight:600}
+.hint{color:var(--mut);font-size:15px;margin:4px 0}
+input,select{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:auto;transform:scale(1.4);margin-right:10px}
+.chk{display:flex;align-items:center;margin:12px 0;font-weight:400}
+button.b{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:0;background:var(--acc);color:#fff;cursor:pointer;margin:12px 8px 0 0}
+button.b.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.b.dang{background:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.msg{padding:12px;border-radius:8px;margin:12px 0;background:var(--bg)}
+.msg.err{color:var(--err)} .msg.ok{color:var(--acc)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;background:var(--bg)}
+.pill.ok{color:var(--acc)} .pill.err{color:var(--err)} .pill.warn{color:var(--warn)}
+.hidden{display:none}
+.net{display:flex;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
+.steps{color:var(--mut);font-size:15px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header><h1>PV Monitor</h1><span id="hdr" class="pill"></span></header>
+<nav id="nav" class="hidden">
+  <button data-v="ov" class="on">Übersicht</button>
+  <button data-v="today">Tageswerte</button>
+  <button data-v="set">Einstellungen</button>
+  <button data-v="diag">Diagnose</button>
+  <button data-v="logout">Abmelden</button>
+</nav>
+<main>
+
+<!-- Anmeldung -->
+<section id="v-login" class="hidden">
+  <div class="card"><h2>Anmelden</h2>
+    <label for="lp">Webpasswort</label><input id="lp" type="password" autocomplete="current-password">
+    <button class="b" id="lb">Anmelden</button>
+    <p class="hint">Passwort vergessen? Taste am Gerät 15 Sekunden halten setzt alles auf Werkseinstellungen zurück.</p>
+    <div id="lm"></div></div>
+</section>
+
+<!-- Einrichtung -->
+<section id="v-wiz" class="hidden">
+  <div class="steps" id="wsteps"></div>
+  <div class="card" id="w1"><h2>1. WLAN wählen</h2>
+    <p class="hint">Nur 2,4-GHz-Netze werden angezeigt.</p>
+    <div id="nets">Suche läuft …</div>
+    <label for="wssid">Netzwerkname</label><input id="wssid" autocomplete="off">
+    <label for="wpass">WLAN-Passwort</label><input id="wpass" type="password" autocomplete="off">
+    <button class="b sec" id="wscan">Neu suchen</button><button class="b" id="wsave">Verbinden</button>
+    <div id="wm"></div></div>
+  <div class="card hidden" id="w2"><h2>2. Webpasswort vergeben</h2>
+    <p class="hint">Schützt diese Seite. Mindestens 8 Zeichen. Bitte notieren.</p>
+    <label for="np1">Neues Passwort</label><input id="np1" type="password" autocomplete="new-password">
+    <label for="np2">Wiederholen</label><input id="np2" type="password" autocomplete="new-password">
+    <button class="b" id="npsave">Speichern</button><div id="npm"></div></div>
+  <div class="card hidden" id="w3"><h2>3. EcoFlow</h2><div id="efform"></div>
+    <button class="b sec" id="efskip">Später</button><button class="b" id="efsave">Speichern und testen</button>
+    <div id="efm"></div><div id="eflive"></div></div>
+  <div class="card hidden" id="w4"><h2>4. Shelly (optional)</h2><div id="shform"></div>
+    <button class="b sec" id="shskip">Überspringen</button><button class="b" id="shsave">Speichern</button><div id="shm"></div></div>
+  <div class="card hidden" id="w5"><h2>5. Anzeige</h2><div id="dispform"></div>
+    <button class="b" id="dsave">Fertig</button><div id="dm"></div></div>
+</section>
+
+<!-- Übersicht -->
+<section id="v-ov" class="hidden">
+  <div class="big">
+    <div class="tile" id="t-sun"><div class="l">Sonne</div><div class="v">–</div><div class="s"></div></div>
+    <div class="tile" id="t-house"><div class="l">Haus</div><div class="v">–</div><div class="s"></div></div>
+    <div class="tile" id="t-soc"><div class="l">Akku</div><div class="v">–</div><div class="s"></div></div>
+    <div class="tile" id="t-grid"><div class="l">Netz</div><div class="v">–</div><div class="s"></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Verbindungen</h2><table id="conn"></table></div>
+  <div class="card"><h2>Weitere Werte</h2><table id="more"></table></div>
+</section>
+
+<!-- Tageswerte -->
+<section id="v-today" class="hidden">
+  <div class="card"><h2>Heute</h2><table id="tdy"></table></div>
+  <div class="card"><h2>Letzte Tage</h2><table id="hist"></table>
+    <button class="b sec" onclick="location.href='/api/history.csv'">Als CSV herunterladen</button></div>
+</section>
+
+<!-- Einstellungen -->
+<section id="v-set" class="hidden">
+  <div class="card"><h2>WLAN</h2>
+    <label for="s_ssid">Netzwerkname</label><input id="s_ssid">
+    <label for="s_wpass">WLAN-Passwort</label><input id="s_wpass" type="password" placeholder="unverändert">
+    <button class="b" data-save="wifi">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>EcoFlow</h2><div id="efform2"></div>
+    <button class="b sec" id="eftest2">Verbindung testen</button><button class="b" data-save="ecoflow">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>Helligkeit</h2>
+    <p class="hint">Aktuell: <b id="luxnow">–</b> (ca. Lux, Lichtsensor-Schätzung) · Beleuchtung <b id="blnow">–</b></p>
+    <label>Mindesthelligkeit (%)</label><input id="b_minPct" type="number" min="1" max="100">
+    <label>Höchsthelligkeit (%)</label><input id="b_maxPct" type="number" min="1" max="100">
+    <label>Ab dieser Helligkeit Minimum (Lux)</label><input id="b_luxLow" type="number" step="0.1">
+    <label>Ab dieser Helligkeit Maximum (Lux)</label><input id="b_luxHigh" type="number">
+    <label>Dunkel unter (Lux) – dann Anzeige aus</label><input id="b_darkLux" type="number" step="0.1">
+    <label>Wartezeit vor dem Abschalten (Sekunden)</label><input id="b_darkDelayS" type="number">
+    <label>Helligkeit bei Sensorstörung (%)</label><input id="b_fallbackPct" type="number">
+    <label class="chk"><input type="checkbox" id="b_sensorEnabled">Lichtsensor benutzen</label>
+    <label class="chk"><input type="checkbox" id="b_sensorInverted">Sensor umgekehrt angeschlossen</label>
+    <label class="chk"><input type="checkbox" id="b_nightEnabled">Nachtzeit nach Uhr (Anzeige aus)</label>
+    <label>Nacht von (hh:mm)</label><input id="b_nightStart" type="time">
+    <label>Nacht bis (hh:mm)</label><input id="b_nightEnd" type="time">
+    <button class="b" data-save="bright">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>Berechnung</h2>
+    <label>Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
+    <label>Hausverbrauch</label><select id="c_houseMode"><option value="0">Automatisch (EcoFlow, sonst berechnet)</option><option value="1">EcoFlow-Wert</option><option value="2">Berechnet: Netz + Stream</option></select>
+    <p class="hint">Vergleich der beiden Hauswerte: Seite „Diagnose“.</p>
+    <label class="chk"><input type="checkbox" id="c_invertShelly">Shelly-Vorzeichen umkehren</label>
+    <label class="chk"><input type="checkbox" id="c_invertStream">Stream-Vorzeichen umkehren</label>
+    <label class="chk"><input type="checkbox" id="c_invertBattery">Akku-Vorzeichen umkehren</label>
+    <label class="chk"><input type="checkbox" id="c_invertEfGrid">EcoFlow-Netzwert umkehren</label>
+    <label class="chk"><input type="checkbox" id="c_schukoInHouse">Steckdosen der Stream zum Hausverbrauch zählen</label>
+    <label>Glättung (0 = aus, 0,9 = stark)</label><input id="c_smoothing" type="number" step="0.05" min="0" max="0.95">
+    <label>EcoFlow: „alt“ nach (s)</label><input id="c_efOldS" type="number">
+    <label>EcoFlow: „--“ nach (s)</label><input id="c_efMissingS" type="number">
+    <label>Shelly: „alt“ nach (s)</label><input id="c_shOldS" type="number">
+    <label>Shelly: „--“ nach (s)</label><input id="c_shMissingS" type="number">
+    <button class="b" data-save="calc">Speichern</button><div class="m"></div></div>
+  <div class="card"><h2>Webpasswort ändern</h2>
+    <label>Bisheriges Passwort</label><input id="op" type="password" autocomplete="current-password">
+    <label>Neues Passwort</label><input id="np3" type="password" autocomplete="new-password">
+    <button class="b" id="pwchg">Ändern</button><div id="pwm"></div></div>
+</section>
+
+<!-- Diagnose -->
+<section id="v-diag" class="hidden">
+  <div class="card"><h2>Gerät</h2><table id="sys"></table></div>
+  <div class="card"><h2>Vergleich (für die Installation)</h2><table id="cmp"></table>
+    <p class="hint">Bei ruhiger Last vergleichen: Hauswert EcoFlow vs. berechnet, Netz Shelly vs. EcoFlow. Shelly zeigt bei Einspeisung negative Werte, wenn er richtig herum misst.</p></div>
+  <div class="card"><h2>Fernhilfe</h2>
+    <p class="hint">Das Protokoll enthält keine Passwörter, Schlüssel oder E-Mail-Adressen.</p>
+    <button class="b" onclick="location.href='/api/log'">Protokoll herunterladen</button></div>
+  <div class="card"><h2>Sichern und Wiederherstellen</h2>
+    <p class="hint">Die Sicherung enthält keine Passwörter. Diese nach dem Wiederherstellen neu eingeben.</p>
+    <button class="b sec" onclick="location.href='/api/backup'">Sicherung herunterladen</button>
+    <label for="rf">Sicherung einspielen</label><input id="rf" type="file" accept=".json,application/json">
+    <button class="b" id="rb">Wiederherstellen</button><div id="rm"></div></div>
+  <div class="card"><h2>Update</h2>
+    <p class="hint">Datei <code>firmware.bin</code> wählen. Startet die neue Version nicht sauber, kehrt das Gerät automatisch zur alten zurück.</p>
+    <input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
+  <div class="card"><h2>System</h2>
+    <label class="chk"><input type="checkbox" id="y_demo">Demo-Modus (simulierte Werte)</label>
+    <label>Demo-Szenario</label><select id="y_demoScenario"><option value="0">normaler Tag</option><option value="1">EcoFlow-Werte veralten</option><option value="2">Shelly fehlt</option><option value="3">Login abgelehnt</option><option value="4">Stream offline</option><option value="5">viel Sonne (Tipp)</option></select>
+    <label>Gerätename (pvmonitor → pvmonitor.local)</label><input id="y_hostname">
+    <label>Zeitzone (POSIX)</label><input id="y_tz">
+    <label>Zeitserver</label><input id="y_ntp">
+    <button class="b" data-save="system">Speichern</button><div class="m"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+    <button class="b sec" id="rbt">Neu starten</button><button class="b dang" id="fac">Werkseinstellungen</button><div id="sm"></div></div>
+</section>
+</main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let CFG=null, ST=null, timer=null, view='ov';
+async function api(p,opt={}){
+  const o={headers:{'X-PV':'1'},credentials:'same-origin',...opt};
+  if(o.body&&typeof o.body!=='string'&&!(o.body instanceof FormData)){o.body=JSON.stringify(o.body);o.headers['Content-Type']='application/json';}
+  const r=await fetch(p,o); let j={}; try{j=await r.json()}catch(e){}
+  if(r.status===401&&p!=='/api/login'){showLogin();throw new Error(j.message||'Bitte anmelden')}
+  if(!r.ok)throw new Error(j.message||('Fehler '+r.status)); return j;
+}
+function msg(el,t,ok){if(typeof el==='string')el=$(el);el.innerHTML=t?`<div class="msg ${ok?'ok':'err'}">${esc(t)}</div>`:''}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtW(w){const a=Math.abs(w);return a<999.5?Math.round(a)+' W':(a/1000).toFixed(a<9995?2:1).replace('.',',')+' kW'}
+function fmtKwh(wh){return (wh/1000).toFixed(1).replace('.',',')+' kWh'}
+function clock(t){const d=new Date(t*1000);return d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
+function show(v){$$('main>section').forEach(s=>s.classList.add('hidden'));$('#v-'+v).classList.remove('hidden');}
+function setNav(on){$('#nav').classList.toggle('hidden',!on)}
+
+// ---------- Formular-Bausteine
+function efFormHtml(p){return `
+  <label for="${p}mode">Zugang</label>
+  <select id="${p}mode"><option value="2">Offizielle Open API (empfohlen: Access-/Secret-Key)</option><option value="1">App-Zugang (E-Mail und Passwort)</option><option value="0">aus</option></select>
+  <div id="${p}oa"><p class="hint">Schlüssel erstellen: developer-eu.ecoflow.com → Anmelden mit dem EcoFlow-Konto → „Access Key“. Kein Kontopasswort auf dem Gerät nötig.</p>
+   <label>Access Key</label><input id="${p}ak" autocomplete="off" placeholder="unverändert">
+   <label>Secret Key</label><input id="${p}sk" type="password" autocomplete="off" placeholder="unverändert"></div>
+  <div id="${p}app"><label>E-Mail des EcoFlow-Kontos</label><input id="${p}mail" type="email" autocomplete="off" placeholder="unverändert">
+   <label>EcoFlow-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+   <label class="chk"><input type="checkbox" id="${p}consent">Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu, dass das EcoFlow-Passwort verschlüsselt auf diesem Gerät gespeichert wird.</label></div>
+  <label>Seriennummer der Stream (Hauptgerät)</label><input id="${p}sn" autocomplete="off" placeholder="z. B. BK11Z…">
+  <label>Server</label><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select>`}
+function efFormBind(p){const f=()=>{const m=$('#'+p+'mode').value;$('#'+p+'oa').classList.toggle('hidden',m!=='2');$('#'+p+'app').classList.toggle('hidden',m!=='1')};$('#'+p+'mode').onchange=f;
+  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||2);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;
+  $('#'+p+'ak').placeholder=e.accessKeySet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'sk').placeholder=e.secretKeySet?'gespeichert – leer lassen = unverändert':'';
+  $('#'+p+'mail').placeholder=e.emailSet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'pw').placeholder=e.passwordSet?'gespeichert – leer lassen = unverändert':'';f()}
+function efFormRead(p){return {mode:+$('#'+p+'mode').value,sn:$('#'+p+'sn').value.trim(),host:$('#'+p+'host').value,consent:$('#'+p+'consent').checked,
+  accessKey:$('#'+p+'ak').value.trim(),secretKey:$('#'+p+'sk').value.trim(),email:$('#'+p+'mail').value.trim(),password:$('#'+p+'pw').value}}
+function shFormHtml(p){return `
+  <label class="chk"><input type="checkbox" id="${p}en">Shelly benutzen</label>
+  <button class="b sec" id="${p}find">Im Netz suchen</button><div id="${p}list"></div>
+  <label>Adresse (IP oder Name)</label><input id="${p}host" placeholder="z. B. 192.168.178.50">
+  <p class="hint">Tipp: Im Router eine feste IP für den Shelly vergeben.</p>
+  <label>Benutzer (nur Gen1)</label><input id="${p}user">
+  <label>Shelly-Passwort (falls gesetzt)</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+  <button class="b sec" id="${p}test">Testen</button><div id="${p}res"></div>`}
+function shFormBind(p){const s=CFG.shelly;$('#'+p+'en').checked=s.enabled;$('#'+p+'host').value=s.host;$('#'+p+'user').value=s.user;
+  $('#'+p+'pw').placeholder=s.passwordSet?'gespeichert – leer lassen = unverändert':'';
+  $('#'+p+'find').onclick=async()=>{$('#'+p+'list').textContent='Suche …';try{const r=await fetch('/api/shelly/discover',{credentials:'same-origin'}).then(r=>r.json());
+    $('#'+p+'list').innerHTML=r.length?r.map(x=>`<div class="net" data-ip="${esc(x.ip)}"><span>${esc(x.name)}</span><span>${esc(x.ip)}</span></div>`).join(''):'<p class="hint">Keinen Shelly gefunden. Adresse von Hand eintragen.</p>';
+    $$('#'+p+'list .net').forEach(n=>n.onclick=()=>{$('#'+p+'host').value=n.dataset.ip;$('#'+p+'en').checked=true})}catch(e){$('#'+p+'list').textContent=e.message}};
+  $('#'+p+'test').onclick=async()=>{msg('#'+p+'res','Teste …',true);try{const r=await api('/api/shelly/test',{method:'POST',body:{host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value,password:$('#'+p+'pw').value}});
+    msg('#'+p+'res',r.message+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst unter „Berechnung“ umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
+function shFormRead(p){return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value}}
+const PAGES=[['Standardseite (immer an)',0],['Heute (kWh)',1],['Großanzeige',2],['Tipp bei viel Sonne',3],['Info (Uhrzeit, IP, Fehler)',4]];
+function dispFormHtml(p){return PAGES.map(([n,i])=>`<label class="chk"><input type="checkbox" id="${p}pg${i}" ${i==0?'disabled':''}>${n}</label>`).join('')+`
+  <label>Automatisch weiterblättern alle … Sekunden (0 = nein)</label><input id="${p}rot" type="number" min="0" max="600">
+  <label>Großanzeige zeigt</label><select id="${p}big"><option value="0">Sonne</option><option value="1">Haus</option><option value="2">Netz</option><option value="3">Akkustand</option></select>
+  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Standardseite (wenn Platz)</label>
+  <label>Tipp ab Überschuss (W)</label><input id="${p}tw" type="number">
+  <label>Tipp nach … Minuten Überschuss</label><input id="${p}tm" type="number">
+  <label>Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
+  <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>`}
+function dispFormBind(p){const d=CFG.display;PAGES.forEach(([n,i])=>$('#'+p+'pg'+i).checked=!!(d.pagesMask&(1<<i))||i==0);
+  $('#'+p+'rot').value=d.rotateS;$('#'+p+'big').value=d.bigField;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom}
+function dispFormRead(p){let m=1;PAGES.forEach(([n,i])=>{if($('#'+p+'pg'+i).checked)m|=1<<i});
+  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigField:+$('#'+p+'big').value,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value}}
+
+// ---------- Ablauf
+async function boot(){
+  let s; try{s=await api('/api/session')}catch(e){return}
+  $('#hdr').textContent='v'+s.version+(s.safeMode?' · abgesichert':'');
+  if(!s.auth){showLogin();return}
+  CFG=await api('/api/config');
+  if(s.setup||s.needPassword||!CFG.ecoflow.sn&&CFG.ecoflow.mode==0&&!CFG.system.demo){startWizard(s);return}
+  setNav(true);go('ov');
+}
+function showLogin(){setNav(false);show('login');clearInterval(timer)}
+$('#lb').onclick=async()=>{try{await api('/api/login',{method:'POST',body:{password:$('#lp').value}});$('#lp').value='';boot()}catch(e){msg('#lm',e.message)}};
+$('#lp').onkeydown=e=>{if(e.key==='Enter')$('#lb').click()};
+
+function go(v){
+  if(v==='logout'){api('/api/logout',{method:'POST'}).finally(()=>location.reload());return}
+  view=v;$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));show(v);
+  clearInterval(timer);
+  if(v==='ov'||v==='diag'||v==='set'){refresh();timer=setInterval(refresh,3000)}
+  if(v==='today'){refresh();loadHist()}
+  if(v==='set')fillSettings();
+}
+$$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+
+function tile(id,label,val,sub,fresh){const t=$('#t-'+id);t.className='tile'+(fresh==1?' old':fresh==2?' miss':'');
+  t.querySelector('.l').textContent=label;t.querySelector('.v').textContent=val;t.querySelector('.s').textContent=sub}
+function staleSub(q){return q.fresh==1?'alt (Stand '+(q.last?clock(q.last):'?')+')':q.fresh==2?(q.last?'zuletzt '+clock(q.last):'keine Daten'):''}
+async function refresh(){
+  try{ST=await api('/api/status')}catch(e){return}
+  const v=ST.values;
+  if(view==='ov'){
+    tile('sun','Sonne',v.sun.fresh==2?'--':fmtW(v.sun.w),staleSub(v.sun),v.sun.fresh);
+    tile('house','Haus',v.house.fresh==2?'--':fmtW(v.house.w),staleSub(v.house)||v.house.origin,v.house.fresh);
+    const dir=v.battDir==1?'lädt':v.battDir==-1?'liefert':'ruht';
+    tile('soc','Akku',v.soc.fresh==2?'--':Math.round(v.soc.w)+' %',v.soc.fresh==2?staleSub(v.soc):dir+(v.battery.fresh!=2&&v.battDir?' '+fmtW(v.battery.w):''),v.soc.fresh);
+    const feed=v.grid.w<-0.5;tile('grid',v.grid.fresh==2?'Netz':feed?'Einspeisung':'Netzbezug',v.grid.fresh==2?'--':fmtW(v.grid.w),staleSub(v.grid)||v.grid.origin,v.grid.fresh);
+    const st=(s)=>s.state==='verbunden'?'ok':(s.state==='aus'?'':'err');
+    $('#conn').innerHTML=`<tr><td>WLAN</td><td><span class="pill ${ST.wifi.connected?'ok':'err'}">${ST.wifi.connected?esc(ST.wifi.ssid)+' ('+ST.wifi.rssi+' dBm)':'getrennt'}</span></td></tr>
+     <tr><td>EcoFlow</td><td><span class="pill ${st(ST.ecoflow)}">${esc(ST.ecoflow.state)}</span> ${esc(ST.ecoflow.detail)}${ST.ecoflow.ageS>=0?' · vor '+ST.ecoflow.ageS+' s':''}</td></tr>
+     <tr><td>Shelly</td><td><span class="pill ${st(ST.shelly)}">${esc(ST.shelly.state)}</span> ${esc(ST.shelly.detail)}${ST.shelly.ageS>=0?' · vor '+ST.shelly.ageS+' s':''}</td></tr>`+
+     (ST.errors.length?`<tr><td>Hinweise</td><td>${ST.errors.map(e=>esc(e.code+' '+e.text)).join('<br>')}</td></tr>`:'');
+    const pv=v.pv.map((w,i)=>w>=0?`<tr><td>Modul ${i+1}</td><td>${fmtW(w)}</td></tr>`:'').join('');
+    $('#more').innerHTML=pv+`<tr><td>Stream ans Hausnetz</td><td>${v.stream.fresh==2?'--':(v.stream.w<0?'nimmt ':'liefert ')+fmtW(v.stream.w)}</td></tr>
+      <tr><td>Steckdosen der Stream</td><td>${v.schuko.fresh==2?'--':fmtW(v.schuko.w)}</td></tr>
+      <tr><td>Sonne heute</td><td>${fmtKwh(ST.today.sunWh)}</td></tr>`+(ST.tip?'<tr><td>Tipp</td><td>Viel Sonne: jetzt waschen lohnt</td></tr>':'');
+  }
+  if(view==='diag'){
+    const s=ST.system;const up=s.uptimeS;const upt=Math.floor(up/86400)+' T '+Math.floor(up%86400/3600)+' h '+Math.floor(up%3600/60)+' min';
+    $('#sys').innerHTML=[['Version',s.version+' ('+s.partition+(s.validated?'':', auf Probe')+')'],['Laufzeit',upt],['Letzter Neustart',s.resetReason],['Starts gesamt',s.boots],
+      ['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],['WLAN',ST.wifi.connected?ST.wifi.rssi+' dBm, IP '+ST.wifi.ip:'getrennt'],
+      ['Freier Speicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')'],['EcoFlow',ST.ecoflow.state+' · '+ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http],
+      ['Letzte EcoFlow-Daten',ST.ecoflow.ageS>=0?'vor '+ST.ecoflow.ageS+' s':'noch keine'],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model+' Gen'+ST.shelly.gen:'')+' · '+ST.shelly.messages+' Abfragen'],
+      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux ('+s.ldrMv+' mV)')],['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)')],
+      ['Fehlercodes',ST.errors.length?ST.errors.map(e=>e.code).join(' '):'keine'],['Letzte Störung',s.lastError||'–']].map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
+    const c=ST.compare;const f=x=>x===undefined?'–':Math.round(x)+' W';
+    $('#cmp').innerHTML=`<tr><td>Haus laut EcoFlow</td><td>${f(c.houseEcoflow)}</td></tr><tr><td>Haus berechnet (Netz + Stream)</td><td>${f(c.houseCalculated)}</td></tr>
+      <tr><td>Netz laut Shelly (roh)</td><td>${f(c.gridShelly)}</td></tr><tr><td>Netz laut EcoFlow (roh)</td><td>${f(c.gridEcoflow)}</td></tr>
+      <tr><td>Stream ans Haus</td><td>${f(v.stream.w)}</td></tr>`+(c.efSlave?'<tr><td colspan=2 style="color:var(--err)">Eingetragene Seriennummer ist ein Nebengerät – bitte die des Hauptgeräts eintragen.</td></tr>':'');
+  }
+  if(view==='set'){$('#luxnow').textContent=ST.system.lux<0?(ST.system.ldrFault?'Sensor gestört':'–'):ST.system.lux;$('#blnow').textContent=ST.system.backlight+' %'}
+  if(view==='today'){const t=ST.today;$('#tdy').innerHTML=`<tr><td>Sonnenertrag</td><td>${fmtKwh(t.sunWh)}</td></tr><tr><td>Verbrauch</td><td>${fmtKwh(t.houseWh)}</td></tr>
+    <tr><td>Netzbezug</td><td>${fmtKwh(t.importWh)}</td></tr><tr><td>Einspeisung</td><td>${fmtKwh(t.exportWh)}</td></tr>`+(t.gap?'<tr><td colspan=2 class="hint">Heute mit Datenlücke (Neustart oder fehlende Werte).</td></tr>':'')}
+}
+async function loadHist(){try{const h=await api('/api/history');const d=x=>String(x).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.');
+  $('#hist').innerHTML='<tr><td>Tag</td><td>Sonne · Verbrauch · Bezug · Einsp.</td></tr>'+[['7 Tage',h.sum7],['30 Tage',h.sum30]].map(([n,s])=>`<tr><td><b>${n}</b>${s.complete?'':' *'}</td><td>${fmtKwh(s.sunWh)} · ${fmtKwh(s.houseWh)} · ${fmtKwh(s.importWh)} · ${fmtKwh(s.exportWh)}</td></tr>`).join('')+
+  h.days.map(x=>`<tr><td>${d(x.date)}${x.gap?' *':''}</td><td>${fmtKwh(x.sunWh)} · ${fmtKwh(x.houseWh)} · ${fmtKwh(x.importWh)} · ${fmtKwh(x.exportWh)}</td></tr>`).join('')+'<tr><td colspan=2 class="hint">* unvollständig (Datenlücke)</td></tr>'}catch(e){}}
+
+// ---------- Einstellungen
+async function fillSettings(){CFG=await api('/api/config');
+  $('#s_ssid').value=CFG.wifi.ssid;$('#efform2').innerHTML=efFormHtml('e2');efFormBind('e2');$('#shform2').innerHTML=shFormHtml('s2');shFormBind('s2');
+  $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
+  const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct'].forEach(k=>$('#b_'+k).value=b[k]);
+  ['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>$('#b_'+k).checked=b[k]);
+  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
+  const c=CFG.calc;$('#c_gridSource').value=c.gridSource;$('#c_houseMode').value=c.houseMode;['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>$('#c_'+k).checked=c[k]);
+  ['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>$('#c_'+k).value=c[k]);
+  const y=CFG.system;$('#y_demo').checked=y.demo;$('#y_demoScenario').value=y.demoScenario;$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_ntp').value=y.ntp;
+  $('#eftest2').onclick=async()=>{try{await save({ecoflow:efFormRead('e2')});const r=await api('/api/ecoflow/test',{method:'POST'});msg($('#eftest2').parentNode.querySelector('.m'),r.message+' (Übersicht ansehen)',true)}catch(e){msg($('#eftest2').parentNode.querySelector('.m'),e.message)}};
+}
+const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
+  bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
+  calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
+  system:()=>({system:{demo:$('#y_demo').checked,demoScenario:+$('#y_demoScenario').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
+async function save(body){return api('/api/config',{method:'POST',body})}
+$$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);fillSettings()}catch(e){msg(m,e.message)}});
+$('#pwchg').onclick=async()=>{try{const r=await api('/api/password',{method:'POST',body:{old:$('#op').value,new:$('#np3').value}});msg('#pwm',r.message,true);setTimeout(()=>location.reload(),1500)}catch(e){msg('#pwm',e.message)}};
+
+// ---------- Diagnose-Aktionen
+$('#rb').onclick=async()=>{const f=$('#rf').files[0];if(!f)return msg('#rm','Bitte Datei wählen');try{const r=await api('/api/restore',{method:'POST',body:await f.text()});msg('#rm',r.message,true)}catch(e){msg('#rm',e.message)}};
+$('#ub').onclick=async()=>{const f=$('#uf').files[0];if(!f)return msg('#um','Bitte firmware.bin wählen');const fd=new FormData();fd.append('firmware',f,f.name);msg('#um','Wird übertragen … bitte warten, nicht ausstecken.',true);
+  try{const r=await api('/api/update',{method:'POST',body:fd});msg('#um',r.message,true);setTimeout(()=>location.reload(),25000)}catch(e){msg('#um',e.message)}};
+$('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});msg('#sm','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#sm',e.message)}};
+$('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwörter, Einstellungen, Tageswerte)?'))return;try{await api('/api/factory',{method:'POST',body:{confirm:'RESET'}});msg('#sm','Werkseinstellungen werden geladen. Danach Hotspot PV-Monitor-… verbinden.',true)}catch(e){msg('#sm',e.message)}};
+
+// ---------- Einrichtungsassistent
+let wizStep=1;
+function wizShow(n){wizStep=n;for(let i=1;i<=5;i++)$('#w'+i).classList.toggle('hidden',i!==n);$('#wsteps').textContent='Schritt '+n+' von 5'}
+async function startWizard(s){setNav(false);show('wiz');
+  $('#efform').innerHTML=efFormHtml('e1');efFormBind('e1');$('#shform').innerHTML=shFormHtml('s1');shFormBind('s1');$('#dispform').innerHTML=dispFormHtml('d1');dispFormBind('d1');
+  if(!CFG.wifi.ssid||(s.setup&&s.apActive&&!ST?.wifi?.connected))wizShow(1);else if(s.needPassword)wizShow(2);else wizShow(3);scan()}
+async function scan(){$('#nets').textContent='Suche läuft …';for(let i=0;i<15;i++){try{const r=await fetch('/api/wifi/scan',{credentials:'same-origin'}).then(r=>r.json());
+  if(r.networks){r.networks.sort((a,b)=>b.rssi-a.rssi);$('#nets').innerHTML=r.networks.map(n=>`<div class="net" data-s="${esc(n.ssid)}"><span>${esc(n.ssid)}</span><span>${n.rssi>-60?'▮▮▮▮':n.rssi>-70?'▮▮▮▯':n.rssi>-80?'▮▮▯▯':'▮▯▯▯'} ${n.secure?'🔒':''}</span></div>`).join('')||'Keine Netze gefunden.';
+  $$('#nets .net').forEach(e=>e.onclick=()=>{$('#wssid').value=e.dataset.s;$('#wpass').focus()});return}}catch(e){}await new Promise(r=>setTimeout(r,1000))}$('#nets').textContent='Suche fehlgeschlagen.'}
+$('#wscan').onclick=scan;
+$('#wsave').onclick=async()=>{try{await save({wifi:{ssid:$('#wssid').value,password:$('#wpass').value}});msg('#wm','Verbinde … Das Display zeigt gleich pvmonitor.local und die IP-Adresse. Sie können hier im Hotspot weitermachen.',true);
+  for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,1000));try{const st=await api('/api/status');if(st.wifi.connected){msg('#wm','Verbunden! IP '+st.wifi.ip+' – später erreichbar unter http://pvmonitor.local',true);setTimeout(()=>wizShow(2),2500);return}}catch(e){}}
+  msg('#wm','Noch keine Verbindung. Passwort prüfen oder näher an den Router.')}catch(e){msg('#wm',e.message)}};
+$('#npsave').onclick=async()=>{if($('#np1').value!==$('#np2').value)return msg('#npm','Die Passwörter sind verschieden');try{await api('/api/password',{method:'POST',body:{new:$('#np1').value}});
+  await api('/api/login',{method:'POST',body:{password:$('#np1').value}});msg('#npm','Gespeichert',true);wizShow(3)}catch(e){msg('#npm',e.message)}};
+$('#efskip').onclick=()=>wizShow(4);
+$('#efsave').onclick=async()=>{try{await save({ecoflow:efFormRead('e1')});await api('/api/ecoflow/test',{method:'POST'});msg('#efm','Verbinde mit EcoFlow …',true);
+  for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const st=await api('/api/status');$('#eflive').innerHTML=`<p class="hint">Status: ${esc(st.ecoflow.state)} ${esc(st.ecoflow.detail)}</p>`;
+   if(st.values.sun.fresh==0||st.values.soc.fresh==0){msg('#efm','Es kommen echte Werte: Sonne '+fmtW(st.values.sun.w)+', Akku '+Math.round(st.values.soc.w)+' %. Bitte mit der EcoFlow-App vergleichen.',true);$('#efskip').textContent='Weiter';return}
+   if(st.ecoflow.state==='Zugang abgelehnt'){msg('#efm','Zugang abgelehnt – bitte Zugangsdaten prüfen.');return}}
+  msg('#efm','Noch keine Werte. Seriennummer und Zugang prüfen (Diagnose → Protokoll).')}catch(e){msg('#efm',e.message)}};
+$('#shskip').onclick=()=>wizShow(5);
+$('#shsave').onclick=async()=>{try{await save({shelly:shFormRead('s1')});wizShow(5)}catch(e){msg('#shm',e.message)}};
+$('#dsave').onclick=async()=>{try{await save({display:dispFormRead('d1')});msg('#dm','Fertig! Die Einrichtung ist abgeschlossen.',true);setTimeout(()=>{setNav(true);go('ov')},1500)}catch(e){msg('#dm',e.message)}};
+boot();
+</script>
+</body>
+</html>

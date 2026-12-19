@@ -1,0 +1,510 @@
+// PV Monitor - Hauptprogramm
+// Aufgaben (FreeRTOS):
+//   ui      (Prio 3): Taster, Helligkeit, Berechnung, LCD  -> reagiert immer, auch wenn das Netz hängt (S3)
+//   net     (Prio 2): WLAN, Hotspot, DNS, mDNS, NTP, Webinterface
+//   ecoflow (Prio 1): EcoFlow-Quelle (App-MQTT / Open API / Demo)
+//   shelly  (Prio 1): Shelly lokal
+#include <Arduino.h>
+#include <Wire.h>
+#include <esp_ota_ops.h>
+#include <esp_system.h>
+#include <esp_task_wdt.h>
+#include <esp_timer.h>
+
+#include "app_state.h"
+#include "brightness.h"
+#include "config_store.h"
+#include "control.h"
+#include "ecoflow_source.h"
+#include "lcd_driver.h"
+#include "logger.h"
+#include "net.h"
+#include "pages.h"
+#include "pins.h"
+#include "shelly_client.h"
+#include "system.h"
+#include "version.h"
+
+AppState g;
+
+// ------------------------------------------------------------ Hilfen
+uint64_t nowMs() { return static_cast<uint64_t>(esp_timer_get_time() / 1000); }
+
+time_t wallClock() {
+  time_t t = time(nullptr);
+  return t > 1700000000 ? t : 0;
+}
+
+uint32_t localDate() {
+  time_t t = wallClock();
+  if (!t) return 0;
+  struct tm tmv;
+  localtime_r(&t, &tmv);
+  return static_cast<uint32_t>((tmv.tm_year + 1900) * 10000 + (tmv.tm_mon + 1) * 100 + tmv.tm_mday);
+}
+
+void storeValue(pv::Field f, float v) {
+  uint64_t n = nowMs();
+  time_t t = wallClock();
+  StateLock l;
+  g.ds.set(f, v, n, t);
+}
+
+const char* srcStateText(SrcState s) {
+  switch (s) {
+    case SrcState::Off: return "aus";
+    case SrcState::Connecting: return "verbindet";
+    case SrcState::Online: return "verbunden";
+    case SrcState::AuthError: return "Zugang abgelehnt";
+    case SrcState::Error: return "Fehler";
+    case SrcState::DeviceOffline: return "Gerät offline";
+    case SrcState::NoData: return "keine Daten";
+  }
+  return "?";
+}
+
+const char* resetReasonText(int r) {
+  switch (static_cast<esp_reset_reason_t>(r)) {
+    case ESP_RST_POWERON: return "Einschalten";
+    case ESP_RST_SW: return "Neustart (Software)";
+    case ESP_RST_PANIC: return "Absturz (Panic)";
+    case ESP_RST_INT_WDT: return "Watchdog (Interrupt)";
+    case ESP_RST_TASK_WDT: return "Watchdog (Aufgabe)";
+    case ESP_RST_WDT: return "Watchdog";
+    case ESP_RST_BROWNOUT: return "Unterspannung (Netzteil/Kabel prüfen)";
+    case ESP_RST_DEEPSLEEP: return "Tiefschlaf";
+    case ESP_RST_EXT: return "Reset-Taste";
+    case ESP_RST_USB: return "USB";
+    default: return "unbekannt";
+  }
+}
+
+const char* runningPartitionLabel() {
+  const esp_partition_t* p = esp_ota_get_running_partition();
+  return p ? p->label : "?";
+}
+
+// ------------------------------------------------------------ Firmware-Rückfall (S10)
+// Der Bootloader ist mit Rollback gebaut: eine neue Firmware startet "auf Probe".
+// Erst nach 60 s stabilem Lauf wird sie als gut markiert. Stürzt sie vorher ab
+// oder hängt (Watchdog), startet der Bootloader wieder die alte Version.
+extern "C" bool verifyRollbackLater() { return true; }
+
+static bool g_validated = false;
+bool firmwareValidated() { return g_validated; }
+
+static void validateFirmware() {
+  const esp_partition_t* run = esp_ota_get_running_partition();
+  esp_ota_img_states_t st;
+  if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+    esp_ota_mark_app_valid_cancel_rollback();
+    LOGI("update", "Neue Firmware %s als gut markiert", PV_FW_VERSION);
+  }
+  g_validated = true;
+}
+
+// Fehlstartzähler im RTC-Speicher (übersteht Abstürze/Watchdog, nicht Stromausfall)
+RTC_NOINIT_ATTR static uint32_t rtcMagic;
+RTC_NOINIT_ATTR static uint32_t rtcBootFails;
+constexpr uint32_t kRtcMagic = 0x50564D31;  // "PVM1"
+
+// ------------------------------------------------------------ Einstellungen
+static void updateLogSecrets(const pv::Settings& s) {
+  const char* list[] = {s.wifiPass, s.efEmail, s.efPassword, s.efAccessKey, s.efSecretKey, s.shellyPass};
+  logSetSecrets(list, sizeof list / sizeof list[0]);
+}
+
+void commitSettings(const pv::Settings& s, bool credentialsChanged, bool wifiChanged) {
+  {
+    StateLock l;
+    g.cfg = s;
+    g.cfgGen++;
+    if (credentialsChanged) g.credentialsChanged = true;
+    if (wifiChanged) g.reqWifiReconnect = true;
+  }
+  updateLogSecrets(s);
+  store::saveSettings(s);
+  LOGI("cfg", "Einstellungen gespeichert%s", credentialsChanged ? " (Zugangsdaten geändert)" : "");
+}
+
+// ------------------------------------------------------------ Hardware
+static LcdDriver lcd;
+static constexpr uint8_t kPwmBits = 10;
+static constexpr uint32_t kPwmFreq = 5000;  // über der Flimmergrenze
+
+static void backlightSet(uint8_t pct) {
+  // Leicht quadratische Kennlinie: wirkt fürs Auge gleichmäßiger
+  uint32_t maxv = (1u << kPwmBits) - 1;
+  uint32_t v = static_cast<uint32_t>(pct) * pct * maxv / 10000u;
+  if (pct > 0 && v == 0) v = 1;
+  ledcWrite(pins::kBacklightPwm, v);
+}
+
+static float readLdrMv() {
+  uint32_t sum = 0;
+  for (int i = 0; i < 8; ++i) sum += analogReadMilliVolts(pins::kLdrAdc);
+  return sum / 8.0f;
+}
+
+static bool buttonRaw(uint64_t now) {
+  bool b = digitalRead(pins::kButton) == LOW;
+  if (now > 3000) b |= digitalRead(pins::kBootButton) == LOW;  // BOOT-Taste als Ersatz
+  return b;
+}
+
+// ------------------------------------------------------------ Fehlerlage
+static uint32_t computeErrors(uint64_t now) {
+  uint32_t m = 0;
+  auto set = [&m](pv::ErrorCode e) { m |= 1u << e; };
+  const pv::Settings& c = g.cfg;
+  if (!c.wifiSsid[0]) set(pv::E_NOCONFIG);
+  if (c.wifiSsid[0] && !g.staConnected && g.wifiLostSinceMs && now - g.wifiLostSinceMs > 30000) set(pv::E_WIFI);
+  bool efOn = c.demo || c.efMode != pv::EcoflowMode::Off;
+  if (efOn && g.staConnected) {
+    uint64_t age = g.ef.lastDataMs ? now - g.ef.lastDataMs : UINT64_MAX;
+    bool stale = age > static_cast<uint64_t>(c.calc.efOldS) * 1000ULL;
+    switch (g.ef.state) {
+      case SrcState::AuthError: set(pv::E_AUTH); break;
+      case SrcState::DeviceOffline: set(pv::E_STREAM_OFFLINE); break;
+      case SrcState::NoData:
+        if (stale) set(g.ef.lastDataMs ? pv::E_STREAM_OFFLINE : pv::E_SN);
+        break;
+      case SrcState::Error:
+      case SrcState::Connecting:
+        if (stale && now > 60000) set(pv::E_CLOUD);
+        break;
+      default: break;
+    }
+  }
+  if (c.shellyEnabled && !c.demo) {
+    if (g.shelly.state == SrcState::AuthError) set(pv::E_SHELLY_AUTH);
+    else if (g.shelly.state == SrcState::Error) set(pv::E_SHELLY);
+  }
+  if (g.staConnected && !g.timeValid && now > 120000) set(pv::E_TIME);
+  if (g.ldrFault) set(pv::E_LDR);
+  if (g.safeMode) set(pv::E_SAFE);
+  if (g.model.efSlave) set(pv::E_SLAVE);
+  if (g.ef.badMessages > 20 && g.ef.badMessages > g.ef.messages / 2) set(pv::E_BADDATA);
+  if (ESP.getFreeHeap() < 20000) set(pv::E_MEMORY);
+  return m;
+}
+
+// ------------------------------------------------------------ Energie sichern
+static void saveEnergy() {
+  pv::DayTotals t;
+  {
+    StateLock l;
+    t = g.today;
+  }
+  if (t.date) store::saveToday(t);
+}
+
+static void restartNow(const char* why) {
+  LOGW("sys", "Neustart: %s", why);
+  store::saveLastError(why);
+  saveEnergy();
+  delay(300);
+  esp_restart();
+}
+
+// ------------------------------------------------------------ UI-Aufgabe
+static void uiTask(void*) {
+  esp_task_wdt_add(nullptr);
+  pv::Button button;
+  pv::BrightnessController bright;
+  pv::Calculator calc;
+  pv::EnergyCounter energy;
+  pv::SurplusTip tip;
+  pv::PageRotator rotator;
+  pv::LcdScreen screen;
+  pv::DayTotals restored;
+  if (store::loadToday(restored)) energy.restore(restored);
+  energy.markGap();  // Neustart = mögliche Lücke
+
+  uint64_t lastTick = nowMs(), lastBright = lastTick, lastCompute = lastTick, lastReinit = lastTick;
+  uint64_t lastEnergySave = lastTick, wakeUntil = 0, setupShowUntil = 0, lastHeapLog = lastTick;
+  bool factoryPending = false, holding = false;
+  uint32_t seenGen = UINT32_MAX;
+  pv::Settings cfg;
+  uint8_t lastMask = 0;
+  uint16_t lastRot = 0;
+  bool displayWasOn = true;
+
+  for (;;) {
+    esp_task_wdt_reset();
+    uint64_t now = nowMs();
+    g.hbUi = now;
+    {
+      StateLock l;
+      if (g.cfgGen != seenGen) {
+        seenGen = g.cfgGen;
+        cfg = g.cfg;
+        screen.setRom(cfg.lcdRom);
+      }
+    }
+    if (cfg.pagesMask != lastMask || cfg.rotateS != lastRot) {
+      rotator.configure(cfg.pagesMask, cfg.rotateS);
+      lastMask = cfg.pagesMask;
+      lastRot = cfg.rotateS;
+    }
+
+    // --- Taster
+    pv::ButtonEvent ev = button.update(buttonRaw(now), now);
+    bool displayOn;
+    {
+      StateLock l;
+      displayOn = g.displayOn && g.pwmPct > 0;
+    }
+    switch (ev) {
+      case pv::ButtonEvent::Short:
+        // dunkel/aus: nur aufwecken; hell: nächste Seite
+        if (displayOn) rotator.next(g.tipActive);
+        wakeUntil = now + 30000;
+        setupShowUntil = 0;
+        break;
+      case pv::ButtonEvent::HoldStarted:
+        holding = true;
+        wakeUntil = now + 30000;
+        break;
+      case pv::ButtonEvent::SetupRelease:
+        holding = false;
+        netRequestAp();
+        setupShowUntil = now + 10 * 60 * 1000UL;
+        wakeUntil = now + 60000;
+        LOGI("ui", "Taster 5 s: Einrichtungs-Hotspot geöffnet");
+        break;
+      case pv::ButtonEvent::Factory:
+        holding = false;
+        factoryPending = true;
+        break;
+      default: break;
+    }
+    if (holding && !button.holding()) holding = false;
+
+    // --- Helligkeit (10 Hz)
+    if (now - lastBright >= 100) {
+      float dt = (now - lastBright) / 1000.0f;
+      lastBright = now;
+      float mv = cfg.bright.sensorEnabled ? readLdrMv() : -1;
+      bool night = false;
+      if (cfg.nightEnabled && wallClock()) {
+        time_t t = wallClock();
+        struct tm tmv;
+        localtime_r(&t, &tmv);
+        int mins = tmv.tm_hour * 60 + tmv.tm_min;
+        night = cfg.nightStartMin <= cfg.nightEndMin ? (mins >= cfg.nightStartMin && mins < cfg.nightEndMin)
+                                                     : (mins >= cfg.nightStartMin || mins < cfg.nightEndMin);
+      }
+      bool wake = now < wakeUntil || holding || factoryPending;
+      pv::BrightnessOut bo = bright.update(mv, dt, cfg.bright, wake, night);
+      backlightSet(bo.pwmPct);
+      if (bo.displayOn != displayWasOn) {
+        lcd.displayOn(bo.displayOn);
+        displayWasOn = bo.displayOn;
+      }
+      StateLock l;
+      g.lux = bo.lux;
+      g.pwmPct = bo.pwmPct;
+      g.displayOn = bo.displayOn;
+      g.ldrFault = bo.sensorFault;
+      g.ldrMv = mv;
+    }
+
+    // --- Rechnen und Anzeigen (1 Hz, bei Taster sofort)
+    bool fast = ev != pv::ButtonEvent::None || holding;
+    if (now - lastCompute >= 1000 || fast) {
+      float dt = (now - lastCompute) / 1000.0f;
+      lastCompute = now;
+      pv::UiContext ctx;
+      bool apActive, setupMode, safe, staConnected;
+      {
+        StateLock l;
+        g.model = calc.compute(g.ds, cfg.calc, now, dt);
+        ctx.model = g.model;
+        pv::DayTotals finished;
+        if (energy.tick(g.model, localDate(), dt, &finished)) {
+          g.history.push(finished);
+          store::saveHistory(g.history);
+          g.reqSaveEnergy = true;
+          LOGI("energy", "Tageswechsel: %u gesichert", static_cast<unsigned>(finished.date));
+        }
+        g.today = energy.today();
+        tip.update(g.model, cfg.tipThresholdW, cfg.tipMinMinutes, dt);
+        g.tipActive = tip.active();
+        g.errorMask = computeErrors(now);
+        uint32_t fh = ESP.getFreeHeap();
+        if (fh < g.minFreeHeap) g.minFreeHeap = fh;
+        ctx.today = g.today;
+        ctx.tipActive = g.tipActive;
+        ctx.errorMask = g.errorMask;
+        ctx.timeValid = g.timeValid;
+        strncpy(ctx.ip, g.ip, sizeof ctx.ip - 1);
+        ctx.rssi = g.rssi;
+        strncpy(ctx.apSsid, g.apSsid, sizeof ctx.apSsid - 1);
+        strncpy(ctx.apPass, g.apPass, sizeof ctx.apPass - 1);
+        apActive = g.apActive;
+        setupMode = g.setupMode;
+        safe = g.safeMode;
+        staConnected = g.staConnected;
+      }
+      strncpy(ctx.version, PV_FW_VERSION, sizeof ctx.version - 1);
+      if (ctx.timeValid) {
+        time_t t = wallClock();
+        struct tm tmv;
+        localtime_r(&t, &tmv);
+        ctx.hour = tmv.tm_hour;
+        ctx.minute = tmv.tm_min;
+        ctx.day = tmv.tm_mday;
+        ctx.month = tmv.tm_mon + 1;
+        ctx.year = tmv.tm_year + 1900;
+      }
+      ctx.showBattPower = cfg.showBattPower;
+      ctx.bigField = cfg.bigField;
+      ctx.shellyConfigured = cfg.shellyEnabled;
+      ctx.setupStaConnected = staConnected;
+      ctx.holdSeconds = button.heldSeconds(now);
+
+      pv::ErrorCode msg = pv::primaryMessage(ctx.errorMask);
+      ctx.message = msg;
+      pv::PageId page = rotator.tick(dt, ctx.tipActive, msg);
+      if (safe) page = pv::PageId::SafeMode;
+      else if (setupMode && (now < setupShowUntil || !cfg.wifiSsid[0] || apActive))
+        page = pv::PageId::Setup;
+      else if (apActive && page == pv::PageId::Main && msg == pv::E_WIFI)
+        page = pv::PageId::Setup;  // nach Routertausch: Hotspot-Daten zeigen
+      if (holding) page = pv::PageId::HoldCountdown;
+      if (factoryPending) page = pv::PageId::FactoryReset;
+      pv::renderPage(page, ctx, screen);
+      if (!lcd.show(screen)) {
+        static uint32_t errs = 0;
+        if ((errs++ % 60) == 0) LOGW("lcd", "I2C-Fehler beim Schreiben (Verkabelung/Pegelwandler prüfen)");
+      }
+    }
+
+    // --- LCD regelmäßig neu initialisieren (Zeichensalat verschwindet von selbst)
+    if (now - lastReinit >= 10 * 60 * 1000UL) {
+      lastReinit = now;
+      if (!lcd.present()) lcd.begin(Wire, cfg.lcdAddr);
+      else lcd.reinit();
+    }
+
+    // --- Tageswerte alle 15 min sichern (Flash schonen, S8)
+    bool saveNow;
+    {
+      StateLock l;
+      saveNow = g.reqSaveEnergy;
+      g.reqSaveEnergy = false;
+    }
+    if (saveNow || now - lastEnergySave >= 15 * 60 * 1000UL) {
+      lastEnergySave = now;
+      saveEnergy();
+    }
+
+    // --- Stabiler Lauf: Fehlstartzähler zurücksetzen, Firmware bestätigen
+    if (!g_validated && now > 60000) {
+      rtcBootFails = 0;
+      validateFirmware();
+    }
+
+    // --- Überwachung der anderen Aufgaben (S3/S6)
+    if (now - lastHeapLog >= 3600 * 1000ULL) {
+      lastHeapLog = now;
+      StateLock l;
+      LOGI("sys", "Laufzeit %llu h, freier Speicher %u (min %u, Block %u)", static_cast<unsigned long long>(now / 3600000),
+           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(g.minFreeHeap),
+           static_cast<unsigned>(ESP.getMaxAllocHeap()));
+    }
+    bool reboot = false, factory = false;
+    {
+      StateLock l;
+      reboot = g.reqReboot;
+      factory = g.reqFactory;
+    }
+    if (factoryPending || factory) {
+      pv::UiContext c2;
+      pv::renderPage(pv::PageId::FactoryReset, c2, screen);
+      lcd.show(screen);
+      LOGW("sys", "Werkseinstellungen");
+      store::factoryReset();
+      delay(1500);
+      esp_restart();
+    }
+    if (reboot) restartNow("auf Anforderung");
+    if (now > 3600 * 1000ULL) {  // Neustart wegen Hängern höchstens 1x pro Stunde
+      if (now - g.hbNet > 120000) restartNow("Netz-Aufgabe hängt");
+      if (now - g.hbEf > 10 * 60 * 1000UL) restartNow("EcoFlow-Aufgabe hängt");
+      if (now - g.hbShelly > 10 * 60 * 1000UL) restartNow("Shelly-Aufgabe hängt");
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(fast ? 10 : 40));
+  }
+}
+
+// ------------------------------------------------------------ setup / loop
+void setup() {
+  Serial.begin(115200);
+  g.mtx = xSemaphoreCreateRecursiveMutex();
+  logInit();
+
+  // Fehlstarts zählen (S10): 3 Abstürze in Folge vor 60 s Laufzeit -> abgesicherter Modus
+  esp_reset_reason_t rr = esp_reset_reason();
+  if (rtcMagic != kRtcMagic || rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT) {
+    rtcMagic = kRtcMagic;
+    rtcBootFails = 0;
+  }
+  if (rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT) rtcBootFails++;
+  g.safeMode = rtcBootFails >= 3;
+  g.resetReason = static_cast<int>(rr);
+
+  // Hardware zuerst, damit sofort etwas zu sehen ist
+  pinMode(pins::kButton, INPUT_PULLUP);
+  pinMode(pins::kBootButton, INPUT_PULLUP);
+  ledcAttach(pins::kBacklightPwm, kPwmFreq, kPwmBits);
+  backlightSet(40);
+  analogSetPinAttenuation(pins::kLdrAdc, ADC_11db);
+  Wire.begin(pins::kI2cSda, pins::kI2cScl, 100000);
+  Wire.setTimeOut(50);
+
+  store::begin();
+  g.bootCount = store::incrementBootCount();
+  pv::Settings s;
+  bool had = store::loadSettings(s);
+#ifdef PV_DEMO_DEFAULT
+  if (!had) s.demo = true;  // Demo-Build: ohne Konto sofort Werte zeigen
+#endif
+  g.cfg = s;
+  updateLogSecrets(s);
+  store::loadHistory(g.history);
+  if (!s.wifiSsid[0]) g.setupMode = true;
+
+  lcd.begin(Wire, s.lcdAddr);
+  {
+    pv::LcdScreen sc(s.lcdRom);
+    pv::UiContext c;
+    strncpy(c.version, PV_FW_VERSION, sizeof c.version - 1);
+    pv::renderPage(pv::PageId::Boot, c, sc);
+    lcd.show(sc);
+  }
+
+  LOGI("sys", "PV Monitor %s, Start #%u, Grund: %s, Partition %s%s", PV_FW_VERSION, static_cast<unsigned>(g.bootCount),
+       resetReasonText(g.resetReason), runningPartitionLabel(), g.safeMode ? " - ABGESICHERTER MODUS" : "");
+  if (!had) LOGI("cfg", "Keine Einstellungen gefunden - Einrichtung nötig");
+  if (!lcd.present()) LOGW("lcd", "Kein LCD am I2C-Bus gefunden");
+  else LOGI("lcd", "LCD an Adresse 0x%02X", lcd.address());
+  if (rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_BROWNOUT) {
+    char e[64];
+    snprintf(e, sizeof e, "Letzter Neustart: %s", resetReasonText(g.resetReason));
+    store::saveLastError(e);
+  }
+
+  // Watchdog: 30 s (TLS-Aufbau darf die UI-Aufgabe nie betreffen)
+  esp_task_wdt_config_t wdt = {.timeout_ms = 30000, .idle_core_mask = 0, .trigger_panic = true};
+  esp_task_wdt_reconfigure(&wdt);
+
+  xTaskCreate(uiTask, "ui", 6144, nullptr, 3, nullptr);
+  startNetTask();
+  startEcoflowTask();
+  startShellyTask();
+}
+
+void loop() { vTaskDelay(pdMS_TO_TICKS(1000)); }
