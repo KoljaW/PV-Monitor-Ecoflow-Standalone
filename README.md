@@ -28,11 +28,14 @@ Details und Abweichungen vom Lastenheft: [docs/Umsetzung_und_Abweichungen.md](do
 Für jede Phase gibt es eine ausführliche Anleitung mit allen Klicks, erwarteten Ausgaben und Lösungen:
 **[docs/anleitung/README.md](docs/anleitung/README.md)** – Vorbereitung am PC, Phase 0 bis 6, Protokollvorlage.
 
-## Wichtigste Entscheidung: zwei EcoFlow-Zugänge
+## Wichtigste Entscheidung: zwei EcoFlow-Zugänge, beide über die Cloud (kein Bluetooth)
 
-1. **Offizielle Open API (empfohlen):** Access-/Secret-Key aus dem EcoFlow-Entwicklerportal. Kein Kontopasswort
-   auf dem Gerät, offizielle Schnittstelle, JSON über HTTPS.
-2. **App-Zugang (wie im Lastenheft):** E-Mail/Passwort → MQTT über TLS → Protobuf. Inoffiziell, kann sich ändern.
+1. **EcoFlow-Login (Standard):** E-Mail/Passwort wie in der EcoFlow-App → MQTT über TLS → Protobuf.
+   Sofort nutzbar, kein Antrag nötig. Inoffiziell (wie die App selbst), kann sich bei EcoFlow ändern.
+2. **Offizielle Open API (optional):** Access-/Secret-Key aus dem EcoFlow-Entwicklerportal. Kein Kontopasswort
+   auf dem Gerät, offizielle Schnittstelle, JSON über HTTPS, Freischaltung dauert einige Tage.
+
+Bluetooth (BLE) wird bewusst **nicht** unterstützt.
 
 Beide stecken hinter derselben austauschbaren Schnittstelle (`src/ecoflow_source.h`), dazu ein **Demo-Modus**.
 

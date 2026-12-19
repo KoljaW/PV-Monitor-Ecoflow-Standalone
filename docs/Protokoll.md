@@ -10,11 +10,12 @@ bestätigt oder korrigiert es.
 |---|---|---|
 | [tolwi/hassio-ecoflow-cloud](https://github.com/tolwi/hassio-ecoflow-cloud) (Home Assistant) | Apache-2.0 | Login-Ablauf, MQTT-Themen, Feldnummern `stream_ac.proto`, Open-API-Signatur, Hinweise zu SoC-Fallback und Client-ID-Limit |
 | [foxthefox/ioBroker.ecoflow-mqtt](https://github.com/foxthefox/ioBroker.ecoflow-mqtt) | MIT | Feldliste Stream Ultra (`ef_stream_ultra_data.js`), XOR-Regel, `latestQuotas`-Anforderung, dekodierte Beispieldaten (`test/data2/stream_ultra.json`), Bedeutung `cmsChgDsgState` |
+| [shuette42/ecoflow-energy-ha](https://github.com/shuette42/ecoflow-energy-ha) (Home Assistant, Stand e6a08b0) | MIT | unabhängiger Abgleich der Feldnummern und Vorzeichen (aus echten Mitschnitten, u. a. Stream Ultra X), Fehlercode 8521 – siehe Abschnitt „Abgleich“ unten |
 
 Übernommen wurden nur **Fakten** (Feldnummern, Namen, Abläufe). Der Code ist neu geschrieben; es werden keine
 `.proto`-Dateien mitgeliefert. Siehe `NOTICE.md`.
 
-## Weg 1: Offizielle Open API (empfohlen)
+## Weg 1: Offizielle Open API (optional)
 
 * Schlüssel aus dem EcoFlow-Entwicklerportal (developer-eu.ecoflow.com), kein Kontopasswort nötig.
 * `GET https://api-e.ecoflow.com/iot-open/sign/device/quota/all?sn=<SN>` → JSON mit denselben Feldnamen wie unten.
@@ -24,10 +25,12 @@ bestätigt oder korrigiert es.
 * Fehlercode `8513` = Schlüssel ungültig (oder falsche Region).
 * Ist das Gerät offline, liefert die Cloud die letzten bekannten Werte → die Firmware übernimmt sie dann **nicht**.
 
-## Weg 2: App-Zugang (inoffiziell, wie im Lastenheft)
+## Weg 2: EcoFlow-Login / App-Zugang (Standard; inoffiziell, wie im Lastenheft)
 
 1. `POST https://api-e.ecoflow.com/auth/login` mit `{"email", "password": base64(pw), "scene":"IOT_APP", "userType":"ECOFLOW"}`
-   → `data.token`, `data.user.userId`. Fehlercode + `message != "Success"` = Zugangsdaten abgelehnt.
+   → `data.token`, `data.user.userId`. Fehlercode + `message != "Success"` = Zugangsdaten abgelehnt,
+   **außer** Code `8521` (laut shuette42 gelegentlich auch bei korrekten Daten → vorübergehend, zählt nicht als
+   Ablehnung). HTTP 401 = abgelehnt; HTTP 429/5xx und Zeitüberschreitung = vorübergehend.
 2. `GET /iot-auth/app/certification?userId=…` mit `Authorization: Bearer <token>` →
    `url`, `port` (8883), `certificateAccount`, `certificatePassword`.
 3. MQTT über TLS, Client-ID `ANDROID_<UUID>_<userId>`. **Wird gespeichert und wiederverwendet** (S7) – EcoFlow
@@ -79,6 +82,33 @@ Eine Nachricht kann mehrere Header enthalten; jeder Header nur eine Teilmenge de
 (≈ 31 W) lädt den Akku → + = lädt, + = Stream liefert. Die HA-Kommentare (PV 2051 W, `gridConnectionPower` −967 W,
 `powGetBpCms` +1915 W) passen dazu (Stream lädt zusätzlich aus dem Netz). **In Phase 0 bestätigen.**
 Für den Fall einer Abweichung kann jedes Vorzeichen im Webinterface umgekehrt werden.
+
+## Abgleich mit shuette42/ecoflow-energy-ha (Dezember 2026)
+
+Diese Integration wertet die Stream-Familie aus eigenen Mitschnitten aus (`parsers/stream_proto.py`).
+Abgleich mit unserer Feldtabelle:
+
+| Feld | dort | unsere Annahme | Ergebnis |
+|---|---|---|---|
+| 262 / 242 | System-SoC / SoC des einzelnen Geräts | cmsBattSoc / bmsBattSoc | **bestätigt** |
+| 518 | Systemakku, „positive = charge“ | powGetBpCms, + = laden | **bestätigt** |
+| 616 | grid_connection_power; Summe der PV-Strings = 616, wenn alles eingespeist wird | gridConnectionPower, + = Stream liefert ans Haus | **bestätigt** (Vorzeichen) |
+| 517 | Bei einer Stream Ultra X: `70 + 996 + 997` = 517 | powGetPvSum = Sonne gesamt | **bestätigt** für Ultra X |
+| 361 / 70 / 996 / 997 | PV-String 1 / 2 / 3 / 4 (Zuordnung 3↔4 dort ausdrücklich unbestätigt) | powGetPv … Pv4 | bestätigt, 3/4 offen |
+| 990 | 1 = Hauptgerät, 2 = Nebengerät | distributedDeviceStatus | **bestätigt** |
+| 515 | „Summierter Bezug der Stream aus dem Netz“ (≈ Akku-Ladung + Hausanteil aus dem Netz) | powGetSysGrid, Saldo + Bezug / − Einspeisung | **abweichend** – nur als Ersatz ohne Shelly genutzt; **in Phase 0 genau prüfen** |
+| 1003 / 1004 | Haus aus Akku / Haus aus Netz | nicht genutzt | – |
+| 32/50 | BMS-Heartbeat: 25 = SoC genau, 26/27 = Lade-/Entladeleistung | Feld 6 = SoC | passt zur BMS-Struktur anderer EcoFlow-Geräte in tolwi (`soc = 6`, `f32ShowSoc = 25`) |
+| Nebengeräte | senden 0.0 in den Systemfeldern 515–518, 992, 1003, 1004 | E12 bei Nebengerät | passend |
+
+**Bewusst nicht übernommen:**
+
+* Deren Login-Weg „Enhanced/Portal“: WebSocket-MQTT (Port 8084), verschlüsselte Zertifikatsantwort und eine Client-ID,
+  die mit aus dem EcoFlow-Webportal herausgelösten Schlüsseln signiert wird. Wir bleiben beim App-Weg (TLS 8883,
+  `/iot-auth/app/certification`): einfacher, ohne eingebettete Fremdschlüssel.
+* `EnergyStreamSwitch` (cmd 96/97 mit `needAck`), das dort alle 15–25 s gesendet wird: Das ist eine Sendung an das
+  Gerät über die reine Datenanforderung hinaus und widerspricht dem Lastenheft (nur `get`).
+* Bluetooth (BLE): wird nicht unterstützt.
 
 ## Shelly
 

@@ -3,7 +3,7 @@
 **Warum diese Phase?** Die Firmware kennt die EcoFlow-Daten bisher nur aus fremden Projekten (Home Assistant,
 ioBroker). Bevor irgendetwas gelötet wird, prüfen wir am PC mit einem Python-Skript:
 
-1. Funktioniert der Zugang (Open API und/oder App-Zugang)?
+1. Funktioniert der Zugang (EcoFlow-Login als Standard, optional Open API)?
 2. Kommen die erwarteten Werte an, und stimmen sie mit der EcoFlow-App überein?
 3. Stimmen die **Vorzeichen** (lädt/liefert, Bezug/Einspeisung)?
 4. Wir speichern **echte Nachrichten** (ohne Seriennummern) als Testdaten für die Firmware.
@@ -32,16 +32,23 @@ Gerät später steht, brauchen Sie erst in Phase 6 (oder vorab mit dessen Zustim
 
 ### A2. Zugang wählen
 
-Es gibt zwei Wege. Wenn möglich **beide** testen, mindestens einen.
+Es gibt zwei Wege. **Standard ist der EcoFlow-Login** (wie in der App) – er funktioniert sofort.
+Die Open API ist eine optionale Alternative.
 
-| | Open API (empfohlen) | App-Zugang |
+| | **EcoFlow-Login (Standard)** | Open API (optional) |
 |---|---|---|
-| Was man braucht | Access Key + Secret Key aus dem Entwicklerportal | E-Mail + Passwort des EcoFlow-Kontos |
-| Passwort liegt auf dem Gerät | nein | ja (verschlüsselt) |
-| Offiziell / stabil | ja | nein, kann sich ändern |
-| Wartezeit | Freischaltung kann einige Tage dauern | sofort |
+| Was man braucht | E-Mail + Passwort des EcoFlow-Kontos | Access Key + Secret Key aus dem Entwicklerportal |
+| Wartezeit | **sofort** | Freischaltung kann einige Tage dauern |
+| Passwort liegt auf dem Gerät | ja (verschlüsselt, nie im Protokoll/in der Sicherung) | nein |
+| Offiziell dokumentiert | nein (wie die App; kann sich bei EcoFlow ändern) | ja |
+| Werte kommen | alle paar Sekunden | alle 15 s |
 
-### A3. Open-API-Schlüssel beantragen (falls gewünscht – am besten gleich heute)
+Bluetooth (BLE) wird **nicht** verwendet – beide Wege laufen über die EcoFlow-Cloud.
+
+Für Phase 0 reicht der EcoFlow-Login (Teil B). Die Open API (Teil C) nur, wenn Sie sie als Rückfallebene
+haben möchten.
+
+### A3. Optional: Open-API-Schlüssel beantragen
 
 > Die Bezeichnungen auf der EcoFlow-Seite können sich ändern; sinngemäß:
 
@@ -53,7 +60,7 @@ Es gibt zwei Wege. Wenn möglich **beide** testen, mindestens einen.
    Sie erhalten **Access Key** und **Secret Key**.
 6. Beide in einen Passwort-Manager oder auf Papier – **nicht** per Mail verschicken, nicht in die Protokollvorlage.
 
-Bis zur Freischaltung können Sie mit dem App-Zugang (Teil C) weitermachen.
+Für den Standardweg (EcoFlow-Login, Teil B) brauchen Sie das nicht.
 
 ### A4. Optional: Shelly-Adresse
 
@@ -65,7 +72,10 @@ Wenn Sie den Shelly gleich mitvergleichen wollen:
 
 ---
 
-## Teil B: Test mit der Open API
+## Teil B: Test mit dem EcoFlow-Login (Standard)
+
+> Dieser Weg meldet sich wie die EcoFlow-App an. Die App auf dem Handy bleibt dabei angemeldet – das prüfen
+> wir gleich mit.
 
 1. PowerShell öffnen und vorbereiten (jedes Mal, wenn Sie neu anfangen):
 
@@ -73,6 +83,57 @@ Wenn Sie den Shelly gleich mitvergleichen wollen:
    cd C:\PV-Monitor
    .\.venv\Scripts\Activate.ps1
    ```
+
+   > **Erwartet:** Vorne in der Zeile steht `(.venv)`.
+
+2. Starten (Seriennummer und Ihre E-Mail einsetzen):
+
+   ```
+   python tools\phase0\ecoflow_probe.py app --sn BK11ZXXXXXXXXXX --email ihre@adresse.de
+   ```
+
+3. Bei `EcoFlow-Passwort:` das Passwort tippen (es erscheint **nichts** auf dem Bildschirm) → Enter.
+
+> **Erwartet:**
+> ```
+> MQTT-Server mqtt-e.ecoflow.com:8883
+> MQTT verbunden, rc = Success
+>
+> 14:40:10  ----------------------------------------------------
+>   powGetPvSum                     640.8   (vor    1 s)
+>   ...
+> ```
+> Die ersten Werte sollten innerhalb von **wenigen Sekunden** erscheinen. Notieren Sie, nach wie vielen Sekunden
+> der erste vollständige Block kam (Protokollvorlage, Punkt „Erste Werte nach“).
+
+**Wenn nicht:**
+
+| Meldung | Bedeutung / Lösung |
+|---|---|
+| `Login abgelehnt: Code …` | E-Mail oder Passwort falsch. **Höchstens 2–3 Versuche**, sonst sperrt EcoFlow das Konto evtl. vorübergehend. |
+| `MQTT verbunden`, aber keine Tabelle | Seriennummer prüfen (Großbuchstaben, keine Leerzeichen). 2 Minuten warten. Dann mit `-v` neu starten (siehe unten) und die Ausgabe schicken. |
+| `Unlesbare Nachricht: …` (einzeln) | unkritisch, wird verworfen. Kommt es **ständig**: Ausgabe kopieren und schicken. |
+| `rc = Not authorized` | Zugang abgelaufen – Skript neu starten. |
+| `Login abgelehnt: Code 8521 …` | Laut einer anderen Integration ein **vorübergehender** EcoFlow-Fehler, nicht das Passwort. 1 Minute warten, erneut starten. |
+
+Für genauere Einblicke zeigt der Schalter `-v` je Nachricht die Rahmen-Infos (`cmd_func`, `cmd_id`, Länge):
+
+```
+python tools\phase0\ecoflow_probe.py app --sn BK11Z... --email ihre@adresse.de -v
+```
+
+**Prüfen Sie dabei auf dem Handy:** Läuft die EcoFlow-App weiter normal (Werte aktualisieren sich)? Haben Sie
+Home Assistant mit EcoFlow-Integration: läuft die weiter? → Ergebnis in die Protokollvorlage („Parallelbetrieb“).
+
+Weiter mit **Teil D** (Vergleich mit der App). Teil C ist optional.
+
+---
+
+## Teil C: Test mit der Open API (optional)
+
+Nur wenn Sie Access Key und Secret Key haben (A3). Sonst weiter mit Teil D.
+
+1. PowerShell vorbereiten wie in Teil B (`cd C:\PV-Monitor`, dann `.\.venv\Scripts\Activate.ps1`).
 
 2. Skript starten (Seriennummer einsetzen):
 
@@ -117,55 +178,9 @@ Weiter mit **Teil D** (Vergleich mit der App).
 
 ---
 
-## Teil C: Test mit dem App-Zugang
-
-> Dieser Weg meldet sich wie die EcoFlow-App an. Die App auf dem Handy bleibt dabei angemeldet – das prüfen
-> wir gleich mit.
-
-1. PowerShell vorbereiten wie oben (`cd C:\PV-Monitor`, `.\.venv\Scripts\Activate.ps1`).
-2. Starten:
-
-   ```
-   python tools\phase0\ecoflow_probe.py app --sn BK11ZXXXXXXXXXX --email ihre@adresse.de
-   ```
-
-3. Bei `EcoFlow-Passwort:` das Passwort tippen (es erscheint **nichts** auf dem Bildschirm) → Enter.
-
-> **Erwartet:**
-> ```
-> MQTT-Server mqtt-e.ecoflow.com:8883
-> MQTT verbunden, rc = Success
->
-> 14:40:10  ----------------------------------------------------
->   powGetPvSum                     640.8   (vor    1 s)
->   ...
-> ```
-> Die ersten Werte sollten innerhalb von **wenigen Sekunden** erscheinen. Notieren Sie, nach wie vielen Sekunden
-> der erste vollständige Block kam (Protokollvorlage, Punkt „Erste Werte nach“).
-
-**Wenn nicht:**
-
-| Meldung | Bedeutung / Lösung |
-|---|---|
-| `Login abgelehnt: Code …` | E-Mail oder Passwort falsch. **Höchstens 2–3 Versuche**, sonst sperrt EcoFlow das Konto evtl. vorübergehend. |
-| `MQTT verbunden`, aber keine Tabelle | Seriennummer prüfen (Großbuchstaben, keine Leerzeichen). 2 Minuten warten. Dann mit `-v` neu starten (siehe unten) und die Ausgabe schicken. |
-| `Unlesbare Nachricht: …` (einzeln) | unkritisch, wird verworfen. Kommt es **ständig**: Ausgabe kopieren und schicken. |
-| `rc = Not authorized` | Zugang abgelaufen – Skript neu starten. |
-
-Für genauere Einblicke zeigt der Schalter `-v` je Nachricht die Rahmen-Infos (`cmd_func`, `cmd_id`, Länge):
-
-```
-python tools\phase0\ecoflow_probe.py app --sn BK11Z... --email ihre@adresse.de -v
-```
-
-**Prüfen Sie dabei auf dem Handy:** Läuft die EcoFlow-App weiter normal (Werte aktualisieren sich)? Haben Sie
-Home Assistant mit EcoFlow-Integration: läuft die weiter? → Ergebnis in die Protokollvorlage („Parallelbetrieb“).
-
----
-
 ## Teil D: Werte mit der App vergleichen (das Wichtigste dieser Phase)
 
-Lassen Sie das Skript laufen (Teil B oder C) und öffnen Sie daneben die EcoFlow-App mit der Stream-Übersicht.
+Lassen Sie das Skript laufen (Teil B, oder Teil C) und öffnen Sie daneben die EcoFlow-App mit der Stream-Übersicht.
 Ideal: ein sonniger Moment **ohne** große schaltende Verbraucher (Wasserkocher, Waschmaschine aus).
 
 Tragen Sie für **zwei Situationen** die Werte in die Protokollvorlage ein:
@@ -182,7 +197,7 @@ Was Sie jeweils vergleichen:
 | Akkustand % | `cmsBattSoc` (oder `bmsBattSoc`) | gleich? Steht bei `cmsBattSoc` 0, obwohl der Akku voll ist? |
 | Akku lädt / entlädt + Leistung | `powGetBpCms` und `cmsChgDsgState` | **Vorzeichen**: Ist `powGetBpCms` **positiv beim Laden**? Ist `cmsChgDsgState` = 2 beim Laden, 1 beim Entladen? |
 | Leistung ans Haus / „Stromabgabe“ | `gridConnectionPower` | **Vorzeichen**: positiv, wenn die Stream ins Haus liefert? |
-| Netz (Smart Meter / Shelly in EcoFlow) | `powGetSysGrid` | positiv bei Bezug, negativ bei Einspeisung? (nur wenn ein Meter in EcoFlow eingebunden ist) |
+| Netz (Smart Meter / Shelly in EcoFlow) | `powGetSysGrid` | positiv bei Bezug, negativ bei Einspeisung? (nur wenn ein Meter in EcoFlow eingebunden ist) **Besonders genau notieren:** Eine andere Integration beschreibt dieses Feld als „Bezug der Stream aus dem Netz“ – dann bliebe es bei Einspeisung auf 0. |
 | Hausverbrauch | `powGetSysLoad` | passt er zur App? |
 
 > Die App aktualisiert nicht exakt gleichzeitig. Vergleichen Sie über 1–2 Minuten, nicht Einzelwerte.
@@ -255,7 +270,7 @@ Mit der Open API können Sie zusätzlich `--capture` nutzen; dort entstehen `ope
 
 ## Abschluss-Checkliste Phase 0
 
-- [ ] Mindestens ein Zugang (Open API oder App) liefert Werte
+- [ ] EcoFlow-Login (Teil B) liefert Werte – optional zusätzlich die Open API (Teil C)
 - [ ] Vergleich mit der App für Situation 1 und 2 in der Protokollvorlage eingetragen
 - [ ] Vorzeichen von `powGetBpCms`, `gridConnectionPower` (und ggf. `powGetSysGrid`) bestätigt oder Abweichung notiert
 - [ ] Parallelbetrieb: App (und ggf. Home Assistant) liefen ungestört weiter

@@ -16,22 +16,27 @@ gleiche Zahlen wie in der App, richtige Richtung (lädt/liefert), saubere Anzeig
 1. Webinterface öffnen (`http://pvmonitor.local` oder IP) und anmelden.
 2. **Einstellungen → EcoFlow**.
 
-### Variante 1: Open API (empfohlen)
+### Variante 1: EcoFlow-Login (Standard)
 
-1. **Zugang:** „Offizielle Open API (empfohlen: Access-/Secret-Key)“.
-2. **Access Key** und **Secret Key** einfügen (aus Phase 0, Teil A3). Darauf achten, dass keine Leerzeichen am Anfang
-   oder Ende mitkopiert werden.
+Das Feld **Zugang** steht schon auf „EcoFlow-Login (E-Mail und Passwort wie in der App) – Standard“.
+
+1. **E-Mail des EcoFlow-Kontos** und **EcoFlow-Passwort** eintragen (dieselben wie in der App).
+2. Den Haken **„Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu …“** setzen. Ohne diesen Haken wird nichts
+   gespeichert (Meldung „Bitte die Zustimmung … bestätigen“). Bei Ihrem eigenen Konto stimmen Sie sich selbst zu.
+   Beim späteren Nutzer: **vorher fragen**.
 3. **Seriennummer der Stream (Hauptgerät)** eintragen.
-4. **Server:** `api-e.ecoflow.com` (Europa). Nur wenn Phase 0 mit `--host api-a.ecoflow.com` funktioniert hat, diesen wählen.
+4. **Server:** `api-e.ecoflow.com` (Europa) lassen. Nur wenn Phase 0 mit `--host api.ecoflow.com` bzw.
+   `--host api-a.ecoflow.com` funktioniert hat, diesen wählen.
 5. **Speichern**.
 
-### Variante 2: App-Zugang
+### Variante 2: Open API (optional, nur mit Schlüssel)
 
-1. **Zugang:** „App-Zugang (E-Mail und Passwort)“.
-2. E-Mail und EcoFlow-Passwort eintragen.
-3. Den Haken **„Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu …“** setzen. Ohne diesen Haken wird nichts
-   gespeichert (Meldung „Bitte die Zustimmung … bestätigen“). (Bei Ihrem eigenen Konto: Sie stimmen sich selbst zu. Beim späteren Nutzer: **vorher fragen**.)
-4. Seriennummer, Server wie oben → **Speichern**.
+1. **Zugang:** „Offizielle Open API (Access-/Secret-Key aus dem Entwicklerportal)“.
+2. **Access Key** und **Secret Key** einfügen (aus Phase 0, Teil A3). Darauf achten, dass keine Leerzeichen am Anfang
+   oder Ende mitkopiert werden.
+3. Seriennummer und Server wie oben → **Speichern**.
+
+> Wechseln zwischen beiden Wegen ist jederzeit möglich: Zugang umstellen, die Felder des Wegs ausfüllen → Speichern.
 
 > **Gespeicherte Geheimnisse:** Nach dem Speichern sind die Passwort-/Schlüsselfelder leer und zeigen
 > „gespeichert – leer lassen = unverändert“. Das ist Absicht: Das Webinterface zeigt gespeicherte Geheimnisse
@@ -46,28 +51,26 @@ gleiche Zahlen wie in der App, richtige Richtung (lädt/liefert), saubere Anzeig
 
 > **Erwartet:**
 > * Zeile **EcoFlow**: zuerst „verbindet“, dann grün **„verbunden“** mit „vor x s“.
+>   * EcoFlow-Login: Daten kommen alle paar Sekunden.
 >   * Open API: Daten kommen alle **15 s** (die Zahl „vor x s“ läuft bis ca. 15 hoch und springt dann auf 0).
->   * App-Zugang: Daten kommen alle paar Sekunden.
 > * Die Kacheln **Sonne, Haus, Akku, Netz** zeigen Zahlen.
 > * Unter **Weitere Werte**: Modul 1 … 4, „Stream ans Hausnetz: liefert … W“.
 > * Das **LCD** zeigt dieselben Werte.
 >
-> Im seriellen Monitor (falls angeschlossen) z. B.:
+> Im seriellen Monitor (falls angeschlossen) beim EcoFlow-Login z. B.:
 > ```
-> I ecoflw Quelle: EcoFlow Open API (offiziell)
-> ```
-> bzw. beim App-Zugang:
-> ```
+> I ecoflw Quelle: EcoFlow App-Zugang (MQTT)
 > I ecoflw Angemeldet, MQTT-Server mqtt-e.ecoflow.com:8883
 > I ecoflw MQTT verbunden, Abo ok
 > ```
+> bzw. bei der Open API: `I ecoflw Quelle: EcoFlow Open API (offiziell)`.
 
 **Wenn nicht:**
 
 | Zeile EcoFlow zeigt | Bedeutung | Lösung |
 |---|---|---|
 | „verbindet – warte auf Uhrzeit (NTP)“ (länger als 2 min) | Die Uhr ist nicht gestellt; die Open API braucht sie | Router blockiert Zeitserver (UDP 123)? Unter **Diagnose → Gerät → Uhrzeit** prüfen. |
-| „Zugang abgelehnt – Schlüssel … prüfen“ / Hinweis **E03** | Schlüssel bzw. Passwort falsch | Neu eintragen → Speichern. **Achtung:** Nach 3 Ablehnungen wartet das Gerät **6 Stunden**. Neues Speichern von Zugangsdaten hebt die Sperre sofort auf. |
+| „Zugang abgelehnt – Passwort prüfen“ bzw. „… Schlüssel … prüfen“ / Hinweis **E03** | Passwort bzw. Schlüssel falsch | Neu eintragen → Speichern. **Achtung:** Nach 3 Ablehnungen wartet das Gerät **6 Stunden**. Neues Speichern von Zugangsdaten hebt die Sperre sofort auf. |
 | „keine Daten – Seriennummer nicht im Konto gefunden“ / **E07** | SN gehört nicht zu diesem Konto oder Tippfehler | Seriennummer prüfen (Phase 0, A1). |
 | „Gerät offline“ / **E04** | Die Cloud meldet die Stream als offline | In der EcoFlow-App prüfen, ob die Stream online ist. |
 | „Fehler … HTTP …“ / **E02** | Server nicht erreichbar | Internet? Server-Auswahl richtig? |
@@ -92,7 +95,7 @@ Wie in Phase 0, Teil D – aber jetzt mit dem **LCD** und dem Webinterface statt
 | **Haus** | Hausverbrauch | etwa gleich? (falls in der App vorhanden) |
 | **Netzbezug / Einspeisung** | Netz (nur wenn ein Smart Meter in EcoFlow eingebunden ist) | richtige Richtung? |
 
-> Die Open API liefert nur alle 15 s neue Werte, die App öfter. Vergleichen Sie über 1–2 Minuten.
+> Die Open API liefert nur alle 15 s neue Werte, EcoFlow-Login und App öfter. Vergleichen Sie über 1–2 Minuten.
 
 **Wenn eine Richtung falsch ist:** **Einstellungen → Berechnung** → passenden Haken setzen → Speichern:
 
@@ -130,7 +133,7 @@ Jede Umkehrung bitte **mir melden** (mit Ihrer Protokollvorlage), dann korrigier
 1. **Diagnose → Neu starten**.
 
 > **Erwartet:** Nach dem Start stehen innerhalb von **60 s** wieder echte Werte auf dem LCD
-> (App-Zugang meist nach wenigen Sekunden, Open API nach spätestens 15 s + Anmeldung).
+> (EcoFlow-Login meist nach wenigen Sekunden, Open API nach spätestens 15 s + Anmeldung).
 > Zeit notieren (Protokollvorlage: „Werte nach Neustart“).
 
 ### D3. Parallelbetrieb

@@ -113,7 +113,12 @@ class AppSource : public EcoflowSource {
     }
     if (http == 200) pv::parseAppLogin(body.c_str(), body.length(), *lr);
     body = String();  // Antwort mit Token sofort verwerfen
-    if (http == 200 && lr->status == pv::ApiStatus::AuthRejected) {
+    // HTTP 401 ist eine Ablehnung; 429/5xx und Zeitüberschreitung nur vorübergehend (kein Zählen)
+    if (http == 401) {
+      lr->status = pv::ApiStatus::AuthRejected;
+      if (!lr->code[0]) strcpy(lr->code, "401");
+    }
+    if ((http == 200 || http == 401) && lr->status == pv::ApiStatus::AuthRejected) {
       g_auth.rejected(now);
       LOGW("ecoflw", "Login abgelehnt (Code %s), Versuch %u von 3", lr->code, g_auth.fails());
       efSetState(SrcState::AuthError, "Login abgelehnt - Passwort prüfen");

@@ -5,7 +5,9 @@ Ziel: unter 10 Minuten. Vorher zu Hause erledigen: Firmware flashen, EcoFlow-Zug
 ## 0. Vorab klären
 
 * **Zustimmung** der Kontoinhaberin/des Kontoinhabers einholen, dass Zugangsdaten auf dem Gerät liegen.
-  Empfehlung: **Open API** (Access-/Secret-Key) statt App-Passwort – dann liegt das Kontopasswort nicht auf dem Gerät.
+  Standard ist der **EcoFlow-Login** (E-Mail + Passwort wie in der App) – sofort nutzbar; das Passwort liegt dann
+  verschlüsselt auf dem Gerät (nie im Protokoll oder in der Sicherung).
+  Optional: **Open API** (Access-/Secret-Key), dann liegt das Kontopasswort nicht auf dem Gerät.
   Schlüssel erzeugen: <https://developer-eu.ecoflow.com> → mit dem EcoFlow-Konto anmelden → Entwickler-Zugang
   beantragen (Freischaltung kann einige Tage dauern) → Access Key / Secret Key.
 * WLAN-Name und -Passwort (2,4 GHz!), Seriennummer der Stream (**Hauptgerät**, steht in der App unter Geräteinfo).

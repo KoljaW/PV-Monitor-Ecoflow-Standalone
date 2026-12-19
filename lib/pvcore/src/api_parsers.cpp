@@ -167,8 +167,11 @@ void parseAppLogin(const char* json, size_t len, AppLoginResult& out) {
   codeOf(doc["code"], out.code, sizeof out.code);
   const char* msg = doc["message"] | "";
   if (!ieq(msg, "success")) {
-    // Ein Fehlercode von /auth/login heißt: Zugangsdaten abgelehnt (wie HA-Integration)
-    out.status = out.code[0] ? ApiStatus::AuthRejected : ApiStatus::Error;
+    // Ein Fehlercode von /auth/login heißt: Zugangsdaten abgelehnt (wie HA-Integrationen).
+    // Ausnahme 8521: wird laut shuette42/ecoflow-energy-ha gelegentlich auch auf korrekte Anfragen
+    // gesendet -> vorübergehender Fehler, zählt nicht als Ablehnung (keine 6-h-Sperre).
+    if (std::strcmp(out.code, "8521") == 0) out.status = ApiStatus::Error;
+    else out.status = out.code[0] ? ApiStatus::AuthRejected : ApiStatus::Error;
     return;
   }
   const char* token = doc["data"]["token"] | "";

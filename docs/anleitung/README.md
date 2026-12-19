@@ -7,7 +7,7 @@ aufeinander auf – bitte in dieser Reihenfolge vorgehen und jede Phase erst abs
 | Phase | Anleitung | Ziel | Zeitbedarf (ca.) |
 |---|---|---|---|
 | – | [Vorbereitung am PC](Vorbereitung_PC.md) | Python, VS Code, PlatformIO, Projekt herunterladen | 30–45 min, einmalig |
-| 0 | [Phase 0 – EcoFlow am PC prüfen](Phase0_EcoFlow_am_PC.md) | Zugang testen, Werte und Vorzeichen bestätigen, echte Testdaten | 1–2 h (+ Wartezeit Open-API-Freischaltung) |
+| 0 | [Phase 0 – EcoFlow am PC prüfen](Phase0_EcoFlow_am_PC.md) | Zugang testen, Werte und Vorzeichen bestätigen, echte Testdaten | 1–2 h |
 | 1 | [Phase 1 – Hardware aufbauen, Demo-Modus](Phase1_Hardware_Demo.md) | LCD, Lichtsensor, Taster, Dimmen | 2–4 h |
 | 2 | [Phase 2 – WLAN, Webinterface, Speichern, Update](Phase2_WLAN_Web_Update.md) | Einrichtung, Sicherung, Update mit Rückfall | 1 h |
 | 3 | [Phase 3 – EcoFlow auf dem Gerät](Phase3_EcoFlow_Geraet.md) | echte Werte auf dem LCD | 1 h + ein sonniger Tag |

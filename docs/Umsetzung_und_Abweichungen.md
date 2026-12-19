@@ -7,7 +7,7 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 
 | Thema | Lastenheft | Umsetzung | Grund |
 |---|---|---|---|
-| EcoFlow-Zugang | App-Login (E-Mail/Passwort) | **Beides**: offizielle Open API (empfohlen) *und* App-Login, im Webinterface wählbar | Priorität 1 Sicherheit: Open API braucht kein Kontopasswort, ist offiziell und stabiler. Das Lastenheft wollte die Quelle ohnehin austauschbar. |
+| EcoFlow-Zugang | App-Login (E-Mail/Passwort) | **Beides**: EcoFlow-Login (Standard) *und* optional die offizielle Open API, im Webinterface wählbar | Wunsch des Auftraggebers: EcoFlow-Login ist sofort nutzbar (kein Antrag). Die Open API bleibt als offizielle Alternative ohne Kontopasswort auf dem Gerät. Kein BLE. |
 | Open API Abfrage | – | HTTPS-Abfrage alle 15 s (einstellbar) statt MQTT | einfacher, robuster; 15 s reicht für die Anzeige |
 | Pegelwandler | „prüfen“ | **nötig** (BSS138-Modul) | PCF8574 bei 5 V braucht ≥ 3,5 V High; Adapter-Pull-ups legen 5 V an den nicht 5-V-festen ESP32-C3 |
 | Verschlüsselte Ablage | SOLL | AES-256-GCM im NVS mit gerätespezifischem Zufallsschlüssel | ehrlich: schützt vor Mitlesen in Sicherung/Protokoll/Standardwerkzeugen, nicht vor gezieltem Chip-Auslesen. Voller Schutz nur mit Flash-Verschlüsselung (eFuses, irreversibel) – dokumentiert, nicht aktiviert |

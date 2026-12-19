@@ -16,6 +16,8 @@ Feldnummern, Feldnamen und Abläufe des EcoFlow-Zugangs wurden aus folgenden Pro
 
 * tolwi/hassio-ecoflow-cloud – Apache License 2.0 – https://github.com/tolwi/hassio-ecoflow-cloud
 * foxthefox/ioBroker.ecoflow-mqtt – MIT License, Copyright (c) 2023-2026 foxthefox – https://github.com/foxthefox/ioBroker.ecoflow-mqtt
+* shuette42/ecoflow-energy-ha – MIT License, Copyright (c) 2026 shuette42 – https://github.com/shuette42/ecoflow-energy-ha
+  (Abgleich der Stream-Feldnummern und Vorzeichen, Fehlercode 8521; Stand Commit e6a08b0)
 
 Die Testnachricht `test/native/fixtures/stream_fixture.h` enthält Zahlenwerte aus
 `ioBroker.ecoflow-mqtt/test/data2/stream_ultra.json` (MIT, Copyright (c) 2023-2026 foxthefox),

@@ -201,17 +201,17 @@ function setNav(on){$('#nav').classList.toggle('hidden',!on)}
 // ---------- Formular-Bausteine
 function efFormHtml(p){return `
   <label for="${p}mode">Zugang</label>
-  <select id="${p}mode"><option value="2">Offizielle Open API (empfohlen: Access-/Secret-Key)</option><option value="1">App-Zugang (E-Mail und Passwort)</option><option value="0">aus</option></select>
-  <div id="${p}oa"><p class="hint">Schlüssel erstellen: developer-eu.ecoflow.com → Anmelden mit dem EcoFlow-Konto → „Access Key“. Kein Kontopasswort auf dem Gerät nötig.</p>
+  <select id="${p}mode"><option value="1">EcoFlow-Login (E-Mail und Passwort wie in der App) – Standard</option><option value="2">Offizielle Open API (Access-/Secret-Key aus dem Entwicklerportal)</option><option value="0">aus</option></select>
+  <div id="${p}oa"><p class="hint">Schlüssel erstellen: developer-eu.ecoflow.com → Anmelden mit dem EcoFlow-Konto → „Access Key“ (Freischaltung kann einige Tage dauern). Vorteil: Das Kontopasswort liegt dann nicht auf dem Gerät.</p>
    <label>Access Key</label><input id="${p}ak" autocomplete="off" placeholder="unverändert">
    <label>Secret Key</label><input id="${p}sk" type="password" autocomplete="off" placeholder="unverändert"></div>
-  <div id="${p}app"><label>E-Mail des EcoFlow-Kontos</label><input id="${p}mail" type="email" autocomplete="off" placeholder="unverändert">
+  <div id="${p}app"><p class="hint">Dieselben Zugangsdaten wie in der EcoFlow-App. Sofort nutzbar, kein Antrag nötig. Das Gerät liest nur, es verstellt nichts.</p><label>E-Mail des EcoFlow-Kontos</label><input id="${p}mail" type="email" autocomplete="off" placeholder="unverändert">
    <label>EcoFlow-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
    <label class="chk"><input type="checkbox" id="${p}consent">Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu, dass das EcoFlow-Passwort verschlüsselt auf diesem Gerät gespeichert wird.</label></div>
   <label>Seriennummer der Stream (Hauptgerät)</label><input id="${p}sn" autocomplete="off" placeholder="z. B. BK11Z…">
   <label>Server</label><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select>`}
 function efFormBind(p){const f=()=>{const m=$('#'+p+'mode').value;$('#'+p+'oa').classList.toggle('hidden',m!=='2');$('#'+p+'app').classList.toggle('hidden',m!=='1')};$('#'+p+'mode').onchange=f;
-  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||2);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;
+  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||1);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;
   $('#'+p+'ak').placeholder=e.accessKeySet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'sk').placeholder=e.secretKeySet?'gespeichert – leer lassen = unverändert':'';
   $('#'+p+'mail').placeholder=e.emailSet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'pw').placeholder=e.passwordSet?'gespeichert – leer lassen = unverändert':'';f()}
 function efFormRead(p){return {mode:+$('#'+p+'mode').value,sn:$('#'+p+'sn').value.trim(),host:$('#'+p+'host').value,consent:$('#'+p+'consent').checked,

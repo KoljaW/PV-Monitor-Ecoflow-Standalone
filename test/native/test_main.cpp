@@ -647,6 +647,9 @@ TEST(ecoflow_app_login_and_cert) {
   const char* bad = R"({"code":"2026","message":"Wrong password","data":null})";
   parseAppLogin(bad, std::strlen(bad), r);
   CHECK(r.status == ApiStatus::AuthRejected);
+  const char* transient = R"({"code":"8521","message":"signature is wrong","data":null})";
+  parseAppLogin(transient, std::strlen(transient), r);
+  CHECK(r.status == ApiStatus::Error);  // vorübergehend, keine Ablehnung
   parseAppLogin("<html>502", 9, r);
   CHECK(r.status == ApiStatus::BadResponse);
   MqttCredentials m;

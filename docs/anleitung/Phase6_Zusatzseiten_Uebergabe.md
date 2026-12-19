@@ -92,7 +92,7 @@ Ergebnisse in die Protokollvorlage.
 - [ ] **Werkseinstellungen** am Gerät (Taster 15 s) – Ihre eigenen Zugangsdaten müssen weg
 - [ ] Beim Nutzer geklärt (telefonisch, vorab):
   - [ ] **Zustimmung** zur Speicherung der Zugangsdaten auf dem Gerät
-  - [ ] Open-API-Schlüssel des Nutzers beantragt und erhalten (empfohlen) – oder App-Zugang mit Zustimmung
+  - [ ] EcoFlow-Login des Nutzers (E-Mail + Passwort, Standard) – oder, falls gewünscht, Open-API-Schlüssel beantragt und erhalten
   - [ ] WLAN-Name und -Passwort (2,4 GHz)
   - [ ] Seriennummer der Stream (Hauptgerät)
   - [ ] Shelly-IP (feste IP im Router) und -Passwort
@@ -100,7 +100,7 @@ Ergebnisse in die Protokollvorlage.
       Protokollvorlage
 
 > Den Phase-0-Test (Python-Skript) können Sie mit dem Konto des Nutzers vorab bei sich machen, wenn er Ihnen die
-> Schlüssel gibt – dann wissen Sie vorher, dass der Zugang funktioniert.
+> Zugangsdaten gibt (und zustimmt) – dann wissen Sie vorher, dass der Zugang funktioniert.
 
 ---
 
