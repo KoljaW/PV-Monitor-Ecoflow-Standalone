@@ -1,4 +1,5 @@
 // PC-Tests der Kernlogik (lib/pvcore). Start: test/native/run_tests.sh
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <string>
@@ -80,7 +81,7 @@ TEST(ecoflow_two_frames_and_bms) {
 
 // ----------------------------------------------------------------- echte Mitschnitte (BK11)
 TEST(real_bk11_all_captures_parse) {
-  for (const auto& c : kBk11Captures) {
+  for (const auto& c : kBk11SlaveCaptures) {
     EcoflowParseResult res;
     parseEcoflowPayload(c.data, c.len, res);
     CHECK(!res.malformed);
@@ -91,7 +92,7 @@ TEST(real_bk11_all_captures_parse) {
 
 TEST(real_bk11_values_and_slave_detection) {
   EcoflowParseResult res;
-  parseEcoflowPayload(kBk11_1, sizeof kBk11_1, res);  // 32/2, 32/50, 254/22, 254/21
+  parseEcoflowPayload(kBk11Slave_1797702168_1, sizeof kBk11Slave_1797702168_1, res);  // 32/2, 32/50, 254/22, 254/21
   CHECK(res.frames == 4);
   CHECK(res.knownFrames == 2);
   float v;
@@ -123,12 +124,42 @@ TEST(real_bk11_values_and_slave_detection) {
   CHECK(primaryMessage(1u << E_SLAVE) == E_SLAVE);
 }
 
+TEST(real_bk11_main_device) {
+  for (const auto& c : kBk11MainCaptures) {
+    EcoflowParseResult res;
+    parseEcoflowPayload(c.data, c.len, res);
+    CHECK(!res.malformed);
+    CHECK(res.knownFrames + res.unknownFrames == res.frames);  // auch 53/77 wird still verworfen
+  }
+  EcoflowParseResult res;
+  parseEcoflowPayload(kBk11Main_1797704688_1, sizeof kBk11Main_1797704688_1, res);
+  float v;
+  CHECK(res.has(Field::EfMasterState, &v));
+  CHECK_NEAR(v, 1, 0.01);  // Hauptgerät
+  CHECK(res.has(Field::EfCmsBattSoc, &v));
+  CHECK_NEAR(v, 26, 0.01);  // System-Akkustand beim Hauptgerät gefüllt
+  CHECK(res.has(Field::EfSysGridConn, &v));
+  CHECK(v == 0.0f && !std::signbit(v));  // kam als 0x80000001 (-1,4e-45) -> sauber 0
+
+  DataStore ds;
+  for (int i = 0; i < res.count; ++i) ds.set(res.updates[i].field, res.updates[i].value, 1000, 1700000000);
+  CalcSettings s;
+  Calculator calc;
+  Model m = calc.compute(ds, s, 2000, 1);
+  CHECK(!m.efSlave);
+  CHECK_NEAR(m.soc.w, 26, 0.01);
+  CHECK(m.sun.shown());  // Systemwerte des Hauptgeräts werden angezeigt (hier 0 W, keine PV)
+  CHECK_NEAR(m.sun.w, 0, 0.01);
+  CHECK(m.stream.shown());
+  CHECK(!std::signbit(m.stream.w));  // nie "nimmt 0 W"
+}
+
 TEST(soc_does_not_flap_between_242_and_heartbeat) {
   DataStore ds;
   CalcSettings s;
   Calculator calc;
   for (int k = 0; k < 2; ++k) {  // beide Reihenfolgen der Rahmen
-    for (const auto& c : kBk11Captures) {
+    for (const auto& c : kBk11SlaveCaptures) {
       EcoflowParseResult res;
       parseEcoflowPayload(c.data, c.len, res);
       for (int i = 0; i < res.count; ++i) ds.set(res.updates[i].field, res.updates[i].value, 1000, 1700000000);

@@ -110,7 +110,8 @@ def decode_payload(payload):
                 if n in DISPLAY_FIELDS:
                     name, t = DISPLAY_FIELDS[n]
                     if t == "f" and w == 5:
-                        values[name] = struct.unpack("<f", v)[0]
+                        f = struct.unpack("<f", v)[0]
+                        values[name] = 0.0 if abs(f) < 0.01 else f  # "-0" mit Rauschbit (0x80000001) wie Firmware
                     elif t == "v" and w == 0:
                         values[name] = v
         elif cf == 32 and ci == 50:

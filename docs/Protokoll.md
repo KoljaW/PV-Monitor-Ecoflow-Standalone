@@ -103,8 +103,18 @@ mit einem zweiten Gerät verbunden, nur am Netz, **ohne PV**, Akku ca. 26 %, kei
 | 248 = 1920 | vermutlich Kapazität in Wh (Stream Ultra 1,92 kWh) – nicht genutzt |
 | 380/442/998/1000 ≈ 2,7 V bei Strom 0 | PV-Eingänge offen (keine Module) |
 
+**Zweiter Mitschnitt – Hauptgerät desselben Verbunds** (`test/native/fixtures/captures_bk11_main/`):
+
+| Beobachtung | Bedeutung |
+|---|---|
+| 990 = 1, 758 = 2 | Hauptgerät erkannt |
+| 262 = 26,0 (= 242) | System-Akkustand nur beim Hauptgerät gefüllt – **bestätigt** die Nebengerät-Behandlung |
+| 992 und 1003 = `0x80000001` (−1,4·10⁻⁴⁵) | „negative Null“ mit Rauschbit → Parser setzt \|Wert\| < 0,01 auf 0 (sonst „-0 W“ / „nimmt 0 W“) |
+| zusätzlicher Rahmen 53/77 (4 Byte) | unbekannt, wird verworfen |
+| 602 = −30 | WLAN-Stärke dieses Geräts |
+
 **Noch offen** (am Einsatzort mit PV und Last): Vorzeichen von 518, 616, 515 in echten Lade-/Entladesituationen,
-Werte des Hauptgeräts, Summe 992 im Verbund.
+Vorzeichen der Summe 992 im Verbund.
 
 ## Abgleich mit shuette42/ecoflow-energy-ha (Dezember 2026)
 

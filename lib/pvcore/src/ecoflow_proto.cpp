@@ -81,7 +81,12 @@ bool decodeDisplayProperty(const uint8_t* d, size_t l, EcoflowParseResult& tmp) 
   while (r.next(f)) {
     for (const auto& m : kDisplayFields) {
       if (m.number != f.number) continue;
-      if (m.isFloat && f.type == WireType::Fixed32) tmp.add(m.field, f.asFloat());
+      if (m.isFloat && f.type == WireType::Fixed32) {
+        float v = f.asFloat();
+        // Echter Mitschnitt (Hauptgerät): 992/1003 kommen als 0x80000001 (= -1,4e-45) -> sonst "-0 W"/"nimmt 0 W"
+        if (std::fabs(v) < 0.01f) v = 0.0f;
+        tmp.add(m.field, v);
+      }
       else if (!m.isFloat && f.type == WireType::Varint) tmp.add(m.field, static_cast<float>(f.asUint32()));
       // falscher Wire-Typ: Feld ignorieren (Protokolländerung?)
       break;

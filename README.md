@@ -16,10 +16,10 @@ Netzbezug:       0 W
 
 | Teil | Stand |
 |---|---|
-| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **40 PC-Tests grün**, davon 3 mit echten Mitschnitten (mit Address-/UB-Sanitizer, Fuzzing) |
+| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **41 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
 | Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`, `esp32c3_absturztest`), **noch nicht auf Hardware getestet** |
 | Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
-| EcoFlow-Protokoll | aus HA-Integrationen + ioBroker; **EcoFlow-Login und Dekodierung am echten Gerät bestätigt** (Mitschnitt Stream Ultra, Nebengerät, ohne PV); Vorzeichen unter Last noch offen |
+| EcoFlow-Protokoll | aus HA-Integrationen + ioBroker; **EcoFlow-Login und Dekodierung am echten Gerät bestätigt** (Mitschnitte 2× Stream Ultra, Haupt- und Nebengerät, ohne PV); Vorzeichen unter Last noch offen |
 
 Details und Abweichungen vom Lastenheft: [docs/Umsetzung_und_Abweichungen.md](docs/Umsetzung_und_Abweichungen.md)
 
