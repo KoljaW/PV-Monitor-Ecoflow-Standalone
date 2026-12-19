@@ -1,0 +1,301 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="960" viewBox="0 0 1480 960" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+<style>
+.w{fill:none;stroke:#111;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.opt{stroke-dasharray:6 5}
+.part{fill:#fff;stroke:#111;stroke-width:2}
+.plate{stroke:#111;stroke-width:3}
+.base{stroke:#111;stroke-width:4}
+.bar{stroke:#c00;stroke-width:3}
+.fill{fill:#111}
+.dot{fill:#111}
+.pin{fill:#fff;stroke:#111;stroke-width:1.5}
+.blk{fill:#f4f7fb;stroke:#2b4a6f;stroke-width:2}
+.t{font-size:14px;fill:#111}
+.n{font-size:15px;font-weight:bold;fill:#111}
+.v{font-size:13px;fill:#333}
+.pl{font-size:13px;fill:#1d3557}
+.bt{font-size:16px;font-weight:bold;fill:#1d3557}
+.pwr{font-size:13px;font-weight:bold;fill:#c00}
+.pin{font-size:11px}
+text.pin{font-size:11px;fill:#555;stroke:none}
+.pwr2{font-size:12px;fill:#fff}
+.h{font-size:22px;font-weight:bold;fill:#111}
+.sec{font-size:13px;font-weight:bold;fill:#2b4a6f;letter-spacing:.5px}
+.note{font-size:13px;fill:#222}
+.warn{font-size:13px;fill:#a40000;font-weight:bold}
+.frame{fill:none;stroke:#999;stroke-width:1}
+.area{fill:none;stroke:#b8c4d4;stroke-width:1;stroke-dasharray:4 4}
+</style>
+<rect x="0" y="0" width="1480" height="960" fill="#fff"/>
+<rect x="10" y="10" width="1460" height="940" class="frame"/>
+<text x="30" y="44" class="h" text-anchor="start">PV Monitor – Schaltplan</text>
+<text x="30" y="66" class="v" text-anchor="start">ESP32-C3 Super Mini · LCD 2004 mit I²C-Adapter (PCF8574) · Pegelwandler · Dimmung · Lichtsensor · Taster</text>
+<rect x="300" y="140" width="560" height="400" class="area"/>
+<text x="310" y="158" class="sec" text-anchor="start">I²C ZUM LCD (3,3 V ↔ 5 V)</text>
+<rect x="660" y="90" width="200" height="200" class="area"/>
+<rect x="690" y="580" width="720" height="282" class="area"/>
+<text x="700" y="598" class="sec" text-anchor="start">DIMMBARE BELEUCHTUNG (PWM 5 kHz)</text>
+<rect x="300" y="580" width="370" height="282" class="area"/>
+<text x="310" y="598" class="sec" text-anchor="start">LICHTSENSOR UND TASTER</text>
+<rect x="60" y="170" width="220" height="570" rx="6" class="blk"/>
+<text x="170.0" y="194" class="bt" text-anchor="middle">ESP32-C3</text>
+<text x="170.0" y="212" class="v" text-anchor="middle">Super Mini</text>
+<text x="272" y="225" class="pl" text-anchor="end">5V</text>
+<circle cx="280" cy="220" r="3" class="pin"/>
+<text x="272" y="265" class="pl" text-anchor="end">3V3</text>
+<circle cx="280" cy="260" r="3" class="pin"/>
+<text x="272" y="305" class="pl" text-anchor="end">GND</text>
+<circle cx="280" cy="300" r="3" class="pin"/>
+<text x="272" y="385" class="pl" text-anchor="end">GPIO6 (SDA)</text>
+<circle cx="280" cy="380" r="3" class="pin"/>
+<text x="272" y="435" class="pl" text-anchor="end">GPIO7 (SCL)</text>
+<circle cx="280" cy="430" r="3" class="pin"/>
+<text x="272" y="545" class="pl" text-anchor="end">GPIO4 (PWM)</text>
+<circle cx="280" cy="540" r="3" class="pin"/>
+<text x="272" y="625" class="pl" text-anchor="end">GPIO3 (ADC)</text>
+<circle cx="280" cy="620" r="3" class="pin"/>
+<text x="272" y="695" class="pl" text-anchor="end">GPIO10</text>
+<circle cx="280" cy="690" r="3" class="pin"/>
+<text x="150" y="472" class="pl" text-anchor="middle">USB-C:</text>
+<text x="150" y="490" class="v" text-anchor="middle">Netzteil 5 V, ≥ 1 A</text>
+<text x="150" y="506" class="v" text-anchor="middle">(CE, kurzes Kabel)</text>
+<text x="170" y="720" class="v" text-anchor="middle">BOOT-Taste (GPIO9) auf</text>
+<text x="170" y="734" class="v" text-anchor="middle">dem Board = Ersatz-Taster</text>
+<polyline points="280,220 330,220 330,196" class="w"/>
+<line x1="316" y1="196" x2="344" y2="196" class="bar"/>
+<text x="330" y="188" class="pwr" text-anchor="middle">+5V</text>
+<polyline points="280,260 370,260 370,236" class="w"/>
+<line x1="356" y1="236" x2="384" y2="236" class="bar"/>
+<text x="370" y="228" class="pwr" text-anchor="middle">+3V3</text>
+<polyline points="280,300 320,300 320,318" class="w"/>
+<polyline points="320,318 320,330" class="w"/>
+<line x1="306" y1="330" x2="334" y2="330" class="w"/>
+<line x1="311" y1="336" x2="329" y2="336" class="w"/>
+<line x1="316" y1="342" x2="324" y2="342" class="w"/>
+<text x="670" y="108" class="sec" text-anchor="start">PUFFERUNG (nahe am LCD)</text>
+<line x1="746" y1="138" x2="774" y2="138" class="bar"/>
+<text x="760" y="130" class="pwr" text-anchor="middle">+5V</text>
+<polyline points="760,138 760,150" class="w"/>
+<polyline points="710,150 810,150" class="w"/>
+<circle cx="760" cy="150" r="4" class="dot"/>
+<polyline points="710,150 710,170" class="w"/>
+<polyline points="710,170 710,198.0" class="w"/>
+<polyline points="710,208.0 710,236" class="w"/>
+<line x1="694" y1="198.0" x2="726" y2="198.0" class="plate"/>
+<rect x="694" y="206.0" width="32" height="5" class="fill"/>
+<text x="730" y="193.0" class="n" text-anchor="start">+</text>
+<text x="686" y="199.0" class="n" text-anchor="end">C1</text>
+<text x="686" y="217.0" class="v" text-anchor="end">470 µF / 10 V</text>
+<polyline points="810,150 810,170" class="w"/>
+<polyline points="810,170 810,198.0" class="w"/>
+<polyline points="810,208.0 810,236" class="w"/>
+<line x1="794" y1="198.0" x2="826" y2="198.0" class="plate"/>
+<line x1="794" y1="208.0" x2="826" y2="208.0" class="plate"/>
+<text x="834" y="199.0" class="n" text-anchor="start">C2</text>
+<text x="834" y="217.0" class="v" text-anchor="start">100 nF</text>
+<polyline points="710,236 710,246" class="w"/>
+<polyline points="710,246 710,258" class="w"/>
+<line x1="696" y1="258" x2="724" y2="258" class="w"/>
+<line x1="701" y1="264" x2="719" y2="264" class="w"/>
+<line x1="706" y1="270" x2="714" y2="270" class="w"/>
+<polyline points="810,236 810,246" class="w"/>
+<polyline points="810,246 810,258" class="w"/>
+<line x1="796" y1="258" x2="824" y2="258" class="w"/>
+<line x1="801" y1="264" x2="819" y2="264" class="w"/>
+<line x1="806" y1="270" x2="814" y2="270" class="w"/>
+<rect x="440" y="290" width="160" height="200" rx="6" class="blk"/>
+<text x="520.0" y="314" class="bt" text-anchor="middle">Pegelwandler</text>
+<text x="520.0" y="332" class="v" text-anchor="middle">BSS138, 4 Kanäle</text>
+<text x="448" y="355" class="pl" text-anchor="start">LV</text>
+<circle cx="440" cy="350" r="3" class="pin"/>
+<text x="448" y="385" class="pl" text-anchor="start">LV1</text>
+<circle cx="440" cy="380" r="3" class="pin"/>
+<text x="448" y="435" class="pl" text-anchor="start">LV2</text>
+<circle cx="440" cy="430" r="3" class="pin"/>
+<text x="592" y="355" class="pl" text-anchor="end">HV</text>
+<circle cx="600" cy="350" r="3" class="pin"/>
+<text x="592" y="385" class="pl" text-anchor="end">HV1</text>
+<circle cx="600" cy="380" r="3" class="pin"/>
+<text x="592" y="435" class="pl" text-anchor="end">HV2</text>
+<circle cx="600" cy="430" r="3" class="pin"/>
+<text x="528" y="495" class="pl" text-anchor="start"></text>
+<circle cx="520" cy="490" r="3" class="pin"/>
+<text x="520" y="480" class="pl" text-anchor="middle">GND</text>
+<polyline points="440,350 410,350 410,316" class="w"/>
+<line x1="396" y1="316" x2="424" y2="316" class="bar"/>
+<text x="410" y="308" class="pwr" text-anchor="middle">+3V3</text>
+<polyline points="600,350 640,350 640,316" class="w"/>
+<line x1="626" y1="316" x2="654" y2="316" class="bar"/>
+<text x="640" y="308" class="pwr" text-anchor="middle">+5V</text>
+<polyline points="520,490 520,498" class="w"/>
+<polyline points="520,498 520,510" class="w"/>
+<line x1="506" y1="510" x2="534" y2="510" class="w"/>
+<line x1="511" y1="516" x2="529" y2="516" class="w"/>
+<line x1="516" y1="522" x2="524" y2="522" class="w"/>
+<polyline points="280,380 440,380" class="w"/>
+<polyline points="280,430 440,430" class="w"/>
+<text x="520" y="458" class="v" text-anchor="middle">Kanal 3/4 frei</text>
+<rect x="900" y="280" width="230" height="270" rx="6" class="blk"/>
+<text x="1015.0" y="304" class="bt" text-anchor="middle">LCD 2004</text>
+<text x="1015.0" y="322" class="v" text-anchor="middle">mit I²C-Adapter PCF8574</text>
+<text x="908" y="345" class="pl" text-anchor="start">VCC</text>
+<circle cx="900" cy="340" r="3" class="pin"/>
+<text x="908" y="385" class="pl" text-anchor="start">SDA</text>
+<circle cx="900" cy="380" r="3" class="pin"/>
+<text x="908" y="435" class="pl" text-anchor="start">SCL</text>
+<circle cx="900" cy="430" r="3" class="pin"/>
+<text x="908" y="505" class="pl" text-anchor="start">GND</text>
+<circle cx="900" cy="500" r="3" class="pin"/>
+<text x="1122" y="425" class="pl" text-anchor="end">Jumper „LED“: VCC-Stift</text>
+<circle cx="1130" cy="420" r="3" class="pin"/>
+<text x="1122" y="475" class="pl" text-anchor="end">Jumper „LED“: LED-Stift</text>
+<circle cx="1130" cy="470" r="3" class="pin"/>
+<text x="1015" y="530" class="warn" text-anchor="middle">Steckbrücke „LED“ ABZIEHEN</text>
+<polyline points="600,380 900,380" class="w"/>
+<polyline points="600,430 900,430" class="w"/>
+<text x="750" y="372" class="v" text-anchor="middle">SDA (5 V)</text>
+<text x="750" y="422" class="v" text-anchor="middle">SCL (5 V)</text>
+<text x="360" y="372" class="v" text-anchor="middle">SDA 3,3 V</text>
+<text x="360" y="422" class="v" text-anchor="middle">SCL 3,3 V</text>
+<polyline points="900,340 865,340 865,316" class="w"/>
+<line x1="851" y1="316" x2="879" y2="316" class="bar"/>
+<text x="865" y="308" class="pwr" text-anchor="middle">+5V</text>
+<polyline points="900,500 865,500 865,512" class="w"/>
+<polyline points="865,512 865,524" class="w"/>
+<line x1="851" y1="524" x2="879" y2="524" class="w"/>
+<line x1="856" y1="530" x2="874" y2="530" class="w"/>
+<line x1="861" y1="536" x2="869" y2="536" class="w"/>
+<polyline points="1130,420 1170,420" class="w"/>
+<text x="1178" y="425" class="warn" text-anchor="start">frei lassen!</text>
+<text x="1140" y="400" class="v" text-anchor="start">(mit Multimeter bestimmen)</text>
+<polyline points="280,540 740,540 740,700" class="w"/>
+<circle cx="740" cy="700" r="4" class="dot"/>
+<polyline points="740,700 783.0,700.0" class="w"/>
+<polyline points="827.0,700.0 870,700" class="w"/>
+<rect x="783.0" y="692.0" width="44" height="16" class="part"/>
+<text x="805.0" y="686.0" class="n" text-anchor="middle">R1</text>
+<text x="805.0" y="726.0" class="v" text-anchor="middle">1 kΩ</text>
+<polyline points="740,700 740.0,728.0" class="w"/>
+<polyline points="740.0,772.0 740,800" class="w"/>
+<rect x="732.0" y="728.0" width="16" height="44" class="part"/>
+<text x="726.0" y="748.0" class="n" text-anchor="end">R4</text>
+<text x="726.0" y="766.0" class="v" text-anchor="end">10 kΩ</text>
+<polyline points="740,800 740,812" class="w"/>
+<line x1="726" y1="812" x2="754" y2="812" class="w"/>
+<line x1="731" y1="818" x2="749" y2="818" class="w"/>
+<line x1="736" y1="824" x2="744" y2="824" class="w"/>
+<circle cx="902" cy="700" r="25" class="part"/>
+<line x1="890" y1="685" x2="890" y2="715" class="base"/>
+<polyline points="870,700 890,700" class="w"/>
+<polyline points="890,693 910,680 910,660" class="w"/>
+<polyline points="890,707 910,720 910,740" class="w"/>
+<polygon points="908.0,718.7 901.5,708.5 896.1,716.9" class="fill"/>
+<text x="934" y="694" class="n" text-anchor="start">Q2</text>
+<text x="934" y="712" class="v" text-anchor="start">NPN: BC337-25</text>
+<text x="934" y="728" class="v" text-anchor="start">oder BC547</text>
+<text x="914" y="670" class="pin" text-anchor="start">C</text>
+<text x="914" y="738" class="pin" text-anchor="start">E</text>
+<text x="874" y="694" class="pin" text-anchor="start">B</text>
+<polyline points="910,740 910,790" class="w"/>
+<polyline points="910,790 910,802" class="w"/>
+<line x1="896" y1="802" x2="924" y2="802" class="w"/>
+<line x1="901" y1="808" x2="919" y2="808" class="w"/>
+<line x1="906" y1="814" x2="914" y2="814" class="w"/>
+<polyline points="910,660 910,640 1020,640" class="w"/>
+<polyline points="1020,640 1078.0,640.0" class="w"/>
+<polyline points="1122.0,640.0 1180,640" class="w"/>
+<rect x="1078.0" y="632.0" width="44" height="16" class="part"/>
+<text x="1100.0" y="626.0" class="n" text-anchor="middle">R2</text>
+<text x="1100.0" y="666.0" class="v" text-anchor="middle">1 kΩ</text>
+<polyline points="1180,640 1250,640" class="w"/>
+<circle cx="1220" cy="640" r="4" class="dot"/>
+<circle cx="1282" cy="640" r="25" class="part"/>
+<line x1="1270" y1="625" x2="1270" y2="655" class="base"/>
+<polyline points="1250,640 1270,640" class="w"/>
+<polyline points="1270,633 1290,620 1290,600" class="w"/>
+<polyline points="1270,647 1290,660 1290,680" class="w"/>
+<polygon points="1274.0,649.6 1280.5,659.8 1285.9,651.4" class="fill"/>
+<text x="1314" y="634" class="n" text-anchor="start">Q1</text>
+<text x="1314" y="652" class="v" text-anchor="start">PNP: BC327-25</text>
+<text x="1314" y="668" class="v" text-anchor="start">oder BC556B *</text>
+<text x="1294" y="610" class="pin" text-anchor="start">C</text>
+<text x="1294" y="678" class="pin" text-anchor="start">E</text>
+<text x="1254" y="634" class="pin" text-anchor="start">B</text>
+<polyline points="1220,640 1220.0,668.0" class="w"/>
+<polyline points="1220.0,712.0 1220,740" class="w"/>
+<rect x="1212.0" y="668.0" width="16" height="44" class="part"/>
+<text x="1206.0" y="688.0" class="n" text-anchor="end">R3</text>
+<text x="1206.0" y="706.0" class="v" text-anchor="end">10 kΩ</text>
+<polyline points="1220,740 1290,740" class="w"/>
+<circle cx="1290" cy="740" r="4" class="dot"/>
+<polyline points="1290,680 1290,790" class="w"/>
+<line x1="1276" y1="790" x2="1304" y2="790" class="bar"/>
+<text x="1290" y="810" class="pwr" text-anchor="middle">+5V</text>
+<polyline points="1290,600 1290,470 1130,470" class="w"/>
+<text x="1300" y="540" class="v" text-anchor="start">zur Anode (LCD-Pin 15)</text>
+<text x="700" y="842" class="note" text-anchor="start">GPIO4 = LOW (oder Reset): R4 hält Q2 aus → Q1 aus → Beleuchtung aus.</text>
+<text x="700" y="857" class="note" text-anchor="start">GPIO4 = HIGH: Q2 leitet → Q1 leitet → 5 V an die Beleuchtung.</text>
+<rect x="470" y="610" width="150" height="120" rx="6" class="blk"/>
+<text x="545.0" y="634" class="bt" text-anchor="middle">KY-018</text>
+<text x="545.0" y="652" class="v" text-anchor="middle">Lichtsensor (LDR)</text>
+<text x="478" y="685" class="pl" text-anchor="start">S</text>
+<circle cx="470" cy="680" r="3" class="pin"/>
+<text x="612" y="665" class="pl" text-anchor="end">+</text>
+<circle cx="620" cy="660" r="3" class="pin"/>
+<text x="612" y="710" class="pl" text-anchor="end">−</text>
+<circle cx="620" cy="705" r="3" class="pin"/>
+<polyline points="280,620 450,620 450,680 470,680" class="w"/>
+<polyline points="620,660 650,660 650,636" class="w"/>
+<line x1="636" y1="636" x2="664" y2="636" class="bar"/>
+<text x="650" y="628" class="pwr" text-anchor="middle">+3V3</text>
+<polyline points="620,705 650,705 650,712" class="w"/>
+<polyline points="650,712 650,724" class="w"/>
+<line x1="636" y1="724" x2="664" y2="724" class="w"/>
+<line x1="641" y1="730" x2="659" y2="730" class="w"/>
+<line x1="646" y1="736" x2="654" y2="736" class="w"/>
+<text x="548" y="694" class="warn" text-anchor="middle">„+“ an 3,3 V,</text>
+<text x="548" y="711" class="warn" text-anchor="middle">nicht an 5 V!</text>
+<polyline points="280,690 360,690 360,712" class="w"/>
+<circle cx="360" cy="700" r="4" class="dot"/>
+<polyline points="360,712 360,737.0" class="w"/>
+<polyline points="360,765.0 360,790" class="w"/>
+<line x1="360" y1="765.0" x2="346" y2="739.0" class="w"/>
+<line x1="342" y1="747.0" x2="330" y2="747.0" class="w"/>
+<line x1="330" y1="739.0" x2="330" y2="755.0" class="w"/>
+<text x="372" y="749.0" class="n" text-anchor="start">S1</text>
+<text x="372" y="767.0" class="v" text-anchor="start">Taster</text>
+<polyline points="360,790 360,802" class="w"/>
+<line x1="346" y1="802" x2="374" y2="802" class="w"/>
+<line x1="351" y1="808" x2="369" y2="808" class="w"/>
+<line x1="356" y1="814" x2="364" y2="814" class="w"/>
+<polyline points="360,700 440,700 440,740" class="w opt"/>
+<polyline points="440,740 440,760.0" class="w opt"/>
+<polyline points="440,770.0 440,790" class="w opt"/>
+<line x1="424" y1="760.0" x2="456" y2="760.0" class="plate opt"/>
+<line x1="424" y1="770.0" x2="456" y2="770.0" class="plate opt"/>
+<text x="464" y="761.0" class="n" text-anchor="start">C3</text>
+<text x="464" y="779.0" class="v" text-anchor="start">100 nF, optional</text>
+<polyline points="440,790 440,802" class="w opt"/>
+<line x1="426" y1="802" x2="454" y2="802" class="w opt"/>
+<line x1="431" y1="808" x2="449" y2="808" class="w opt"/>
+<line x1="436" y1="814" x2="444" y2="814" class="w opt"/>
+<text x="310" y="852" class="note" text-anchor="start">Pull-up für GPIO10 ist im Chip (kein Widerstand nötig).</text>
+<rect x="1180" y="84" width="280" height="190" rx="6" fill="#fffbea" stroke="#d4b106"/>
+<text x="1192" y="106" class="n" text-anchor="start">Transistoren (TO-92)</text>
+<rect x="1270" y="120" width="70" height="62" rx="10" fill="#333"/>
+<text x="1305" y="146" class="pwr2" text-anchor="middle">flache</text>
+<text x="1305" y="162" class="pwr2" text-anchor="middle">Seite</text>
+<line x1="1285" y1="182" x2="1285" y2="214" stroke="#555" stroke-width="3"/>
+<text x="1285" y="232" class="n" text-anchor="middle">C</text>
+<line x1="1305" y1="182" x2="1305" y2="214" stroke="#555" stroke-width="3"/>
+<text x="1305" y="232" class="n" text-anchor="middle">B</text>
+<line x1="1325" y1="182" x2="1325" y2="214" stroke="#555" stroke-width="3"/>
+<text x="1325" y="232" class="n" text-anchor="middle">E</text>
+<text x="1192" y="252" class="v" text-anchor="start">Flache Seite vorn, Beine unten: C – B – E</text>
+<text x="1192" y="267" class="v" text-anchor="start">gilt für BC327, BC337, BC547, BC556</text>
+<rect x="30" y="872" width="1420" height="70" rx="6" fill="#fff4f4" stroke="#c00"/>
+<text x="44" y="892" class="note" text-anchor="start">* BC556B statt BC327-25: gleiche Beinbelegung, aber nur 100 mA Dauerstrom (BC327: 800 mA). Vor dem Einbau den Strom der Beleuchtung messen:</text>
+<text x="44" y="910" class="note" text-anchor="start">Steckbrücke „LED“ abziehen, Multimeter (mA-Bereich) zwischen die beiden Jumper-Stifte, USB einstecken. Bis ca. 90 mA: BC556B ist in Ordnung.</text>
+<text x="44" y="928" class="note" text-anchor="start">Darüber: Widerstand 10 Ω (¼ W) zwischen Q1-Kollektor und LED-Stift einfügen (Beleuchtung wird etwas dunkler) – oder einen BC327-25 / BC807 / 2N2907A verwenden.</text>
+<text x="1440" y="44" class="v" text-anchor="end">Stand: Dezember 2026 · noch nicht nachgemessen</text>
+</svg>

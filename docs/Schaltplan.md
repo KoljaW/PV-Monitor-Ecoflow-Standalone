@@ -3,6 +3,15 @@
 > Stand: geschrieben, **noch nicht aufgebaut und nicht gemessen**. Bitte beim ersten
 > Aufbau die mit ⚠ markierten Punkte mit dem Multimeter prüfen.
 
+## Schaltplan als Zeichnung
+
+![Schaltplan](Schaltplan.svg)
+
+Zum Ausdrucken: [Schaltplan.pdf](Schaltplan.pdf) (eine Seite, quer) · Bild: [Schaltplan.png](Schaltplan.png).
+Erzeugt mit `python tools/schaltplan/make_schaltplan.py` (danach PNG/PDF neu erzeugen, siehe Skript-Kopf).
+
+Die Textfassung unten enthält dieselben Verbindungen.
+
 ## Übersicht
 
 ```
@@ -76,6 +85,11 @@ Der Adapter kann die Beleuchtung nur ein-/ausschalten (Transistor an P3). Deshal
 4. Die Firmware lässt P3 am PCF8574 dauerhaft an (der Transistor auf dem Adapter bleibt leitend).
 
 ⚠ Strom der Beleuchtung messen (typisch 60–130 mA bei 2004-LCDs mit eingebautem Vorwiderstand). BC327 verträgt 800 mA.
+
+**Ersatz für Q1: BC556B** (PNP, gleiche Beinbelegung C-B-E). Verträgt nur **100 mA** Dauerstrom. Deshalb vorher
+messen (Steckbrücke „LED“ ab, Multimeter im mA-Bereich zwischen die beiden Jumper-Stifte, USB an):
+bis ca. 90 mA ist der BC556B in Ordnung. Darüber 10 Ω (¼ W) in Reihe zwischen Q1-Kollektor und LED-Stift,
+oder BC327-25 / BC807 / 2N2907A verwenden. Die Basisansteuerung (R2 = 1 kΩ, ca. 4 mA) reicht für beide.
 Falls das LCD **keinen** Vorwiderstand für die LED hat (selten): 10 Ω in Reihe zum Kollektor von Q1.
 
 ## Lichtsensor

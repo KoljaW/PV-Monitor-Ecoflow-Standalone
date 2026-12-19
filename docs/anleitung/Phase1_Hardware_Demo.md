@@ -12,8 +12,8 @@ Phase 0 muss nicht fertig sein.
 **Werkzeug:** Lötkolben (ca. 330 °C, bleihaltiges oder bleifreies Lot), Seitenschneider, Abisolierzange,
 **Multimeter**, Lochrasterplatine oder Steckbrett (Breadboard) für den ersten Test, Litze in mehreren Farben.
 
-**Teile:** siehe [Stückliste](../Stueckliste.md). Den Schaltplan [Schaltplan.md](../Schaltplan.md) beim Aufbau
-daneben legen.
+**Teile:** siehe [Stückliste](../Stueckliste.md). Den **gezeichneten Schaltplan** beim Aufbau daneben legen:
+[Schaltplan.pdf](../Schaltplan.pdf) zum Ausdrucken (eine Seite quer) oder [Schaltplan.png](../Schaltplan.png).
 
 > **Empfehlung:** Erst alles auf einem **Steckbrett** aufbauen und testen, **danach** auf Lochraster löten.
 > Die Stufen unten gelten für beides.
@@ -308,10 +308,26 @@ Hier wird die Beleuchtung vom Adapter abgetrennt und über zwei Transistoren reg
 > Piept **keiner**: Multimeter auf Spannungsmessung, USB einstecken, je Stift gegen GND messen. Der Stift mit 5 V ist
 > der VCC-Stift. USB wieder ziehen.
 
+### 5.1b Strom der Beleuchtung messen (wichtig, wenn Sie einen BC556B als Q1 nehmen)
+
+Der BC556B verträgt dauerhaft nur 100 mA, der BC327 dagegen 800 mA. Darum vorher messen:
+
+1. USB gezogen, Steckbrücke „LED“ ist ab.
+2. Multimeter auf **mA** (200-mA-Bereich), rote Messleitung in die **mA-Buchse** stecken.
+3. Je eine Messspitze an einen der beiden Jumper-Stifte halten (oder mit Krokodilklemmen festklemmen).
+   Das Multimeter ersetzt jetzt die Steckbrücke.
+4. USB einstecken. Die Beleuchtung leuchtet, das Multimeter zeigt den Strom. Wert notieren.
+5. USB ziehen, rote Messleitung zurück in die **V-Buchse**.
+
+| Gemessen | Was tun |
+|---|---|
+| bis ca. 90 mA | BC556B ist in Ordnung |
+| über 90 mA | entweder **10 Ω (¼ W)** zwischen Q1-Kollektor und LED-Stift einfügen (Beleuchtung wird etwas dunkler, danach erneut messen), oder einen **BC327-25 / BC807 / 2N2907A** besorgen |
+
 ### 5.2 Transistoren erkennen
 
 Beide Transistoren (TO-92-Gehäuse, halbrund) haben 3 Beine. Mit der **flachen, beschrifteten Seite zu Ihnen**,
-Beine nach unten, gilt für **BC327, BC337 und BC547** von links nach rechts:
+Beine nach unten, gilt für **BC327, BC556, BC337 und BC547** von links nach rechts:
 
 ```
    ┌───────┐
@@ -325,7 +341,8 @@ Beine nach unten, gilt für **BC327, BC337 und BC547** von links nach rechts:
 
 ### 5.3 Aufbau
 
-Q1 = **BC327** (PNP), Q2 = **BC337** oder **BC547** (NPN). Nicht verwechseln – die Aufschrift lesen.
+Q1 = **BC327** oder **BC556B** (PNP, siehe 5.1b), Q2 = **BC337** oder **BC547** (NPN). Nicht verwechseln – die
+Aufschrift lesen (PNP und NPN sehen gleich aus).
 
 | Von | Nach |
 |---|---|

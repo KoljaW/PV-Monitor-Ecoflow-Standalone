@@ -7,7 +7,7 @@
 | 3 | Pegelwandler 4 Kanäle, BSS138 (bidirektional) | 1 | für SDA/SCL, siehe Schaltplan |
 | 4 | Lichtsensor-Modul KY-018 (LDR + 10 kΩ) | 1 | vorhanden |
 | 5 | Taster, gut erreichbar (z. B. 12 mm, rastend NICHT) | 1 | Druckpunkt deutlich, ggf. mit Kappe |
-| 6 | Transistor BC327-25 (PNP) | 1 | High-Side-Schalter Beleuchtung |
+| 6 | Transistor BC327-25 (PNP) – oder BC556B | 1 | High-Side-Schalter Beleuchtung. BC556B nur bis ca. 90 mA Beleuchtungsstrom (vorher messen, siehe Schaltplan) |
 | 7 | Transistor BC337-25 oder BC547 (NPN) | 1 | Treiber |
 | 8 | Widerstand 1 kΩ | 2 | R1, R2 |
 | 9 | Widerstand 10 kΩ | 2 | R3, R4 |
