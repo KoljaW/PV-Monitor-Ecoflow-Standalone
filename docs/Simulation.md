@@ -82,6 +82,9 @@ neu. Die Selbstabschaltung zählt ab der letzten Änderung.
 | Tageswerte/Kurve getrennt | `src/main.cpp` (`simEnergy`, `simRec`) |
 | Webadresse | `POST /api/sim` `{on, scenario, speed, startMin, autoOffMin}`; Zustand in `/api/status` → `sim` |
 
-Die Simulation läuft in der EcoFlow-Aufgabe (statt der echten Quelle) und schreibt in denselben Datenspeicher wie
-echte Quellen. Berechnung, Anzeige, LED und Webinterface merken davon nichts – darum testet die Simulation die
+Die Simulation läuft ab 0.9.9 in ihrer **eigenen Aufgabe `sim`** (4 KB Stapel, nur solange sie läuft). Bis 0.9.8 lief sie in
+der EcoFlow-Aufgabe; hing diese gerade in einem Verbindungsaufbau (bis ca. 40 s) oder war der abgesicherte Modus an,
+startete die Simulation nicht oder erst spät. Jetzt geht sie immer. Solange sie läuft, ruhen die echten Quellen, und
+was eine echte Quelle noch zu Ende bringt, wird verworfen (`efSetState`/`efApplyUpdates` mit `fromSim`, `setShelly`).
+Sie schreibt in denselben Datenspeicher wie echte Quellen. Berechnung, Anzeige, LED und Webinterface merken davon nichts – darum testet die Simulation die
 echten Wege.

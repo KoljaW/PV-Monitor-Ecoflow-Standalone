@@ -190,13 +190,15 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 | S17 | Speicher wird nie voll: Archiv hält eine feste Reserve frei und räumt selbst auf (älteste Kurven, dann älteste Tageswerte; Monats-/Jahressummen bleiben). Ein volles oder defektes Archiv hält das Gerät nie an |
 | S18 | Webinterface: mehrere Geräte gleichzeitig (z. B. Handy und PC), keine Anfrage darf die anderen blockieren; langsame Vorgänge laufen im Hintergrund. Kein Neustart nötig, wenn ein Browser hängt |
 | S16 | Firmware belegt höchstens 90 % eines Firmware-Platzes, damit Updates und spätere Funktionen Platz haben (automatische Prüfung) |
-| S19 | Arbeitsspeicher-Reserve für TLS: Eine EcoFlow-Verbindung braucht ca. 40 KB freien Speicher, davon ca. 17 KB am Stück. Große Puffer nur bei Bedarf belegen, nicht fest. Vor jedem TLS-Aufbau prüfen; reicht der Speicher nicht, verschieben und das melden. Freier Stapel je Aufgabe ist in der Diagnose sichtbar |
+| S19 | Jede Aufgabe behält gemessen mindestens 1,5 KB freien Stapel (Diagnose „Stapel frei“). Arbeitsspeicher-Reserve für TLS: Eine EcoFlow-Verbindung braucht ca. 40 KB freien Speicher, davon ca. 17 KB am Stück. Große Puffer nur bei Bedarf belegen, nicht fest. Vor jedem TLS-Aufbau prüfen; reicht der Speicher nicht, verschieben und das melden. Freier Stapel je Aufgabe ist in der Diagnose sichtbar. Ab 0.9.9 zusätzlich ein 17-KB-Reserveblock, solange keine TLS-Verbindung offen ist. Kein Senden ins Netz, während die Zustandssperre gehalten wird |
 | S20 | Fehlermeldungen nennen die Ursache (DNS, keine Verbindung, Zertifikat, Speicher, Zeitüberschreitung, HTTP-Code), nicht nur „nicht erreichbar“ |
 
 ## 9. Wartung, Sicherheit, Datenschutz
 
 - Update durch Hochladen einer Datei im Webinterface (MUSS).
 - Fernhilfe: Diagnoseseite mit Neustartgrund, Laufzeit, WLAN-Stärke, letztem Datenempfang und Version; Protokoll ohne Geheimnisse als Datei, die man verschicken kann (MUSS).
+- Ausführliches Protokoll auf Knopfdruck für 5/15/30 min: alle Zwischenschritte und regelmäßige Zustandsaufnahmen, ohne Geheimnisse, läuft nach einem Absturz weiter, als Datei herunterladbar. Flash nur gebündelt und mit eigenen Grenzen (SOLL, ab 0.9.9).
+- Simulation geht immer: unabhängig von Fehlern bei EcoFlow oder Shelly und auch im abgesicherten Modus (MUSS, ab 0.9.9).
 - Webinterface mit Passwort, keine Portfreigabe ins Internet (MUSS). Vergessenes Webpasswort: Werkseinstellungen per Taster.
 - Zugangsdaten nie in Protokollen oder Sicherungen (MUSS). Verschlüsselte Ablage im Flash (SOLL).
 - Die betroffene Person muss wissen und zustimmen, dass ihr EcoFlow-Passwort auf dem Gerät liegt. Vor Weitergabe des Geräts auf Werkseinstellungen setzen.

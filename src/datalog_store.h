@@ -64,6 +64,19 @@ class Importer {
 int wipeCurves();  // alle Tageskurven /c/*
 int wipeDays();    // Tageswerte /d/* und Monatssummen /m.bin
 
+// Ausführliches Protokoll (Fernhilfe): Datei /trace.txt, nur auf Knopfdruck und zeitlich begrenzt.
+// Eigene Grenzen statt der Schreibbremse des Archivs: höchstens kTraceMax Bytes je Datei, höchstens
+// kTraceDayMax Bytes je Betriebstag, und nie in die Reserve des Archivs. Löscht nie Archivdaten, um Platz
+// zu schaffen. Rechnung in docs/Datenhaltung.md.
+constexpr size_t kTraceMax = 128 * 1024;
+constexpr size_t kTraceDayMax = 128 * 1024;
+constexpr uint32_t kTraceDayWrites = 80;  // jedes Anhängen kopiert bei LittleFS den letzten Block (1 Löschung)
+bool traceBegin(bool append);                  // neu (alte Datei weg) oder anhängen (nach Absturz)
+// Hängt an; false = Grenze erreicht (why sagt welche)
+bool traceWrite(const char* p, size_t n, const char** why);
+size_t traceSize();
+size_t traceReadAt(size_t off, uint8_t* buf, size_t n);  // für den Download, stückweise unter Sperre
+
 struct Info {
   size_t totalBytes = 0, usedBytes = 0;
   int curves = 0, years = 0, months = 0;

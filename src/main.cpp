@@ -26,6 +26,7 @@
 #include "pins.h"
 #include "shelly_client.h"
 #include "system.h"
+#include "trace.h"
 #include "version.h"
 
 AppState g;
@@ -142,6 +143,10 @@ void commitSettings(const pv::Settings& s, bool credentialsChanged, bool wifiCha
     if (wifiChanged) g.reqWifiReconnect = true;
   }
   updateLogSecrets(s);
+  // Zeitzone sofort setzen: Die Uhr läuft über einen Neustart (USB, Absturz) weiter; ohne Zeitzone
+  // stünden die ersten Protokollzeilen bis zum NTP-Abgleich in UTC (1 h Sprung im Protokoll)
+  setenv("TZ", s.tz, 1);
+  tzset();
   store::saveSettings(s);
   LOGI("cfg", "Einstellungen gespeichert%s", credentialsChanged ? " (Zugangsdaten geändert)" : "");
 }
@@ -303,6 +308,8 @@ static void logTask(void*) {
   for (;;) {
     diag::mark(diag::kLog, "wartet");
     vTaskDelay(pdMS_TO_TICKS(1000));
+    diag::mark(diag::kLog, "Protokoll");
+    traceTick();  // ausführliches Protokoll (nur wenn eingeschaltet)
     diag::mark(diag::kLog, "Kurve/Archiv");
     uint64_t now = nowMs();
     float dt = (now - last) / 1000.0f;
@@ -423,7 +430,7 @@ static void uiTask(void*) {
   uint64_t lastEnergySave = lastTick, wakeUntil = 0, setupShowUntil = 0, lastHeapLog = lastTick;
   bool factoryPending = false, holding = false;
   uint32_t seenGen = UINT32_MAX;
-  pv::Settings cfg;
+  static pv::Settings cfg;  // 1 KB: nicht auf dem Stapel (der ui-Stapel war in 0.9.8 bis auf 0,7 KB ausgeschöpft)
   uint8_t lastMask = 0;
   uint16_t lastRot = 0;
   bool displayWasOn = true;
@@ -786,6 +793,7 @@ void setup() {
   bool crashed = rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT;
   if (crashed) rtcBootFails++;
   diag::bootCheck(crashed);  // Absturzbericht aus den Spuren der Aufgaben
+  traceBoot(crashed);        // lief das ausführliche Protokoll, geht es nach dem Absturz weiter
   g.safeMode = rtcBootFails >= 3;
   if (g.safeMode && rtcBootFails == 3) rtcSafeRounds++;
   g.resetReason = static_cast<int>(rr);
@@ -833,7 +841,7 @@ void setup() {
     const char* p = diag::lastCrash();
     LOGW("sys", "Absturz (%s), Bericht:", resetReasonText(g.resetReason));
     for (size_t len = strlen(p); len;) {
-      size_t k = len > 90 ? 90 : len;
+      size_t k = len > 80 ? 80 : len;
       LOGW("sys", "  %.*s", static_cast<int>(k), p);
       p += k;
       len -= k;
@@ -855,7 +863,7 @@ void setup() {
   esp_task_wdt_reconfigure(&wdt);
 
   dlog::begin();
-  xTaskCreate(uiTask, "ui", 6144, nullptr, 3, nullptr);
+  xTaskCreate(uiTask, "ui", 8192, nullptr, 3, nullptr);
   xTaskCreate(logTask, "log", 6144, nullptr, 1, nullptr);
   startNetTask();
   startEcoflowTask();

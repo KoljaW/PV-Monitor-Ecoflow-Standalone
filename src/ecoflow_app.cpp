@@ -40,6 +40,7 @@ float rnd01() { return (esp_random() & 0xFFFF) / 65536.0f; }
 // Solange eine TLS-Verbindung aufgebaut wird: Shelly-Abfragen pausieren (Speicherspitze klein halten)
 struct TlsBusy {
   explicit TlsBusy(const char* what) {
+    diag::reserveRelease();
     g.efTlsBusy = true;
     diag::mark(diag::kEf, what);
   }
@@ -49,6 +50,7 @@ struct TlsBusy {
 // Vor jedem TLS-Aufbau: genug zusammenhängender Arbeitsspeicher? Sonst gar nicht erst versuchen
 // (ein Aufbau mit zu wenig Speicher scheitert sicher und belastet das Gerät unnötig).
 bool tlsMemoryOk(const char* step) {
+  diag::reserveRelease();  // die Reserve ist genau für diesen Moment da
   uint32_t f, b;
   if (diag::tlsHeapOk(&f, &b)) return true;
   static uint32_t n = 0;
@@ -69,6 +71,7 @@ class AppSource : public EcoflowSource {
   }
   ~AppSource() override {
     stop();
+    diag::reserveRelease();
     g_active = nullptr;
     cred_ = pv::MqttCredentials();
   }
@@ -95,6 +98,7 @@ class AppSource : public EcoflowSource {
       vTaskDelay(pdMS_TO_TICKS(500));
       return;
     }
+    if (!mqtt_.connected()) diag::reserveTake();  // ohne offene TLS-Verbindung Platz freihalten
     uint64_t now = nowMs();
     supervise(cfg, now);  // Überwachung läuft auch ohne Verbindung (Neustart als letzte Rettung)
     if (!g_auth.mayTry(now)) {
@@ -379,6 +383,21 @@ class AppSource : public EcoflowSource {
 
   void onMessage(char* topic, uint8_t* payload, unsigned int len) {
     diag::mark(diag::kEf, "Nachricht auswerten");
+    {
+      StateLock l;
+      if (len > g.efMaxMsg) g.efMaxMsg = len;
+    }
+    // Ins ausführliche Protokoll: jede 20. Nachricht und jede nach einer Pause über 15 s (die Zahl steht in der
+    // Zustandsaufnahme), damit 30 min in die Datei passen
+    {
+      static uint32_t n = 0;
+      static uint32_t lastMs = 0;
+      uint32_t t = millis();
+      if (n++ % 20 == 0 || t - lastMs > 15000)
+        LOGD("ecoflw", "MQTT %u Bytes (%s)%s", len, strstr(topic, "get_reply") ? "Antwort" : "Meldung",
+             lastMs && t - lastMs > 15000 ? " nach Pause" : "");
+      lastMs = t;
+    }
     pv::EcoflowParseResult* r = new (std::nothrow) pv::EcoflowParseResult();
     if (!r) return;
     // get_reply kann JSON sein (andere Geräte) -> nur Protobuf auswerten

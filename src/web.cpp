@@ -113,7 +113,11 @@ void sendRaw(int code, const char* type, const char* data, size_t len) {
   httpd_resp_send(R, data, len);
 }
 
+void sendJsonChunked(int code, JsonDocument& doc);
+// Kleine Antworten am Stück; große (z. B. /api/status) stückweise über einen 1,4-KB-Puffer, damit nie
+// die ganze Antwort als Zeichenkette im Arbeitsspeicher liegt (Speicher für TLS frei halten)
 void sendJson(int code, JsonDocument& doc) {
+  if (measureJson(doc) > 1200) return sendJsonChunked(code, doc);
   std::string out;
   serializeJson(doc, out);
   sendRaw(code, "application/json", out.data(), out.size());
@@ -154,13 +158,13 @@ bool parseBody(JsonDocument& doc) {
 // Stückweise Antwort mit Puffer (wenige große statt vieler kleiner Pakete)
 class Chunk {
  public:
-  void begin(const char* type, const char* file = nullptr) {
+  void begin(const char* type, const char* file = nullptr, int code = 200) {
     if (file) {
       char cd[96];
       snprintf(cd, sizeof cd, "attachment; filename=\"%s\"", file);
       addHeader("Content-Disposition", cd);
     }
-    httpd_resp_set_status(R, "200 OK");
+    httpd_resp_set_status(R, statusLine(code));
     httpd_resp_set_type(R, type);
     commonHeaders();
     n_ = 0;
@@ -195,6 +199,19 @@ class Chunk {
   bool ok_ = true;
 };
 Chunk chunk;
+
+// Ausgabeziel für ArduinoJson: schreibt in den Stück-Puffer
+struct ChunkWriter {
+  size_t write(uint8_t c) { return chunk.add(reinterpret_cast<const char*>(&c), 1) ? 1 : 0; }
+  size_t write(const uint8_t* b, size_t n) { return chunk.add(reinterpret_cast<const char*>(b), n) ? n : 0; }
+};
+
+void sendJsonChunked(int code, JsonDocument& doc) {
+  chunk.begin("application/json", nullptr, code);
+  ChunkWriter w;
+  serializeJson(doc, w);
+  chunk.end();
+}
 
 // ------------------------------------------------------------- Sitzungen
 struct Session {
@@ -307,9 +324,10 @@ struct JobLock {
   ~JobLock() { xSemaphoreGive(job.m); }
 };
 
+// Die Hilfsaufgabe gibt es nur, solange ein Auftrag läuft (6 KB Stapel sind sonst frei für TLS)
 void jobTask(void*) {
-  for (;;) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+  {
+    diag::mark(diag::kWeb, "Hilfsauftrag");
     JobKind k;
     char host[64], user[24], pass[64];
     {
@@ -344,6 +362,18 @@ void jobTask(void*) {
     JobLock l;
     job.result = out;
     job.state = 2;
+    job.task = nullptr;
+  }
+  vTaskDelete(nullptr);
+}
+
+// Auftrag starten (unter JobLock aufrufen). Ohne Speicher für die Aufgabe: sofort fertig mit Meldung.
+void jobLaunch() {
+  if (job.task) return;
+  if (xTaskCreate(jobTask, "webjob", 6144, nullptr, 1, &job.task) != pdPASS) {
+    job.task = nullptr;
+    job.result = "{\"ok\":false,\"message\":\"Gerät ist beschäftigt (zu wenig freier Speicher) – bitte gleich noch einmal\"}";
+    job.state = 2;
   }
 }
 
@@ -360,7 +390,7 @@ bool jobPoll(JobKind k, std::string& out, bool start) {
   if (start) {
     job.kind = k;
     job.state = 1;
-    xTaskNotifyGive(job.task);
+    jobLaunch();
   }
   return false;
 }
@@ -393,6 +423,7 @@ void handleSession() {
   d["version"] = PV_FW_VERSION;
   d["safeMode"] = g.safeMode;
   d["sim"] = g.sim.active;
+  l.release();
   sendJson(200, d);
 }
 
@@ -556,6 +587,7 @@ void handleStatus() {
   t["gap"] = g.today.hasGap();
   d["tip"] = g.tipActive;
   srcJson(d["ecoflow"].to<JsonObject>(), g.ef, now);
+  d["ecoflow"]["maxMsg"] = g.efMaxMsg;
   srcJson(d["shelly"].to<JsonObject>(), g.shelly, now);
   {
     JsonObject so = d["shelly"];
@@ -631,6 +663,14 @@ void handleStatus() {
       e.add(st[i].sizeBytes);
     }
   }
+  {
+    JsonObject t = s["trace"].to<JsonObject>();
+    t["on"] = g.trace.active;
+    t["leftS"] = g.trace.leftS;
+    t["bytes"] = g.trace.bytes;
+    t["dropped"] = g.trace.dropped;
+    t["end"] = g.trace.end;
+  }
   s["partition"] = runningPartitionLabel();
   s["validated"] = firmwareValidated();
   s["lux"] = g.lux < 0 ? -1 : (g.lux < 10 ? roundf(g.lux * 100) / 100 : roundf(g.lux * 10) / 10);
@@ -679,6 +719,7 @@ void handleStatus() {
     sm["device"] = g.sim.device;
   }
   if (lastErr[0]) s["lastError"] = lastErr;
+  l.release();  // langsamer Browser darf Anzeige und Messung nie aufhalten
   sendJson(200, d);
 }
 
@@ -755,8 +796,8 @@ void handleShellyTestStart() {
     job.kind = JobKind::ShellyTest;
     job.state = 1;
     job.result.clear();
+    jobLaunch();
   }
-  xTaskNotifyGive(job.task);
   sendPending();
 }
 
@@ -775,18 +816,63 @@ void logLine(const char* line, void*) {
 void handleLog() {
   if (!guard(false)) return;
   chunk.begin("text/plain; charset=utf-8", "pv-monitor-protokoll.txt");
-  char head[256];
+  char head[640];
+  const char* lastErr = lastErrorCached();
   {
     StateLock l;
     snprintf(head, sizeof head,
-             "PV Monitor %s | Laufzeit %llus | Neustartgrund %s | Starts %u | WLAN %d dBm | EcoFlow %s (%s) | Shelly %s\n"
-             "(Protokoll enthält keine Passwörter, Schlüssel oder E-Mail-Adressen)\n\n",
+             "PV Monitor %s | Laufzeit %llus | Neustartgrund %s | Starts %u | abgesichert %s | WLAN %d dBm\n"
+             "EcoFlow %s%s%s%s | Shelly %s%s%s%s\n"
+             "Speicher frei %u (min %u), Block %u | Letzte Störung: %s\n"
+             "Letzter Absturz: %s\n"
+             "(Protokoll enthält keine Passwörter, Schlüssel oder E-Mail-Adressen. Kurzfassung: nur wichtige Zeilen;\n"
+             " alles zeigt das ausführliche Protokoll unter Diagnose → Fernhilfe)\n\n",
              PV_FW_VERSION, static_cast<unsigned long long>(nowMs() / 1000), resetReasonText(g.resetReason),
-             static_cast<unsigned>(g.bootCount), g.rssi, srcStateText(g.ef.state), g.ef.detail,
-             srcStateText(g.shelly.state));
+             static_cast<unsigned>(g.bootCount), g.safeMode ? "ja (E10)" : "nein", g.rssi, srcStateText(g.ef.state),
+             g.ef.detail[0] ? " (" : "", g.ef.detail, g.ef.detail[0] ? ")" : "", srcStateText(g.shelly.state),
+             g.shelly.detail[0] ? " (" : "", g.shelly.detail, g.shelly.detail[0] ? ")" : "",
+             static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(g.minFreeHeap),
+             static_cast<unsigned>(ESP.getMaxAllocHeap()), lastErr[0] ? lastErr : "keine",
+             diag::lastCrash()[0] ? diag::lastCrash() : "keiner seit dem letzten Einschalten");
   }
   chunk.add(head);
   logDump(logLine, nullptr);
+  chunk.end();
+}
+
+// Ausführliches Protokoll: starten (min 5/15/30) oder beenden (min 0)
+void handleTraceSet() {
+  if (!guard(true)) return;
+  JsonDocument in;
+  if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
+  int m = in["min"] | -1;
+  if (m != 0 && m != 5 && m != 15 && m != 30) return sendMsg(400, "Dauer 5, 15 oder 30 Minuten");
+  {
+    StateLock l;
+    g.trace.reqMin = static_cast<int16_t>(m);
+  }
+  sendMsg(200, m ? "Ausführliches Protokoll startet" : "Ausführliches Protokoll wird beendet");
+}
+
+// Ausführliches Protokoll herunterladen (stückweise aus dem Datenbereich, Sperre nur je Stück)
+void handleTraceGet() {
+  if (!guard(false)) return;
+  size_t size = dlog::traceSize();
+  if (!size) return sendMsg(404, "Noch kein ausführliches Protokoll aufgezeichnet");
+  chunk.begin("text/plain; charset=utf-8", "pv-monitor-protokoll-ausfuehrlich.txt");
+  char head[200];
+  snprintf(head, sizeof head,
+           "PV Monitor %s | ausführliches Protokoll, %u Bytes | Laufzeit jetzt %llus\n"
+           "(enthält keine Passwörter, Schlüssel oder E-Mail-Adressen)\n\n",
+           PV_FW_VERSION, static_cast<unsigned>(size), static_cast<unsigned long long>(nowMs() / 1000));
+  chunk.add(head);
+  uint8_t buf[512];
+  for (size_t off = 0; off < size && chunk.ok();) {
+    size_t n = dlog::traceReadAt(off, buf, sizeof buf);
+    if (!n) break;
+    chunk.add(reinterpret_cast<const char*>(buf), n);
+    off += n;
+  }
   chunk.end();
 }
 
@@ -1185,6 +1271,17 @@ void handleLogPeriods() {
   chunk.end();
 }
 
+// Jede Anfrage ins ausführliche Protokoll (Debug); die häufige Statusabfrage nur, wenn sie langsam war
+void webTrace(httpd_req_t* r, uint32_t ms) {
+  if (ms < 300 && (strncmp(r->uri, "/api/status", 11) == 0 || strncmp(r->uri, "/api/session", 12) == 0)) return;
+  char u[48];
+  size_t i = 0;
+  for (; r->uri[i] && r->uri[i] != '?' && i < sizeof u - 1; ++i) u[i] = r->uri[i];  // ohne Abfrageteil
+  u[i] = 0;
+  LOGD("web", "%s %s %u ms%s", http_method_str(static_cast<enum http_method>(r->method)), u,
+       static_cast<unsigned>(ms), closeAfter ? " (Verbindung geschlossen)" : "");
+}
+
 // Abgesicherten Modus beenden: Fehlstartzähler löschen, normal neu starten
 void handleSafeExit() {
   if (!guard(true)) return;
@@ -1248,7 +1345,9 @@ void handleSim() {
   int off = in["autoOffMin"] | 60;
   int start = in["startMin"] | -1;
   if (off < 0 || off > 1440) return sendMsg(400, "Selbstabschaltung: 0 bis 1440 Minuten");
-  simStart(static_cast<uint8_t>(sc), static_cast<uint16_t>(speed), static_cast<uint16_t>(off), static_cast<int16_t>(start));
+  if (!simStart(static_cast<uint8_t>(sc), static_cast<uint16_t>(speed), static_cast<uint16_t>(off),
+                static_cast<int16_t>(start)))
+    return sendMsg(503, "Simulation konnte nicht starten (zu wenig freier Speicher) – bitte gleich noch einmal");
   sendMsg(200, "Simulation läuft. Echte Werte werden so lange nicht genommen und nichts gespeichert.");
 }
 
@@ -1378,7 +1477,9 @@ void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
   [](httpd_req_t* r) -> esp_err_t {    \
     Scope sc(r);                       \
     diag::mark(diag::kWeb, r->uri);    \
+    uint32_t t0_ = millis();           \
     fn();                              \
+    webTrace(r, millis() - t0_);       \
     diag::mark(diag::kWeb, "frei");    \
     return closeAfter ? ESP_FAIL : ESP_OK; \
   }
@@ -1395,7 +1496,7 @@ void webHashPassword(const char* pass, const char* salt, char out[65]) {
 
 void webBegin() {
   job.m = xSemaphoreCreateMutex();
-  xTaskCreate(jobTask, "webjob", 6144, nullptr, 1, &job.task);
+  // Hilfsaufgabe "webjob" entsteht erst mit einem Auftrag (jobLaunch)
 
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.server_port = 80;
@@ -1432,6 +1533,8 @@ void webBegin() {
   on("/api/shelly/test", HTTP_POST, H(handleShellyTestStart));
   on("/api/shelly/test", HTTP_GET, H(handleShellyTestResult));
   on("/api/log", HTTP_GET, H(handleLog));
+  on("/api/trace", HTTP_GET, H(handleTraceGet));
+  on("/api/trace", HTTP_POST, H(handleTraceSet));
   on("/api/backup", HTTP_GET, H(handleBackup));
   on("/api/restore", HTTP_POST, H(handleRestore));
   on("/api/archive/backup", HTTP_GET, H(handleArchiveBackup));

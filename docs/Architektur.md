@@ -25,16 +25,17 @@ Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
 
 | Aufgabe | Prio | Takt | Inhalt |
 |---|---|---|---|
-| ui | 3 | 25 Hz / 1 Hz | Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
+| ui | 3 | 25 Hz / 1 Hz | (Stapel 8 KB) Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
 | net | 2 | 100 Hz | (Stapel 8 KB) WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP; startet den Webserver |
 | httpd | 2 | bei Anfrage | Webserver (`esp_http_server` aus dem ESP-IDF): bis 6 Verbindungen gleichzeitig, Keep-Alive, älteste wird bei Bedarf geschlossen, Zeitlimits 5 s |
-| webjob | 1 | bei Auftrag | langsame Web-Aufträge (Shelly suchen/testen), damit keine Anfrage andere blockiert; die Seite fragt nach dem Ergebnis |
+| webjob | 1 | bei Auftrag | entsteht nur für einen Auftrag und beendet sich danach (ab 0.9.9); langsame Web-Aufträge (Shelly suchen/testen), damit keine Anfrage andere blockiert; die Seite fragt nach dem Ergebnis |
 | ecoflow | 1 | ständig | gewählte Quelle; darf bei TLS-Aufbau blockieren |
-| shelly | 1 | 3 s | Shelly-Abfrage mit 1,5 s Timeout |
-| log | 1 | 1 s | Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv, „Daten löschen“ im Archiv ausführen |
+| shelly | 1 | 3 s | (Stapel 7 KB) Shelly-Abfrage mit 1,5 s Timeout |
+| sim | 1 | 1 s | nur solange die Simulation läuft (ab 0.9.9, 4 KB Stapel): unabhängig von EcoFlow, Shelly, abgesichertem Modus |
+| log | 1 | 1 s | ausführliches Protokoll (`src/trace.cpp`), Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv, „Daten löschen“ im Archiv ausführen |
 
-**Simulation** (ab 0.9.6, [Simulation.md](Simulation.md)): `SimState` in `g` (nur Arbeitsspeicher). Ist sie an, baut die
-Aufgabe `ecoflow` statt der echten Quelle `SimSource` auf; diese schreibt EcoFlow- **und** Shelly-Werte in den
+**Simulation** (ab 0.9.6, [Simulation.md](Simulation.md)): `SimState` in `g` (nur Arbeitsspeicher). Ist sie an, ruht die echte
+Quelle in `ecoflow`, und die eigene Aufgabe `sim` (ab 0.9.9) schreibt EcoFlow- **und** Shelly-Werte in den
 `DataStore`, die Aufgabe `shelly` ruht. `ui` zählt dann in einem eigenen `EnergyCounter` (`simEnergy`), `log` in einer
 eigenen Tageskurve (`simRec`) nach simulierter Uhrzeit – beides wird nie gespeichert und beim Beenden verworfen.
 

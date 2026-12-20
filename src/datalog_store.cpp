@@ -43,6 +43,9 @@ constexpr size_t kMinCurves = 7;
 constexpr float kYearFill = 0.75f;     // ab dieser Belegung ältestes Jahr der Tageswerte löschen (Monate bleiben)
 constexpr size_t kReserveBytes = 24 * 1024;  // so viel bleibt immer frei; sonst wird nicht geschrieben
 
+size_t g_traceBytes = 0;  // Größe von /trace.txt (zählt bei den Aufräumregeln nicht mit)
+constexpr const char* kTracePath = "/trace.txt";
+
 size_t freeBytes() {
   size_t t = LittleFS.totalBytes(), u = LittleFS.usedBytes();
   return t > u ? t - u : 0;
@@ -52,6 +55,12 @@ void housekeeping();
 
 // Vor jedem Schreiben: Bremse und Mindest-Freiraum (Gerät läuft auch bei vollem Archiv weiter)
 bool writeOk(size_t bytes = 4096) {
+  // Das Archiv hat Vorrang vor dem ausführlichen Protokoll: dieses zuerst opfern
+  if (freeBytes() < kReserveBytes + bytes && g_traceBytes) {
+    LittleFS.remove(kTracePath);
+    g_traceBytes = 0;
+    LOGW("dlog", "Ausführliches Protokoll gelöscht: Platz fürs Archiv");
+  }
   if (freeBytes() < kReserveBytes + bytes) housekeeping();
   if (freeBytes() < kReserveBytes + bytes) {
     static uint32_t warnedFull = 0;
@@ -136,7 +145,12 @@ void listDir(const char* dir, std::vector<uint32_t>& out) {
   std::sort(out.begin(), out.end());
 }
 
-float fill() { return LittleFS.totalBytes() ? static_cast<float>(LittleFS.usedBytes()) / LittleFS.totalBytes() : 0; }
+// Belegung ohne das (vorübergehende) ausführliche Protokoll: es darf nie Archivdaten verdrängen
+float fill() {
+  size_t t = LittleFS.totalBytes(), u = LittleFS.usedBytes();
+  u = u > g_traceBytes ? u - g_traceBytes : 0;
+  return t ? static_cast<float>(u) / t : 0;
+}
 
 void housekeeping() {
   std::vector<uint32_t> c;
@@ -199,6 +213,10 @@ bool begin() {
   }
   LittleFS.mkdir("/d");
   LittleFS.mkdir("/c");
+  {
+    File t = LittleFS.open(kTracePath, "r");
+    g_traceBytes = t ? t.size() : 0;
+  }
   g_ok = true;
   snprintf(g_status, sizeof g_status, "bereit");
   LOGI("dlog", "Datenarchiv: %u von %u KB belegt", static_cast<unsigned>(LittleFS.usedBytes() / 1024),
@@ -316,6 +334,81 @@ int wipeDir(const char* dir, void (*path)(uint32_t, char*, size_t)) {
   return n;
 }
 }  // namespace
+
+namespace {
+size_t g_traceDay = 0;     // heute (je 24 h Laufzeit) geschriebene Bytes
+uint32_t g_traceDayWrites = 0;
+uint64_t g_traceDayStart = 0;
+}  // namespace
+
+bool traceBegin(bool append) {
+  if (!g_ok) return false;
+  Lock l;
+  if (!append && LittleFS.exists(kTracePath)) LittleFS.remove(kTracePath);
+  if (!append) g_traceBytes = 0;
+  return true;
+}
+
+bool traceWrite(const char* p, size_t n, const char** why) {
+  *why = nullptr;
+  if (!g_ok) {
+    *why = "Datenbereich fehlt";
+    return false;
+  }
+  if (!n) return true;
+  uint64_t now = nowMs();
+  if (now - g_traceDayStart > 24ULL * 3600 * 1000) {
+    g_traceDayStart = now;
+    g_traceDay = 0;
+    g_traceDayWrites = 0;
+  }
+  Lock l;
+  File f = LittleFS.open(kTracePath, "a");
+  if (!f) {
+    *why = "Datei nicht anlegbar";
+    return false;
+  }
+  size_t have = f.size();
+  if (have + n > kTraceMax) *why = "Dateigrenze 128 KB erreicht";
+  else if (g_traceDay + n > kTraceDayMax || g_traceDayWrites >= kTraceDayWrites)
+    *why = "Tagesgrenze erreicht (Flash schonen), morgen wieder";
+  else if (freeBytes() < kReserveBytes + n + 16 * 1024) *why = "Datenbereich fast voll";
+  if (*why) {
+    f.close();
+    return false;
+  }
+  size_t w = f.write(reinterpret_cast<const uint8_t*>(p), n);
+  g_traceBytes = f.size();
+  f.close();
+  g_traceDay += w;
+  g_traceDayWrites++;
+  if (w != n) {
+    *why = "Schreibfehler";
+    return false;
+  }
+  return true;
+}
+
+size_t traceSize() {
+  if (!g_ok) return 0;
+  Lock l;
+  File f = LittleFS.open(kTracePath, "r");
+  if (!f) return 0;
+  size_t n = f.size();
+  f.close();
+  return n;
+}
+
+size_t traceReadAt(size_t off, uint8_t* buf, size_t n) {
+  if (!g_ok) return 0;
+  Lock l;
+  File f = LittleFS.open(kTracePath, "r");
+  if (!f) return 0;
+  size_t got = 0;
+  if (f.seek(off)) got = f.read(buf, n);
+  f.close();
+  return got;
+}
 
 int wipeCurves() {
   if (!g_ok) return 0;

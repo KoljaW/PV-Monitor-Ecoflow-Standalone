@@ -103,6 +103,27 @@ Normalbetrieb „gebremst“, liegt ein Fehler vor: Protokoll an den Entwickler.
 Der Startzähler wird erst nach 60 s stabilem Lauf gespeichert. So schreibt auch eine Neustart-Schleife, etwa durch
 ein schwaches Netzteil, nicht in den Flash.
 
+### Ausführliches Protokoll (ab 0.9.9)
+
+Nur auf Knopfdruck (Fernhilfe), höchstens 30 min am Stück, nie automatisch. Die Zeilen sammeln sich im Arbeitsspeicher
+(2 × 4 KB, nur solange es läuft) und werden gebündelt an `/trace.txt` angehängt: **ab 3 KB, spätestens nach 30 s**.
+Wichtig für die Rechnung: LittleFS kopiert beim Anhängen an eine Datei den angefangenen letzten Block. **Jedes Anhängen
+kostet also eine Block-Löschung**, egal wie wenig angehängt wird. Darum wird nicht alle paar Sekunden geschrieben.
+
+Eigene Grenzen statt der Schreibbremse des Archivs:
+- höchstens **128 KB je Datei**,
+- höchstens **128 KB und 80 Schreibvorgänge je Betriebstag**,
+- nie in die 24-KB-Reserve, dazu 16 KB Luft.
+
+Für die Aufräumregeln des Archivs zählt die Datei nicht mit, sie verdrängt also nie Kurven oder Tageswerte. Braucht
+das Archiv Platz, wird zuerst `/trace.txt` gelöscht.
+
+Schlimmster Fall: Jemand nimmt jeden Tag bis zur Grenze auf. Das sind 80 Anhänge plus ca. 32 neue Blöcke für 128 KB,
+also ≈ 112 Löschungen am Tag. Verteilt auf mindestens 16 freie Blöcke sind das ≈ 7 je Block und Tag, in 10 Jahren
+≈ 25 500 (26 % von 100 000). Zusammen mit dem schlimmsten Fall des Archivs (≈ 69 000 in 10 Jahren, siehe oben) bleibt
+es unter 100 000, auch wenn beides gleichzeitig zehn Jahre lang passiert. Realistisch sind ein paar Aufzeichnungen im
+Jahr, also unter 1 %.
+
 ## Was im Archiv liegt und wie lange
 
 | Inhalt | Aufbewahrung | Platzbedarf |

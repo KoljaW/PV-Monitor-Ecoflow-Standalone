@@ -8,7 +8,20 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
 2. **Diagnose → Protokoll herunterladen** → Datei `pv-monitor-protokoll.txt` per Mail/Messenger schicken lassen.
    Das Protokoll enthält **keine** Passwörter, Schlüssel, E-Mail-Adressen oder Token
    (werden nie protokolliert und zusätzlich vor dem Speichern geschwärzt).
-3. Alternativ Foto der Diagnoseseite: Neustartgrund, Laufzeit, WLAN-Stärke, letzter Datenempfang, Version.
+   Oben steht eine Zusammenfassung (Speicher, letzte Störung, letzter Absturz), darunter die letzten 120 wichtigen
+   Meldungen. Läuft alles normal, kommen kaum neue Zeilen dazu – das ist Absicht.
+3. **Ausführliches Protokoll** (ab 0.9.9), wenn das kurze nicht reicht: Diagnose → Fernhilfe → Dauer wählen
+   (5, 15 oder 30 min) → „Aufzeichnung starten“. Am besten kurz bevor das Problem meist auftritt. Aufgezeichnet wird
+   **alles**: jeder Schritt der Verbindungen zu EcoFlow und Shelly (jede Zustandsänderung und jeder Fehler; von den
+   vielen gleichartigen Shelly-Abfragen und EcoFlow-Nachrichten jede 10. bzw. 20. und jede auffällige), jede Webanfrage
+   (außer der häufigen Statusabfrage, wenn sie schnell war) und alle 20 s eine Zustandsaufnahme (Speicher, Stapel aller Aufgaben, Verbindungen, Werte). Geheimnisse werden wie immer
+   geschwärzt, E-Mail und Seriennummer stehen nicht drin. Stürzt das Gerät während der Aufzeichnung ab, läuft sie
+   nach dem Neustart für die Restzeit weiter. Danach „Ausführliches Protokoll herunterladen“ und die Datei
+   `pv-monitor-protokoll-ausfuehrlich.txt` schicken. Sie bleibt bis zur nächsten Aufzeichnung im Datenbereich
+   (höchstens 128 KB, sonst endet die Aufzeichnung früher; braucht das Archiv den Platz, wird sie zuerst gelöscht).
+   Weil sie gebündelt schreibt (ab 3 KB, spätestens nach 30 s), können bei einem Absturz die letzten Sekunden fehlen.
+   Dafür gibt es den Absturzbericht. Höchstens 128 KB und 80 Schreibvorgänge pro Tag (Flash schonen).
+4. Alternativ Foto der Diagnoseseite: Neustartgrund, Laufzeit, WLAN-Stärke, letzter Datenempfang, Version.
 
 Ohne Webinterface: Taste kurz drücken, bis die **Info-Seite** kommt (falls zugeschaltet): Uhrzeit, IP, WLAN-Stärke,
 Version, Fehlercodes.
@@ -188,7 +201,9 @@ am besten **Archiv sichern**. Einzelheiten: [Datenhaltung.md](Datenhaltung.md#da
 
 Diagnose → Expertenmodus → **Simulation**. Solange oben der lila Hinweis steht, sind **alle Werte erfunden** und es
 wird nichts gespeichert. Sieht das Gerät „komisch“ aus (Werte passen nicht zur App): zuerst prüfen, ob die
-Simulation läuft → „Beenden“. Nach einem Neustart ist sie immer aus. Ausführlich: [Simulation.md](Simulation.md).
+Simulation läuft → „Beenden“. Nach einem Neustart ist sie immer aus. Ab 0.9.9 läuft sie in einer eigenen Aufgabe und
+geht deshalb **immer**: auch wenn EcoFlow oder Shelly gerade nicht erreichbar sind oder hängen, und auch im
+abgesicherten Modus (E10). Ausführlich: [Simulation.md](Simulation.md).
 
 ## Sichern / Wiederherstellen
 

@@ -19,6 +19,7 @@ die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen bet
 | Einrichtungs-Hotspot | WPA2, zufälliges 8-stelliges Passwort, steht nur auf dem Display | gut |
 | Update | Nur angemeldet; Abbild wird geprüft (Größe, Magic, SHA-256); Rückfall auf die alte Version bei Fehlstart | mittel (keine Signatur, siehe unten) |
 | Zugriff von außen | Keiner. Keine Portfreigabe, kein Cloud-Dienst des Projekts | gut |
+| Ausführliches Protokoll (0.9.9) | Start/Stopp nur angemeldet (`POST /api/trace`, `guard(true)`), Download wie das kurze Protokoll (`guard(false)`). Jede Zeile läuft durch dieselbe Schwärzung; der Kopf nennt Einstellungen ohne E-Mail, Passwörter, Schlüssel und Seriennummer; Web-Pfade ohne Abfrageteil | gut |
 | Abgesicherter Modus (0.9.8) | „Normal neu starten“ (`/api/safe/exit`) nur angemeldet (`guard(true)`). Absturzbericht enthält nur Aufgabennamen, feste Texte und Web-Pfade ohne Abfrageteil, nie Zugangsdaten | gut |
 | EcoFlow-Server (0.9.8) | Nur Namen unter `ecoflow.com` werden angenommen (`clampAll`); E-Mail und Passwort gehen nie an einen fremden Server, auch nicht über eine manipulierte Sicherung | gut |
 | Daten löschen / Simulation (0.9.6) | nur angemeldet (`guard(true)`); Löschen zusätzlich mit Bestätigungswort; Simulation ist erkennbar (lila Hinweis, LCD-Einblendung), endet selbst und nach jedem Neustart | gut |

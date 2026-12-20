@@ -375,9 +375,20 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint">Je Phase bzw. Kanal: Leistung (+ = Bezug, − = Einspeisung), Spannung, Strom, Leistungsfaktor. Zählerstände wie im Shelly (Bezug/Einspeisung gesamt). Ausgegraute Zeilen zählen nicht zur Netzsumme.</p></div>
   <div class="card x"><h2>Vergleich (für die Installation) <span class="xtag">Experte</span></h2><table id="cmp"></table>
     <p class="hint">Bei ruhiger Last vergleichen: Hauswert EcoFlow vs. berechnet, Netz Shelly vs. EcoFlow. Shelly zeigt bei Einspeisung negative Werte, wenn er richtig herum misst.</p></div>
-  <div class="card"><h2>Fernhilfe</h2>
-    <p class="hint">Das Protokoll enthält keine Passwörter, Schlüssel oder E-Mail-Adressen.</p>
-    <button class="b" onclick="location.href='/api/log'">Protokoll herunterladen</button></div>
+  <div class="card" id="c-help"><h2>Fernhilfe</h2>
+    <p class="hint">Beide Protokolle enthalten keine Passwörter, Schlüssel oder E-Mail-Adressen.</p>
+    <h3>Kurzes Protokoll</h3>
+    <p class="hint">Die letzten 120 wichtigen Meldungen (Verbindungen, Fehler, Neustarts) und oben eine Zusammenfassung.</p>
+    <button class="b" onclick="location.href='/api/log'">Protokoll herunterladen</button>
+    <h3>Ausführliches Protokoll</h3>
+    <p class="hint">Zeichnet für die gewählte Zeit <b>alles</b> auf: jeden Schritt der Verbindungen zu EcoFlow und Shelly, jede
+      Webanfrage und alle 20 Sekunden Speicher, Verbindungen und Werte. Stürzt das Gerät dabei ab, geht die Aufzeichnung nach
+      dem Neustart weiter. Danach herunterladen und dem Entwickler schicken. Am besten starten, kurz bevor das Problem
+      meist auftritt.</p>
+    <div class="grid2"><div><label for="trmin">Dauer</label><select id="trmin"><option value="5">5 Minuten</option><option value="15">15 Minuten</option><option value="30">30 Minuten</option></select></div></div>
+    <div class="simst" id="trst"></div>
+    <button class="b" id="tron">Aufzeichnung starten</button><button class="b sec" id="troff">Beenden</button>
+    <button class="b sec" onclick="location.href='/api/trace'">Ausführliches Protokoll herunterladen</button><div id="trm"></div></div>
   <div class="card"><h2>Sichern und Wiederherstellen</h2>
     <h3>Einstellungen</h3>
     <p class="hint">Alle Einstellungen außer Passwörtern, Schlüsseln und E-Mail (die nach dem Wiederherstellen neu eingeben). Das WLAN bleibt beim Wiederherstellen unverändert.</p>
@@ -631,8 +642,11 @@ function shellyTable(){const s=ST.shelly;if(!s.phases||!s.phases.length)return '
 function safeUi(){const y=ST.system;$('#safecard').classList.toggle('hidden',!y.safeMode);if(!y.safeMode)return;
   $('#safewhen').textContent=y.safeRetryMin>0?'Das Gerät versucht es in etwa '+y.safeRetryMin+' Minuten von selbst wieder im Normalbetrieb.':'Das Gerät startet gleich von selbst im Normalbetrieb neu.';
   $('#safecrash').classList.toggle('hidden',!y.crash);$('#safecrash').textContent=y.crash?'Letzter Absturz '+y.crash:''}
+function traceUi(){const t=(ST.system||{}).trace;if(!t||!$('#trst'))return;const kb=Math.round(t.bytes/1024);
+  $('#trst').textContent=t.on?'Läuft – noch '+Math.floor(t.leftS/60)+':'+String(t.leftS%60).padStart(2,'0')+' min, bisher '+kb+' KB'+(t.dropped?' ('+t.dropped+' Zeilen übersprungen)':''):(t.end?'Letzte Aufzeichnung '+t.end+(kb?', '+kb+' KB':''):(kb?'Aufzeichnung vorhanden ('+kb+' KB)':'Keine Aufzeichnung'));
+  $('#tron').classList.toggle('hidden',!!t.on);$('#troff').classList.toggle('hidden',!t.on)}
 function render(){
-  simUi();
+  simUi();traceUi();
   const v=ST.values;
   if(view==='ov'){
     safeUi();
@@ -663,7 +677,7 @@ function render(){
       ['Letzter Neustart',s.resetReason,1],['Starts gesamt',s.boots,1],['Freier Arbeitsspeicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')',1],
       ['Stapel frei',(s.stacks||[]).map(t=>t[0]+' '+(t[1]<0?'–':t[1])+'/'+t[2]).join(' · '),1],
       ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus'],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)'],
-      ['EcoFlow-Zähler',ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http,1],
+      ['EcoFlow-Zähler',ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http+(ST.ecoflow.maxMsg?', größte Nachricht '+ST.ecoflow.maxMsg+' B':''),1],
       ['Shelly-Zähler',(ST.shelly.model?'Gen'+ST.shelly.gen+' · ':'')+ST.shelly.messages+' Abfragen',1],
       ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux · '+s.ldrMv+' mV'+(s.ldrMvAssist>=0?' / mit Hilfswiderstand '+s.ldrMvAssist+' mV':'')+(s.ldrAssistUsed?' (erweitert)':'')),1],
       ['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)'),1],['Status-LED',s.ledPct+' %'+(s.ledCond>=0?' · '+LEDC[s.ledCond]:''),1],['Letzte Störung',s.lastError||'–',1]];
@@ -766,6 +780,8 @@ $('#ab').onclick=async()=>{const f=$('#af').files[0];if(!f)return msg('#am','Bit
   try{const r=await api('/api/archive/restore',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:120000});msg('#am',r.message,true)}catch(e){msg('#am',e.message)}};
 $('#ub').onclick=async()=>{const f=$('#uf').files[0];if(!f)return msg('#um','Bitte firmware.bin wählen');if(!/\.bin$/i.test(f.name))return msg('#um','Das ist keine .bin-Datei');msg('#um','Wird übertragen … bitte warten, nicht ausstecken (ca. 30 s).',true);stopPoll();
   try{const r=await api('/api/update',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:300000});msg('#um',r.message,true);setTimeout(()=>location.reload(),25000)}catch(e){msg('#um',e.message);startPoll(3000)}};
+$('#tron').onclick=async()=>{try{const r=await api('/api/trace',{method:'POST',body:{min:+$('#trmin').value}});msg('#trm',r.message,true)}catch(e){msg('#trm',e.message)}};
+$('#troff').onclick=async()=>{try{const r=await api('/api/trace',{method:'POST',body:{min:0}});msg('#trm',r.message,true)}catch(e){msg('#trm',e.message)}};
 $('#safeexit').onclick=async()=>{if(!confirm('Im Normalbetrieb neu starten?'))return;try{await api('/api/safe/exit',{method:'POST'});msg('#safem','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#safem',e.message)}};
 $('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});msg('#sm','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#sm',e.message)}};
 async function simSet(on){try{const r=await api('/api/sim',{method:'POST',body:on?{on:true,scenario:+$('#sim_sc').value,speed:+$('#sim_sp').value,startMin:+$('#sim_st').value,autoOffMin:+$('#sim_off').value}:{on:false}});msg('#simm',r.message,true);refresh()}catch(e){msg('#simm',e.message)}}

@@ -14,6 +14,16 @@ void logAddSecret(const char* s);  // z. B. Token/MQTT-Passwort zur Laufzeit
 void logDump(void (*out)(const char* line, void* ctx), void* ctx);
 uint32_t logCount();
 
+// Ausführliches Protokoll (Fernhilfe, ab 0.9.9): solange an, geht JEDE Zeile (auch Debug, bereits
+// geschwärzt) zusätzlich in einen von zwei Puffern. Die Aufgabe "log" holt den vollen Puffer mit
+// logTraceSwap() und schreibt ihn in den Datenbereich (src/trace.cpp). Passt nichts mehr hinein,
+// wird die Zeile gezählt (logTraceDropped) statt zu warten.
+bool logTraceOn(size_t bufSize);  // false = kein Speicher
+void logTraceOff();
+size_t logTraceSwap(const char** data);  // Daten bis zum nächsten Aufruf gültig (nur ein Abnehmer)
+size_t logTracePending();
+uint32_t logTraceDropped();
+
 #define LOGD(tag, ...) logf(LogLevel::Debug, tag, __VA_ARGS__)
 #define LOGI(tag, ...) logf(LogLevel::Info, tag, __VA_ARGS__)
 #define LOGW(tag, ...) logf(LogLevel::Warn, tag, __VA_ARGS__)

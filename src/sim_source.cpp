@@ -7,6 +7,7 @@
 
 #include <cmath>
 
+#include "diag.h"
 #include "ecoflow_source.h"
 #include "logger.h"
 #include "simulator.h"
@@ -21,10 +22,19 @@ static void clearAllValues() {
   g.shellyFails = 0;
 }
 
-void simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin) {
+static TaskHandle_t g_simTask = nullptr;
+static void simTask(void*);
+
+bool simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin) {
   bool first;
   {
     StateLock l;
+    // Eigene Aufgabe, solange die Simulation läuft (unabhängig von EcoFlow, Shelly und abgesichertem Modus)
+    if (!g_simTask && xTaskCreate(simTask, "sim", 4096, nullptr, 1, &g_simTask) != pdPASS) {
+      g_simTask = nullptr;
+      LOGW("sim", "Simulation nicht gestartet: zu wenig freier Speicher (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
+      return false;
+    }
     first = !g.sim.active;
     g.sim.scenario = scenario < pv::kSimScenarios ? scenario : 0;
     g.sim.speed = (speed == 10 || speed == 60 || speed == 360) ? speed : 1;
@@ -39,6 +49,7 @@ void simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t sta
   }
   LOGI("sim", "Simulation %s: %s, Zeitraffer %ux", first ? "an" : "geändert", pv::simScenarioName(scenario),
        static_cast<unsigned>(speed));
+  return true;
 }
 
 void simStop(const char* why) {
@@ -68,10 +79,9 @@ uint32_t dateAfterDays(time_t base, uint32_t days) {
   return static_cast<uint32_t>((tmv.tm_year + 1900) * 10000 + (tmv.tm_mon + 1) * 100 + tmv.tm_mday);
 }
 
-class SimSource : public EcoflowSource {
+class SimSource {
  public:
-  const char* name() const override { return "Simulation"; }
-  void loop(const pv::Settings&) override {
+  void loop() {
     uint64_t now = nowMs();
     if (last_ && now - last_ < 1000) {
       vTaskDelay(pdMS_TO_TICKS(50));
@@ -133,7 +143,7 @@ class SimSource : public EcoflowSource {
       }
     }
     // EcoFlow: Störungen wie bei echten Quellen melden
-    if (f.efAuth) return efSetState(SrcState::AuthError, "Simulation: Zugang abgelehnt");
+    if (f.efAuth) return efSetState(SrcState::AuthError, "Simulation: Zugang abgelehnt", true);
     if (f.efOffline) {
       StateLock l;
       g.ef.deviceOffline = true;
@@ -141,10 +151,11 @@ class SimSource : public EcoflowSource {
       strcpy(g.ef.detail, "Simulation: Stream offline");
       return;
     }
-    if (f.efStale && now - startedMs_ > 30000) return efSetState(SrcState::NoData, "Simulation: keine neuen Werte");
+    if (f.efStale && now - startedMs_ > 30000) return efSetState(SrcState::NoData, "Simulation: keine neuen Werte", true);
     if (efLast_ && now - efLast_ < 3000) return;  // EcoFlow meldet seltener als der Shelly
     efLast_ = now;
-    pv::EcoflowParseResult r;
+    pv::EcoflowParseResult& r = res_;
+    r = pv::EcoflowParseResult();
     r.frames = 1;
     for (int i = 0; i < 4; ++i) r.add(static_cast<pv::Field>(static_cast<int>(pv::Field::EfPv1) + i), roundf(o.pv[i]));
     r.add(pv::Field::EfPvSum, roundf(o.pvSum));
@@ -162,8 +173,8 @@ class SimSource : public EcoflowSource {
     r.add(pv::Field::EfMasterState, f.slave ? 2 : 1);
     r.add(pv::Field::EfDeviceCount, 1);
     r.add(pv::Field::EfWifiRssi, o.rssi);
-    efApplyUpdates(r);
-    efSetState(SrcState::Online, "Simulation");
+    efApplyUpdates(r, true);
+    efSetState(SrcState::Online, "Simulation", true);
   }
 
  private:
@@ -184,6 +195,7 @@ class SimSource : public EcoflowSource {
     efLast_ = 0;
   }
   pv::Simulator sim_;
+  pv::EcoflowParseResult res_;  // nicht auf dem (kleinen) Stapel der Aufgabe
   uint64_t last_ = 0, startedMs_ = 0, efLast_ = 0;
   uint32_t gen_ = UINT32_MAX;
   time_t base_ = 0;
@@ -191,4 +203,21 @@ class SimSource : public EcoflowSource {
 
 }  // namespace
 
-EcoflowSource* createSimSource() { return new SimSource(); }
+static void simTask(void*) {
+  SimSource* s = new (std::nothrow) SimSource();
+  LOGI("sim", "Simulations-Aufgabe läuft");
+  for (;;) {
+    {
+      StateLock l;
+      if (!g.sim.active || !s) {  // unter Sperre: simStart sieht dann sicher, dass es eine neue Aufgabe braucht
+        g_simTask = nullptr;
+        break;
+      }
+    }
+    diag::mark(diag::kEf, "Simulation");
+    s->loop();
+  }
+  if (!s) simStop("zu wenig freier Speicher");
+  delete s;
+  vTaskDelete(nullptr);
+}

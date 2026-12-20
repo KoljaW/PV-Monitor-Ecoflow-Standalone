@@ -30,6 +30,13 @@ struct StackInfo {
 };
 int stacks(StackInfo* out, int max);
 
+// TLS-Reserve: ein Block von 17 KB, der gehalten wird, solange EcoFlow keine TLS-Verbindung offen hat,
+// und direkt vor dem Aufbau freigegeben wird. So kann Zerstückelung durch Web/Shelly den Block, den
+// TLS für seinen Empfangspuffer am Stück braucht, nicht wegnehmen. take() nimmt ihn nur bei genug Speicher.
+void reserveTake();
+void reserveRelease();
+bool reserveHeld();
+
 // Genug zusammenhängender Arbeitsspeicher für einen TLS-Aufbau? Schreibt frei/Block in die Zeiger.
 bool tlsHeapOk(uint32_t* freeB = nullptr, uint32_t* block = nullptr);
 

@@ -19,11 +19,10 @@ class EcoflowSource {
 
 EcoflowSource* createAppSource();
 EcoflowSource* createOpenApiSource();
-EcoflowSource* createSimSource();
 
 // Gemeinsame Hilfen
-void efApplyUpdates(const pv::EcoflowParseResult& r);  // Werte übernehmen + Status
-void efSetState(SrcState st, const char* detail);
+void efApplyUpdates(const pv::EcoflowParseResult& r, bool fromSim = false);  // Werte übernehmen + Status
+void efSetState(SrcState st, const char* detail, bool fromSim = false);
 bool wifiUp();
 // Startet die EcoFlow-Aufgabe
 void startEcoflowTask();

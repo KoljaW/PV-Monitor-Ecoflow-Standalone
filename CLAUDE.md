@@ -55,7 +55,12 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   TLS-Aufbau prüfen. Statischen RAM nach dem Build mit dem Vorgänger vergleichen (`pio run` zeigt „RAM: … bytes“).
 - Stapelgrößen nie ohne Messung verkleinern. Freier Stapel je Aufgabe: Diagnose (Experte) und stündlich im Protokoll.
   Neue Aufgabe: auch in `kTasks` in `src/diag.cpp` eintragen.
+- Jede Aufgabe behält gemessen mindestens 1,5 KB freien Stapel. Große Objekte (`pv::Settings` ≈ 1 KB, Parse-Ergebnisse)
+  nicht auf kleine Stapel legen. Seltene Aufgaben nur bei Bedarf erzeugen (`webjob`, `sim`).
+- Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
+- Neue Verbindungs- oder Arbeitsschritte bekommen eine `LOGD`-Zeile: Sie landet im ausführlichen Protokoll
+  (`src/trace.cpp`, Fernhilfe), sonst nur seriell. Keine Geheimnisse in Protokollzeilen (Schwärzung ist nur Notbremse).
 - Fehlermeldungen nennen die Ursache (`diag::httpsFailText`), nie nur „nicht erreichbar“.
 
 ## Webinterface
@@ -77,7 +82,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   Zeitlimit, Pause bei verdecktem Tab.
 
 ## Simulation (ab 0.9.6, `docs/Simulation.md`)
-- Ersetzt den Demo-Modus. Zustand nur im Arbeitsspeicher (`g.sim`), **nie gespeichert**, nach Neustart aus (außer
+- Ersetzt den Demo-Modus. Läuft in eigener Aufgabe `sim` und muss immer gehen (auch bei EcoFlow-/Shelly-Fehlern und im
+  abgesicherten Modus). Echte Quellen schreiben währenddessen nicht dazwischen (`fromSim`). Zustand nur im Arbeitsspeicher (`g.sim`), **nie gespeichert**, nach Neustart aus (außer
   Demo-Build), mit Selbstabschaltung. Während sie läuft: echte Quellen ruhen, nichts Simuliertes in den Flash
   (`g.sim.active`, `g.curveSim` beachten), beim Beenden sind simulierte Werte, Tageswerte und Kurven weg.
 - Immer erkennbar: lila Hinweis im Webinterface, Einblendung „** SIMULATION **“ auf dem LCD.

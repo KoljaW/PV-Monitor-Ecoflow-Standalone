@@ -24,7 +24,10 @@ class OpenApiSource : public EcoflowSource {
  public:
   OpenApiSource() : backoff_(5000, 15UL * 60UL * 1000UL) {}
   const char* name() const override { return "EcoFlow Open API (offiziell)"; }
-  void stop() override { tls_.stop(); }
+  void stop() override {
+    tls_.stop();
+    diag::reserveRelease();
+  }
 
   void loop(const pv::Settings& cfg) override {
     uint32_t h = 2166136261u;
@@ -54,6 +57,7 @@ class OpenApiSource : public EcoflowSource {
       vTaskDelay(pdMS_TO_TICKS(1000));
       return;
     }
+    if (!tls_.connected()) diag::reserveTake();
     if (now >= nextListMs_) {
       nextListMs_ = now + 60000;
       pollDeviceList(cfg);
@@ -71,6 +75,7 @@ class OpenApiSource : public EcoflowSource {
     pv::openApiSign(cfg.efAccessKey, cfg.efSecretKey, nonce, ts, params, sign);
     char url[160];
     snprintf(url, sizeof url, "https://%s/iot-open/sign%s%s%s", cfg.efApiHost, path, params[0] ? "?" : "", params);
+    if (!tls_.connected()) diag::reserveRelease();  // Reserve genau für den Aufbau freigeben
     if (!tls_.connected() && !diag::tlsHeapOk()) {  // neuer TLS-Aufbau nur mit genug Speicher
       http = kNoMemory;
       return false;

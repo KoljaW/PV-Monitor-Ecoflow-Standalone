@@ -109,6 +109,7 @@ struct AppState {
   // Betrieb
   bool safeMode = false;
   volatile bool efTlsBusy = false;  // EcoFlow baut gerade TLS auf: Shelly-Abfragen kurz pausieren (Speicher)
+  uint32_t efMaxMsg = 0;  // größte empfangene MQTT-Nachricht (Bytes) – zeigt, ob 8 KB Puffer nötig sind
   bool setupMode = false;  // Hotspot bewusst geöffnet (Taster oder Ersteinrichtung)
   uint32_t bootCount = 0;
   int resetReason = 0;
@@ -127,6 +128,13 @@ struct AppState {
   volatile uint8_t reqDataDelete = 0;  // Daten löschen: Bits kDelCurves | kDelDays | kDelRecent
 
   SimState sim;
+  // Ausführliches Protokoll (Fernhilfe, src/trace.cpp)
+  struct {
+    bool active = false;
+    volatile int16_t reqMin = -1;  // Anforderung aus dem Webinterface: >0 Minuten, 0 = beenden
+    uint32_t leftS = 0, bytes = 0, dropped = 0;
+    char end[56] = "";  // warum es zuletzt endete
+  } trace;
   bool curveSim = false;  // curveToday enthält gerade simulierte Werte
 
   // Lebenszeichen (für Überwachung)
@@ -141,15 +149,23 @@ constexpr uint8_t kDelDays = 2;    // Tageswerte und Monatssummen im Archiv (Auf
 constexpr uint8_t kDelRecent = 4;  // heutige Tageswerte und 31-Tage-Liste im NVS (Aufgabe ui)
 
 // Simulation ein-/ausschalten (nimmt die Sperre selbst; aus jeder Aufgabe erlaubt)
-void simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin);
+bool simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin);
 void simStop(const char* why);
 
 class StateLock {
  public:
   StateLock() { xSemaphoreTakeRecursive(g.mtx, portMAX_DELAY); }
-  ~StateLock() { xSemaphoreGiveRecursive(g.mtx); }
+  ~StateLock() { release(); }
+  // Früher freigeben (z. B. vor dem Senden einer Antwort: nie mit Sperre auf das Netz warten)
+  void release() {
+    if (held_) xSemaphoreGiveRecursive(g.mtx);
+    held_ = false;
+  }
   StateLock(const StateLock&) = delete;
   StateLock& operator=(const StateLock&) = delete;
+
+ private:
+  bool held_ = true;
 };
 
 // Monotone Zeit in ms, 64 Bit (kein Überlauf nach 49 Tagen, Anforderung S12)

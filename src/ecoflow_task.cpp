@@ -4,19 +4,28 @@
 #include "ecoflow_source.h"
 #include "logger.h"
 
-void efSetState(SrcState st, const char* detail) {
-  StateLock l;
-  if (g.ef.state != st || strcmp(g.ef.detail, detail) != 0) {
-    g.ef.state = st;
-    strncpy(g.ef.detail, detail, sizeof g.ef.detail - 1);
-    g.ef.detail[sizeof g.ef.detail - 1] = 0;
+// fromSim: Schreiber ist die Simulation. Läuft sie, zählen nur ihre Werte; echte Quellen, die gerade
+// noch eine Antwort bekommen, schreiben nicht dazwischen (und umgekehrt nach dem Beenden).
+void efSetState(SrcState st, const char* detail, bool fromSim) {
+  bool changed = false;
+  {
+    StateLock l;
+    if (g.sim.active != fromSim) return;
+    if (g.ef.state != st || strcmp(g.ef.detail, detail) != 0) {
+      changed = true;
+      g.ef.state = st;
+      strncpy(g.ef.detail, detail, sizeof g.ef.detail - 1);
+      g.ef.detail[sizeof g.ef.detail - 1] = 0;
+    }
   }
+  if (changed) LOGD("ecoflw", "Zustand %s: %s", srcStateText(st), detail);
 }
 
-void efApplyUpdates(const pv::EcoflowParseResult& r) {
+void efApplyUpdates(const pv::EcoflowParseResult& r, bool fromSim) {
   uint64_t now = nowMs();
   time_t wc = wallClock();
   StateLock l;
+  if (g.sim.active != fromSim) return;
   if (r.malformed) {
     g.ef.badMessages++;
     return;
@@ -86,17 +95,18 @@ static void ecoflowTask(void*) {
         delete src;
         src = nullptr;
       }
-      {
+      if (!sim) {  // die Simulation hat beim Start selbst geleert und schreibt jetzt ihre Werte
         StateLock l;
         g.ef = SourceStatus();
         for (int f = 0; f <= static_cast<int>(pv::Field::EfWifiRssi); ++f) g.ds.clear(static_cast<pv::Field>(f));
       }
-      if (safe) src = nullptr;
-      else if (sim) src = createSimSource();
+      // Die Simulation läuft in ihrer eigenen Aufgabe "sim" (src/sim_source.cpp): Sie geht immer, auch wenn
+      // diese Aufgabe gerade in einem TLS-Aufbau hängt, und auch im abgesicherten Modus.
+      if (safe || sim) src = nullptr;
       else if (cfg.efMode == pv::EcoflowMode::AppLogin) src = createAppSource();
       else if (cfg.efMode == pv::EcoflowMode::OpenApi) src = createOpenApiSource();
       if (src) LOGI("ecoflw", "Quelle: %s", src->name());
-      else efSetState(SrcState::Off, safe ? "abgesicherter Modus" : "nicht eingerichtet");
+      else if (!sim) efSetState(SrcState::Off, safe ? "abgesicherter Modus" : "nicht eingerichtet");
     }
     if (src) src->loop(cfg);
     vTaskDelay(pdMS_TO_TICKS(src ? 20 : 500));

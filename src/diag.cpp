@@ -24,11 +24,12 @@ struct Crumbs {
   uint32_t since[kSlots];  // Laufzeit in s, seit wann
   uint32_t uptimeS;        // letzte Stichprobe
   uint32_t freeHeap, minFree, maxBlock, minBlock;
+  uint16_t stackFree[8];  // freier Stapel je Aufgabe (Reihenfolge kTasks), 0xFFFF = unbekannt
 };
 RTC_NOINIT_ATTR Crumbs rtc;
 
 const char* const kSlotName[kSlots] = {"Anzeige", "WLAN", "EcoFlow", "Shelly", "Web", "Archiv"};
-char g_report[300] = "";
+char g_report[360] = "";
 
 // TLS braucht je Verbindung zwei Puffer von je gut 16 KB (Ein- und Ausgang, CONFIG_MBEDTLS_SSL_*_CONTENT_LEN)
 // und für den Handshake weitere 10–15 KB. Darunter scheitert der Aufbau sicher.
@@ -40,8 +41,10 @@ struct TaskDef {
   int size;
 };
 // Stapelgrößen wie bei xTaskCreate (main.cpp, net.cpp, ecoflow_task.cpp, shelly_client.cpp, web.cpp)
-const TaskDef kTasks[] = {{"ui", 6144},     {"net", 8192},    {"ecoflow", 10240}, {"shelly", 6144},
-                          {"httpd", 8192},  {"webjob", 6144}, {"log", 6144}};
+// "webjob" und "sim" gibt es nur zeitweise (Auftrag bzw. Simulation)
+const TaskDef kTasks[] = {{"ui", 8192},    {"net", 8192},    {"ecoflow", 10240}, {"shelly", 7168},
+                          {"httpd", 8192}, {"webjob", 6144}, {"log", 6144},     {"sim", 4096}};
+constexpr int kTaskCount = sizeof kTasks / sizeof kTasks[0];
 
 }  // namespace
 
@@ -55,6 +58,13 @@ void mark(Slot s, const char* what) {
 }
 
 void sample(uint64_t uptimeMs) {
+  static uint32_t n = 0;
+  if ((n++ % 5) == 0) {  // Stapel alle 5 s (Durchsuchen kostet etwas Rechenzeit)
+    for (int i = 0; i < kTaskCount && i < 8; ++i) {
+      TaskHandle_t h = xTaskGetHandle(kTasks[i].name);
+      rtc.stackFree[i] = h ? static_cast<uint16_t>(uxTaskGetStackHighWaterMark(h)) : 0xFFFF;
+    }
+  }
   uint32_t f = ESP.getFreeHeap(), b = ESP.getMaxAllocHeap();
   rtc.uptimeS = static_cast<uint32_t>(uptimeMs / 1000);
   rtc.freeHeap = f;
@@ -70,6 +80,11 @@ void bootCheck(bool crashed) {
                         static_cast<unsigned long>(rtc.uptimeS), static_cast<unsigned long>(rtc.freeHeap / 1024),
                         static_cast<unsigned long>(rtc.minFree / 1024), static_cast<unsigned long>(rtc.maxBlock / 1024),
                         static_cast<unsigned long>(rtc.minBlock / 1024));
+    // Knappe Stapel nennen (unter 1 KB frei): Hinweis auf Stapelüberlauf
+    for (int i = 0; i < kTaskCount && i < 8 && n < sizeof g_report; ++i)
+      if (rtc.stackFree[i] < 1024)
+        n += snprintf(g_report + n, sizeof g_report - n, "; Stapel %s nur %u B frei", kTasks[i].name,
+                      static_cast<unsigned>(rtc.stackFree[i]));
     for (int i = 0; i < kSlots && n < sizeof g_report; ++i) {
       rtc.what[i][kWhat - 1] = 0;  // RTC-Inhalt kann nach Spannungseinbruch Unsinn sein
       bool printable = rtc.what[i][0] != 0;
@@ -81,6 +96,7 @@ void bootCheck(bool crashed) {
     }
   }
   memset(&rtc, 0, sizeof rtc);
+  memset(rtc.stackFree, 0xFF, sizeof rtc.stackFree);
   rtc.magic = kMagic;
 }
 
@@ -96,6 +112,23 @@ int stacks(StackInfo* out, int max) {
   }
   return n;
 }
+
+namespace {
+void* g_reserve = nullptr;
+constexpr size_t kReserve = 17 * 1024;
+}  // namespace
+
+void reserveTake() {
+  if (g_reserve) return;
+  // nur, wenn danach noch genug für Web und Shelly bleibt
+  if (ESP.getFreeHeap() < kReserve + 30 * 1024 || ESP.getMaxAllocHeap() < kReserve) return;
+  g_reserve = malloc(kReserve);
+}
+void reserveRelease() {
+  free(g_reserve);
+  g_reserve = nullptr;
+}
+bool reserveHeld() { return g_reserve != nullptr; }
 
 bool tlsHeapOk(uint32_t* freeB, uint32_t* block) {
   uint32_t f = ESP.getFreeHeap(), b = ESP.getMaxAllocHeap();
