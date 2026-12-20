@@ -76,6 +76,21 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 .flow .fl{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:2 12;opacity:0;transition:opacity .4s}
 .flow .fl.on{opacity:1;animation:dash 1s linear infinite} .flow .fl.rev{animation-direction:reverse}
 @keyframes dash{to{stroke-dashoffset:-14}}
+/* Verlauf */
+.chart{margin-top:10px;background:var(--bg);border-radius:12px;padding:6px}
+.chart svg{width:100%;height:auto;display:block}
+.chart .ax{stroke:var(--line);stroke-width:1}
+.chart .z{stroke:var(--mut);stroke-width:1}
+.chart text{fill:var(--mut);font-size:19px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:8px}
+.legend span:before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:middle}
+.tw{overflow-x:auto}
+.tw table{min-width:520px}
+.tw td,.tw th{white-space:nowrap}
+.tw th{font-size:12px;color:var(--mut);text-align:right;padding:4px;font-weight:600}
+.tw th:first-child{text-align:left}
+.tw td{text-align:right}
+.tw td:first-child{text-align:left}
 /* Display-Spiegel */
 .lcd{background:#1f3d0f;border-radius:12px;padding:12px;display:inline-block;max-width:100%;box-shadow:inset 0 0 0 3px #142a09,0 2px 10px rgba(0,0,0,.2)}
 .lcd canvas{display:block;max-width:100%;height:auto;image-rendering:pixelated}
@@ -115,7 +130,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 <header><h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd35c" stroke="#ffd35c"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#ffd35c"/></svg>PV Monitor</h1><span id="hdr" class="pill"></span></header>
 <nav id="nav" class="hidden">
   <button data-v="ov" class="on">Übersicht</button>
-  <button data-v="today">Tageswerte</button>
+  <button data-v="today">Verlauf</button>
   <button data-v="set">Einstellungen</button>
   <button data-v="diag">Diagnose</button>
   <button data-v="logout">Abmelden</button>
@@ -186,8 +201,23 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 <!-- Tageswerte -->
 <section id="v-today" class="hidden">
   <div class="card"><h2>Heute</h2><table id="tdy"></table></div>
-  <div class="card"><h2>Letzte Tage</h2><table id="hist"></table>
+  <div class="card"><h2>Tageskurve</h2>
+    <div class="grid2"><div><label for="cdate">Tag</label><select id="cdate"></select></div><div></div></div>
+    <div class="chart"><svg id="chart" viewBox="0 0 720 320"></svg></div>
+    <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span style="--c:var(--batt)">Akkustand (rechte Skala)</span></div>
+    <p class="hint" id="chint"></p>
+    <button class="b sec" id="ccsv">Kurve als CSV</button></div>
+  <div class="card"><h2>Monate</h2><div class="tw"><table id="months"></table></div>
+    <button class="b sec" onclick="location.href='/api/log/periods?csv=1'">Monate als CSV</button></div>
+  <div class="card"><h2>Jahre</h2><div class="tw"><table id="years"></table></div></div>
+  <div class="card"><h2>Alle Tage eines Jahres</h2>
+    <div class="grid2"><div><label for="dyear">Jahr</label><select id="dyear"></select></div><div></div></div>
+    <div class="tw"><table id="ydays"></table></div>
+    <button class="b sec" id="dcsv">Tage als CSV</button></div>
+  <div class="card"><h2>Letzte 31 Tage</h2><div class="tw"><table id="hist"></table></div>
     <button class="b sec" onclick="location.href='/api/history.csv'">Als CSV herunterladen</button></div>
+  <div class="card"><h2>Datenspeicher</h2><table id="dlinfo"></table>
+    <p class="hint">Eigener Flash-Bereich für das Archiv. Geschrieben wird gebündelt (Tageskurve alle 30 min, Tageswerte einmal täglich); eine Schreibbremse verhindert Dauerschreiben bei Fehlern. Ausgelegt auf weit über 10 Jahre Betrieb.</p></div>
 </section>
 
 <!-- Einstellungen -->
@@ -410,7 +440,7 @@ function go(v){
   view=v;$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));show(v);
   clearInterval(timer);
   if(v==='ov'||v==='diag'||v==='set'){refresh();timer=setInterval(refresh,3000)}
-  if(v==='today'){refresh();loadHist()}
+  if(v==='today'){refresh();loadHist();loadArchive()}
   if(v==='set')fillSettings();
 }
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
@@ -427,7 +457,7 @@ function flow(v){const ok=q=>q.fresh!=2;
   fset('sun',ok(v.sun)&&v.sun.w>5);fset('batt',ok(v.soc)&&v.battDir!=0,v.battDir==-1);
   fset('house',ok(v.stream)&&Math.abs(v.stream.w)>5,v.stream.w<0);fset('grid',ok(v.grid)&&Math.abs(v.grid.w)>5,v.grid.w<0)}
 const A00={0xE1:'ä',0xEF:'ö',0xF5:'ü',0xE2:'ß',0xDF:'°',0xE4:'µ'};
-function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows)return;const x=c.getContext('2d'),cw=20,ch=34;
+function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows||L.rows.length<4)return;const x=c.getContext('2d'),cw=20,ch=34;
   const on=L.on,bg=on?'#9fd23b':'#5a7d22',fg=on?'#0f2306':'#3e5a16',dim=on?'#94c537':'#557720';x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
   x.font='bold 27px ui-monospace,Consolas,monospace';x.textBaseline='middle';x.textAlign='center';
   for(let r=0;r<4;r++)for(let i=0;i<20;i++){const k=L.rows[r][i],X=2+i*cw,Y=2+r*ch;x.fillStyle=dim;x.fillRect(X+1,Y+1,cw-2,ch-2);
@@ -461,7 +491,7 @@ async function refresh(){
       ['Freier Speicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')'],['EcoFlow',ST.ecoflow.state+' · '+ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http],
       ['Letzte EcoFlow-Daten',ST.ecoflow.ageS>=0?'vor '+ST.ecoflow.ageS+' s':'noch keine'],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model+' Gen'+ST.shelly.gen:'')+' · '+ST.shelly.messages+' Abfragen'],
       ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux ('+s.ldrMv+' mV)')],['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)')],['Status-LED',s.ledPct+' %'+(s.ledCond>=0?' · '+LEDC[s.ledCond]:'')],
-      ['Fehlercodes',ST.errors.length?ST.errors.map(e=>e.code).join(' '):'keine'],['Letzte Störung',s.lastError||'–']].map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
+      ['Datenarchiv',ST.system.dlog||'–'],['Fehlercodes',ST.errors.length?ST.errors.map(e=>e.code).join(' '):'keine'],['Letzte Störung',s.lastError||'–']].map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
     const c=ST.compare;const f=x=>x===undefined?'–':Math.round(x)+' W';
     $('#cmp').innerHTML=`<tr><td>Haus laut EcoFlow</td><td>${f(c.houseEcoflow)}</td></tr><tr><td>Haus berechnet (Netz + Stream)</td><td>${f(c.houseCalculated)}</td></tr>
       <tr><td>Netz laut Shelly (roh)</td><td>${f(c.gridShelly)}</td></tr><tr><td>Netz laut EcoFlow (roh)</td><td>${f(c.gridEcoflow)}</td></tr>
@@ -470,9 +500,46 @@ async function refresh(){
   if(view==='set'&&$('#lr0')){const ls=ST.system.ledStates||0;LEDC.forEach((c,r)=>{const e=$('#lr'+r);e.classList.toggle('act',!!(ls&(1<<r)));e.classList.toggle('win',ST.system.ledCond==r)});
     $('#lednow').textContent='Jetzt: '+(ST.system.ledCond>=0?LEDC[ST.system.ledCond]:'keine Bedingung mit Muster')+' · LED '+ST.system.ledPct+' %'}
   if(view==='set'){$('#luxnow').textContent=ST.system.lux<0?(ST.system.ldrFault?'Sensor gestört':'–'):ST.system.lux+' Lux';$('#mvnow').textContent=ST.system.ldrMv<0?'–':ST.system.ldrMv+' mV';$('#blnow').textContent=ST.system.backlight+' %'}
-  if(view==='today'){const t=ST.today;$('#tdy').innerHTML=`<tr><td>Sonnenertrag</td><td>${fmtKwh(t.sunWh)}</td></tr><tr><td>Verbrauch</td><td>${fmtKwh(t.houseWh)}</td></tr>
-    <tr><td>Netzbezug</td><td>${fmtKwh(t.importWh)}</td></tr><tr><td>Einspeisung</td><td>${fmtKwh(t.exportWh)}</td></tr>`+(t.gap?'<tr><td colspan=2 class="hint">Heute mit Datenlücke (Neustart oder fehlende Werte).</td></tr>':'')}
+  if(view==='today'){const t=ST.today,au=t.houseWh>1?Math.round(Math.max(0,Math.min(1,1-t.importWh/t.houseWh))*100):'–';$('#tdy').innerHTML=`<tr><td>Sonnenertrag</td><td>${fmtKwh(t.sunWh)}</td></tr><tr><td>Verbrauch</td><td>${fmtKwh(t.houseWh)}</td></tr>
+    <tr><td>Netzbezug</td><td>${fmtKwh(t.importWh)}</td></tr><tr><td>Einspeisung</td><td>${fmtKwh(t.exportWh)}</td></tr><tr><td>Akku geladen / geliefert</td><td>${fmtKwh(t.battInWh||0)} / ${fmtKwh(t.battOutWh||0)}</td></tr>
+    <tr><td>Autarkie</td><td>${au}${au==='–'?'':' %'}</td></tr>`+(t.gap?'<tr><td colspan=2 class="hint">Heute mit Datenlücke (Neustart oder fehlende Werte).</td></tr>':'')}
 }
+const dfmt=x=>String(x).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.$1');
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const kwh1=wh=>(wh/1000).toFixed(1).replace('.',',');
+function prow(p,label){return `<tr><td>${label}${p.gapDays?' *':''}</td><td>${kwh1(p.sunWh)}</td><td>${kwh1(p.houseWh)}</td><td>${kwh1(p.importWh)}</td><td>${kwh1(p.exportWh)}</td><td>${kwh1(p.battInWh)}</td><td>${p.autarky<0?'–':p.autarky+' %'}</td><td>${p.days}</td></tr>`}
+const PHEAD='<tr><th></th><th>Sonne</th><th>Verbr.</th><th>Bezug</th><th>Einsp.</th><th>Akku</th><th>Autarkie</th><th>Tage</th></tr>';
+async function loadArchive(){
+  try{const i=await api('/api/log/info');const kb=x=>Math.round(x/1024)+' KB';
+    $('#dlinfo').innerHTML=`<tr><td>Status</td><td>${esc(i.status)}</td></tr>`+(i.available?`<tr><td>Belegt</td><td>${kb(i.usedBytes)} von ${kb(i.totalBytes)}</td></tr>
+      <tr><td>Gespeichert</td><td>${i.curves} Tageskurven · ${i.months} Monate · Tage seit ${i.oldestDay?dfmt(i.oldestDay):'–'}</td></tr>`:'')+
+      `<tr><td>Schreibvorgänge seit Start</td><td>Archiv ${i.fsWrites} · Einstellungen/Tageswerte ${i.nvsWrites}${(i.fsDenied+i.nvsDenied)?' · gebremst '+(i.fsDenied+i.nvsDenied):''}</td></tr>`;
+  }catch(e){}
+  try{const c=await api('/api/log/curves');const sel=$('#cdate'),cur=sel.value;sel.innerHTML=c.slice().reverse().map(d=>`<option value="${d}">${dfmt(d)}</option>`).join('')||'<option value="">noch keine</option>';
+    if(cur&&c.includes(+cur))sel.value=cur;sel.onchange=()=>loadCurve(sel.value);loadCurve(sel.value)}catch(e){}
+  try{const p=await api('/api/log/periods');
+    $('#months').innerHTML=p.months.length?PHEAD+p.months.slice().reverse().map(m=>prow(m,MON[m.key%100-1]+' '+Math.floor(m.key/100))).join('')+'<tr><td colspan=8 class="hint">kWh · * Monat mit Datenlücken · laufender Monat inkl. heute</td></tr>':'<tr><td class="hint">Noch keine Daten.</td></tr>';
+    $('#years').innerHTML=p.years.length?PHEAD+p.years.slice().reverse().map(y=>prow(y,y.key)).join(''):'<tr><td class="hint">Noch keine Daten.</td></tr>'}catch(e){}
+  try{const d=await api('/api/log/days');const ys=$('#dyear');const cur=ys.value;const yl=d.years.length?d.years:[d.year];ys.innerHTML=yl.slice().reverse().map(y=>`<option>${y}</option>`).join('');
+    if(cur)ys.value=cur;ys.onchange=()=>loadDays(ys.value);loadDays(ys.value)}catch(e){}
+}
+async function loadDays(y){try{const d=await api('/api/log/days?y='+y);
+  $('#ydays').innerHTML=d.days.length?'<tr><th>Tag</th><th>Sonne</th><th>Verbr.</th><th>Bezug</th><th>Einsp.</th><th>Akku min–max</th><th>Spitze Sonne</th></tr>'+d.days.slice().reverse().map(x=>`<tr><td>${dfmt(x.date).slice(0,6)}${x.gap?' *':''}</td><td>${kwh1(x.sunWh)}</td><td>${kwh1(x.houseWh)}</td><td>${kwh1(x.importWh)}</td><td>${kwh1(x.exportWh)}</td><td>${x.socMin<0?'–':x.socMin+'–'+x.socMax+' %'}</td><td>${x.peakSunW} W</td></tr>`).join(''):'<tr><td class="hint">Noch keine abgeschlossenen Tage in diesem Jahr.</td></tr>';
+  $('#dcsv').onclick=()=>location.href='/api/log/days?csv=1&y='+y}catch(e){}}
+async function loadCurve(d){const svg=$('#chart');$('#ccsv').onclick=()=>location.href='/api/log/curve?csv=1&d='+d;
+  try{const c=await api('/api/log/curve'+(d?'?d='+d:''));drawCurve(svg,c)}catch(e){svg.innerHTML=''}}
+function drawCurve(svg,c){const W=720,H=320,L=62,R=56,T=14,B=34,pw=W-L-R,ph=H-T-B,n=288;const S=c.s||[];
+  let mx=100,mn=0;S.forEach(v=>{if(v){mx=Math.max(mx,v[0],v[1],v[2]);mn=Math.min(mn,v[2])}});mx=Math.ceil(mx/500)*500;mn=mn<0?-Math.ceil(-mn/500)*500:0;
+  const X=i=>L+i*pw/(n-1),Y=w=>T+(mx-w)/(mx-mn)*ph,Ys=p=>T+(100-p)/100*ph;let g='';
+  for(let h=0;h<=24;h+=3){const x=L+h*12*pw/(n-1);g+=`<line class="ax" x1="${x}" y1="${T}" x2="${x}" y2="${T+ph}"/><text x="${x}" y="${H-8}" text-anchor="middle">${h}</text>`}
+  const step=(mx-mn)>3000?1000:500;for(let w=mn;w<=mx;w+=step){g+=`<line class="${w==0?'z':'ax'}" x1="${L}" y1="${Y(w)}" x2="${L+pw}" y2="${Y(w)}"/><text x="${L-8}" y="${Y(w)+6}" text-anchor="end">${w>=1000||w<=-1000?(w/1000)+'k':w}</text>`}
+  [0,50,100].forEach(p=>g+=`<text x="${W-R+8}" y="${Ys(p)+6}">${p}%</text>`);
+  const path=(k,f)=>{let d='',pen=false;S.forEach((v,i)=>{if(!v||(k==4&&v[4]<0)){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+f(v[k]).toFixed(1);pen=true});return d};
+  let area='';{let seg=[];const flush=()=>{if(seg.length>1)area+=`M${X(seg[0][0])} ${Y(0)}`+seg.map(([i,w])=>`L${X(i).toFixed(1)} ${Y(w).toFixed(1)}`).join('')+`L${X(seg[seg.length-1][0])} ${Y(0)}Z`;seg=[]};S.forEach((v,i)=>{if(v)seg.push([i,v[0]]);else flush()});flush()}
+  g+=`<path d="${area}" fill="var(--sun)" fill-opacity=".28" stroke="none"/><path d="${path(0,Y)}" fill="none" stroke="var(--sun)" stroke-width="3"/>`+
+    `<path d="${path(2,Y)}" fill="none" stroke="var(--grid)" stroke-width="2.5"/><path d="${path(1,Y)}" fill="none" stroke="var(--house)" stroke-width="3"/>`+
+    `<path d="${path(4,Ys)}" fill="none" stroke="var(--batt)" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+  svg.innerHTML=g;const got=S.filter(v=>v).length;$('#chint').textContent=got?`${dfmt(c.date)}: ${got} von 288 Fünf-Minuten-Werten`+(got<S.length?' (Lücken = keine Daten)':''):'Für diesen Tag gibt es noch keine Kurvenwerte.'}
 async function loadHist(){try{const h=await api('/api/history');const d=x=>String(x).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.');
   $('#hist').innerHTML='<tr><td>Tag</td><td>Sonne · Verbrauch · Bezug · Einsp.</td></tr>'+[['7 Tage',h.sum7],['30 Tage',h.sum30]].map(([n,s])=>`<tr><td><b>${n}</b>${s.complete?'':' *'}</td><td>${fmtKwh(s.sunWh)} · ${fmtKwh(s.houseWh)} · ${fmtKwh(s.importWh)} · ${fmtKwh(s.exportWh)}</td></tr>`).join('')+
   h.days.map(x=>`<tr><td>${d(x.date)}${x.gap?' *':''}</td><td>${fmtKwh(x.sunWh)} · ${fmtKwh(x.houseWh)} · ${fmtKwh(x.importWh)} · ${fmtKwh(x.exportWh)}</td></tr>`).join('')+'<tr><td colspan=2 class="hint">* unvollständig (Datenlücke)</td></tr>'}catch(e){}}

@@ -1,5 +1,6 @@
 // PC-Tests der Kernlogik (lib/pvcore). Start: test/native/run_tests.sh
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <ctime>
 #include <string>
@@ -9,6 +10,7 @@
 #include "calc.h"
 #include "control.h"
 #include "ecoflow_proto.h"
+#include "datalog.h"
 #include "energy.h"
 #include "fixtures/stream_fixture.h"
 #include "fixtures/real_bk11.h"
@@ -883,6 +885,105 @@ TEST(settings_new_fields_roundtrip_and_clamp) {
   CHECK(t.bright.lightLux >= t.bright.darkLux);
   CHECK(t.led.importOffW <= t.led.importOnW);
   CHECK(t.bright.wakeS == 5);
+}
+
+// ----------------------------------------------------------------- Datenarchiv
+TEST(energy_counter_battery_peaks_soc) {
+  EnergyCounter e;
+  Model m;
+  m.sun = {800, Fresh::Ok, Origin::Ecoflow, 0};
+  m.house = {300, Fresh::Ok, Origin::Ecoflow, 0};
+  m.grid = {-200, Fresh::Ok, Origin::Shelly, 0};
+  m.battPower = {300, Fresh::Ok, Origin::Ecoflow, 0};
+  m.soc = {40, Fresh::Ok, Origin::Ecoflow, 0};
+  for (int i = 0; i < 3600; ++i) e.tick(m, 20261220, 1, nullptr);
+  m.battPower.w = -100;
+  m.soc.w = 60;
+  m.house.w = 1500;
+  for (int i = 0; i < 3600; ++i) e.tick(m, 20261220, 1, nullptr);
+  const DayTotals& t = e.today();
+  CHECK(std::fabs(t.battInWh - 300) < 1);
+  CHECK(std::fabs(t.battOutWh - 100) < 1);
+  CHECK(t.peakSunW == 800 && t.peakHouseW == 1500 && t.peakExportW == 200);
+  CHECK(t.socMin == 40 && t.socMax == 60);
+  // alte 24-Byte-Fassung: Präfix kompatibel
+  CHECK(DayTotals::kV1Size == offsetof(DayTotals, battInWh));
+}
+
+TEST(curve_recorder_averages_slots_and_gaps) {
+  CurveRecorder r;
+  r.begin(20261220);
+  Model m;
+  m.sun = {1000, Fresh::Ok, Origin::Ecoflow, 0};
+  m.house = {400, Fresh::Ok, Origin::Ecoflow, 0};
+  m.grid = {-600, Fresh::Ok, Origin::Shelly, 0};
+  m.battPower = {0, Fresh::Ok, Origin::Ecoflow, 0};
+  m.soc = {50, Fresh::Ok, Origin::Ecoflow, 0};
+  int done = -1;
+  // 12:00 - 12:05: erst 150 s 1000 W, dann 150 s 0 W -> Mittel 500 W
+  for (int s = 0; s < 300; ++s) {
+    m.sun.w = s < 150 ? 1000 : 0;
+    CHECK(!r.tick(m, 720 + s / 60, 1, &done));
+  }
+  CHECK(r.tick(m, 725, 1, &done));
+  CHECK(done == 144);
+  const CurveSample& c = r.samples()[144];
+  CHECK(!c.missing());
+  CHECK(std::abs(c.sunW - 500) <= 2);
+  CHECK(c.houseW == 400 && c.gridW == -600 && c.soc == 50);
+  CHECK(r.samples()[143].missing());  // vorher nichts aufgezeichnet
+  // keine frischen Werte -> Abschnitt bleibt "keine Daten"
+  m.sun.fresh = m.house.fresh = m.grid.fresh = Fresh::Missing;
+  for (int s = 0; s < 300; ++s) r.tick(m, 725 + s / 60, 1, &done);
+  r.tick(m, 730, 1, &done);
+  CHECK(done == 145);  // enthält noch 1 s echte Werte vom Abschnittsanfang
+  for (int s = 0; s < 300; ++s) r.tick(m, 730 + s / 60, 1, &done);
+  r.tick(m, 735, 1, &done);
+  CHECK(done == 146 && r.samples()[146].missing());
+  r.finish();
+  CHECK(r.lastDone() == 147);
+  CHECK(sizeof(CurveSample) * kCurveSlots == 2880);
+}
+
+TEST(period_totals_and_autarky) {
+  PeriodTotals p;
+  p.key = 202612;
+  DayTotals a, b;
+  a.date = 20261201;
+  a.sunWh = 3000;
+  a.houseWh = 5000;
+  a.importWh = 1000;
+  a.peakSunW = 900;
+  b = a;
+  b.date = 20261202;
+  b.flags = 1;
+  b.peakSunW = 1200;
+  addDay(p, a);
+  addDay(p, b);
+  CHECK(p.days == 2 && p.gapDays == 1);
+  CHECK(std::fabs(p.sunWh - 6000) < 0.1f && p.peakSunW == 1200);
+  CHECK(autarkyPct(p.houseWh, p.importWh) == 80);
+  CHECK(autarkyPct(0, 0) == -1);
+  PeriodTotals y;
+  addPeriod(y, p);
+  addPeriod(y, p);
+  CHECK(y.days == 4 && std::fabs(y.houseWh - 20000) < 0.1f);
+}
+
+TEST(write_budget_limits_runaway_writes) {
+  WriteBudget b(5);
+  int ok = 0;
+  for (int i = 0; i < 100; ++i) ok += b.allow(1000 + i);  // Fehler: Schreibschleife
+  CHECK(ok == 5);
+  CHECK(b.denied() == 95);
+  CHECK(b.allow(1000 + 3600000ULL));  // nächste Stunde wieder frei
+  CHECK(b.total() == 6);
+}
+
+TEST(day_history_v2_size) {
+  // NVS-Blob des Verlaufs: 4 Byte Kopf + 31 Tage
+  CHECK(sizeof(DayHistory) == 4 + DayHistory::kDays * sizeof(DayTotals));
+  CHECK(DayHistory::kVersion == 2);
 }
 
 // ----------------------------------------------------------------- Taster

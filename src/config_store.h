@@ -25,8 +25,16 @@ void saveToday(const pv::DayTotals& t);
 bool loadHistory(pv::DayHistory& h);
 void saveHistory(const pv::DayHistory& h);
 
+// Schreibbremse für automatische Schreibvorgänge (Tageswerte, Verlauf, Zähler):
+// schützt den Flash, falls ein Fehler endlos schreiben würde (docs/Datenhaltung.md)
+uint32_t nvsWrites();        // seit dem Start
+uint32_t nvsWritesDenied();  // von der Schreibbremse verhindert
+
 // Zähler für die Diagnose
-uint32_t incrementBootCount();
+// Startzähler: beim Start nur lesen (+1), gespeichert erst nach 60 s stabilem Lauf –
+// so schreibt eine Neustart-Schleife (z. B. schwaches Netzteil) nie in den Flash
+uint32_t nextBootCount();
+void saveBootCount(uint32_t n);
 void saveLastError(const char* text);
 bool loadLastError(char* out, size_t cap);
 

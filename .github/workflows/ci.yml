@@ -30,6 +30,8 @@ jobs:
       - run: pip install platformio==6.2.0
       - name: Firmware bauen
         run: pio run -e esp32c3 -e esp32c3_demo
+      - name: Firmware-Größe prüfen (Warnung ab 90 %, Fehler ab 95 % des Firmware-Platzes)
+        run: python tools/check_size.py esp32c3 esp32c3_demo
       - uses: actions/upload-artifact@v4
         with:
           name: firmware

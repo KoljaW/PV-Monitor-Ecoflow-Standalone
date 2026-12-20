@@ -82,7 +82,7 @@ LED tagsüber gut sichtbar, aber nicht grell ist. Bedeutung in die Kurzanleitung
 Die Tageswerte werden aus den Leistungen aufaddiert (Leistung × Zeit) und um Mitternacht in die Liste der letzten Tage
 übernommen (31 Tage). Dafür muss die **Uhr** gestellt sein (Info-Seite / Diagnose zeigt die Uhrzeit; sonst Hinweis E08).
 
-1. Webinterface → **Tageswerte**.
+1. Webinterface → **Verlauf** (früher „Tageswerte“).
 
 > **Erwartet:** Oben „Heute“ mit Sonne, Verbrauch, Bezug, Einspeisung in kWh; darunter „Letzte Tage“ (am ersten Tag
 > noch leer) sowie Summen für 7 und 30 Tage.
@@ -99,6 +99,10 @@ Die Tageswerte werden aus den Leistungen aufaddiert (Leistung × Zeit) und um Mi
 
 3. Am nächsten Morgen: **Letzte Tage** enthält den Vortag.
 4. **Als CSV herunterladen** → Datei `pv-monitor-tageswerte.csv` lässt sich mit Excel öffnen.
+5. Ab 0.9.4 (einmal per USB geflasht): Im **Verlauf** erscheinen zusätzlich die **Tageskurve** (5-Minuten-Werte,
+   Datum wählbar), **Monate**, **Jahre** und „Alle Tage eines Jahres“, jeweils mit CSV-Knopf. Die Kurve von heute
+   füllt sich im Laufe des Tages. Ganz unten zeigt „Datenspeicher“ Belegung und Schreibzähler. Dort darf im
+   Normalbetrieb **nicht** „gebremst“ stehen.
 
 Ergebnisse in die Protokollvorlage.
 

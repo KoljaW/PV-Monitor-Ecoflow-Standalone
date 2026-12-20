@@ -5,6 +5,7 @@
 #include <freertos/semphr.h>
 
 #include "calc.h"
+#include "datalog.h"
 #include "datastore.h"
 #include "energy.h"
 #include "settings.h"
@@ -66,6 +67,13 @@ struct AppState {
   float rssiAvg = 0;           // gemittelte WLAN-Stärke
   uint32_t ledStates = 0;      // erfüllte Bedingungen (Bit je LedCond)
   int8_t ledCond = -1;         // aktive Bedingung der LED-Matrix (-1 = keine)
+
+  // Datenarchiv
+  pv::CurveSample curveToday[pv::kCurveSlots];  // heutige Tageskurve (für das Webinterface)
+  uint32_t curveDate = 0;
+  int curveLast = -1;                // höchster fertiger Abschnitt
+  pv::DayTotals pendingDay;          // abgeschlossener Tag, den die Archiv-Aufgabe noch sichern muss
+  volatile uint32_t pendingDaySeq = 0;
 
   // Betrieb
   bool safeMode = false;

@@ -1,6 +1,6 @@
 # Lastenheft PV Monitor
 
-> Ursprüngliche Fassung des Auftraggebers. Abweichungen und Umsetzungsstand: [Umsetzung_und_Abweichungen.md](Umsetzung_und_Abweichungen.md).
+> Fassung des Auftraggebers, fortgeschrieben (zuletzt Dezember 2026: Hardware eingefroren, Langlebigkeit, Datenarchiv). Abweichungen und Umsetzungsstand: [Umsetzung_und_Abweichungen.md](Umsetzung_und_Abweichungen.md).
 > Ergänzende Vorgabe: **kein BLE, Daten über die Cloud.** Das Lastenheft ist Richtung, nicht in Stein gemeißelt.
 
 ## 1. Ziel und Prioritäten
@@ -34,6 +34,9 @@ Bei Zielkonflikten gilt diese Reihenfolge:
 | Taster | Ein gut erreichbarer Taster | Multifunktional |
 | Netzteil | Geprüftes USB-Netzteil (CE), 5 V, mindestens 1 A, gutes Kabel | |
 | Gehäuse | Standfuß oder Wandmontage, Zugentlastung, Sensorfenster ohne Streulicht vom Display | |
+| Status-LED | Weiße LED per PWM über NPN-Transistor an GPIO0 | nachgerüstet, umgesetzt |
+
+**Stand Dezember 2026: Die Hardware ist fertig aufgebaut und wird nicht mehr geändert (MUSS).** Alle weiteren Funktionen werden nur per Software umgesetzt, mit dem eingebauten Flash von 4 MB. Pinbelegung: `src/pins.h`, Schaltplan: [Schaltplan.md](Schaltplan.md).
 
 ## 4. Datenquellen
 
@@ -165,12 +168,15 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 | S5 | MQTT kann stumm einfrieren, ohne zu trennen. Stufen: 60 s ohne Daten neu anfordern, 3 min MQTT neu verbinden, 10 min neu anmelden |
 | S6 | Neustart nur als letzte Rettung bei hängender Verbindungstechnik, höchstens einmal pro Stunde, nie wegen eines offline gemeldeten Akkus |
 | S7 | Eine einmal erzeugte MQTT-Client-ID speichern und wiederverwenden |
-| S8 | Flash schonen: nur bei Änderungen schreiben, Verläufe gebündelt |
+| S8 | Flash schonen: nur bei Änderungen schreiben, Verläufe gebündelt. Lebensdauer des Flash mindestens 5 Jahre, Ziel über 10 Jahre Dauerbetrieb, nachgewiesen per Rechnung in [Datenhaltung.md](Datenhaltung.md) |
 | S9 | Stromausfall beim Speichern darf keine Einstellungen zerstören |
 | S10 | Update mit zwei Firmware-Plätzen und automatischem Rückfall; nach 3 Fehlstarts abgesicherter Modus mit Webinterface |
 | S11 | TLS-Zertifikate prüfen (Zertifikatsbündel), Prüfung nie abschalten |
 | S12 | Zeit per NTP inklusive Sommerzeit; Laufzeit über 49 Tage ohne Überlauffehler |
 | S13 | Fehlerhafte oder unbekannte Daten werden verworfen und protokolliert, nie ein Absturz |
+| S14 | Bei Stromausfall gehen höchstens 15 min Tageswerte und 30 min Tageskurve verloren; das Archiv bleibt lesbar |
+| S15 | Schreibbremse: automatische Schreibvorgänge sind je Stunde begrenzt, damit ein Programmfehler den Flash nicht verschleißen kann. Eine Neustart-Schleife schreibt nicht |
+| S16 | Firmware belegt höchstens 90 % eines Firmware-Platzes, damit Updates und spätere Funktionen Platz haben (automatische Prüfung) |
 
 ## 9. Wartung, Sicherheit, Datenschutz
 
@@ -185,6 +191,7 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 - Tageswerte aus der Leistung aufsummieren, alle 15 Minuten sichern, Tageswechsel um Mitternacht. Tage mit Datenlücken kennzeichnen (SOLL).
 - Netzbezug und Einspeisung aus der Summe aller drei Phasen bilden, nicht aus getrennten Phasenzählern, denn deutsche Stromzähler saldieren (SOLL).
 - Version 2: Tageskurve im Webinterface, Summen für 7 und 30 Tage, CSV-Export.
+- Datenarchiv (ab 0.9.4, umgesetzt): Tageswerte über 10 Jahre, Monats- und Jahressummen dauerhaft, Tageskurve im 5-Minuten-Raster für 7 bis 60 Tage, Akku geladen/geliefert, Spitzenwerte, Autarkie, alles als CSV. Einzelheiten und Schreibhäufigkeit: [Datenhaltung.md](Datenhaltung.md).
 
 ## 11. Nicht im Umfang
 
@@ -216,6 +223,7 @@ Schalten oder Steuern von Geräten, Zugriff von außerhalb, eigener Cloud-Dienst
 - PlatformIO, alle Bibliotheken auf feste Versionen. Lizenz prüfen, bevor Code oder Protobuf-Definitionen übernommen werden.
 - Auslesen, Berechnen und Anzeigen trennen. Parser und Berechnungen mit Tests am PC, gespeist aus echten, anonymisierten Nachrichten.
 - Demo-Modus mit simulierten Werten für Anzeige- und Fehlertests.
+- Verbindliche Projektregeln für jede Weiterentwicklung: [`CLAUDE.md`](../CLAUDE.md). Regeln zu Flash und Speicher: [Datenhaltung.md](Datenhaltung.md).
 
 ### 13.2 Phasen
 

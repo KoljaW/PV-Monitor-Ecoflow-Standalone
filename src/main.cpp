@@ -15,6 +15,7 @@
 #include "brightness.h"
 #include "config_store.h"
 #include "control.h"
+#include "datalog_store.h"
 #include "ecoflow_source.h"
 #include "lcd_driver.h"
 #include "logger.h"
@@ -206,15 +207,91 @@ static void saveEnergy() {
   if (t.date) store::saveToday(t);
 }
 
+// Tageskurve bis zum letzten fertigen Abschnitt sichern (auch vor Neustart/Update)
+static void flushCurve() {
+  static pv::CurveSample buf[pv::kCurveSlots];
+  uint32_t date;
+  int last;
+  {
+    StateLock l;
+    date = g.curveDate;
+    last = g.curveLast;
+    if (date && last >= 0) memcpy(buf, g.curveToday, sizeof buf);
+  }
+  if (date && last >= 0) dlog::appendCurve(date, buf, last);
+}
+
 static void restartNow(const char* why) {
   LOGW("sys", "Neustart: %s", why);
   store::saveLastError(why);
   saveEnergy();
+  flushCurve();
   delay(300);
   esp_restart();
 }
 
 // ------------------------------------------------------------ UI-Aufgabe
+// ------------------------------------------------------------ Archiv-Aufgabe
+// Eigene Aufgabe mit niedriger Priorität: Flash-Zugriffe dürfen Anzeige und Taster nie bremsen (S3).
+static void logTask(void*) {
+  static pv::CurveRecorder rec;
+  uint64_t last = nowMs(), lastFlush = last;
+  uint32_t seenDaySeq = 0;
+  int flushed = -1;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    uint64_t now = nowMs();
+    float dt = (now - last) / 1000.0f;
+    last = now;
+    uint32_t date = localDate();
+    if (!date) continue;  // ohne gültige Uhr nichts aufzeichnen
+    time_t t = wallClock();
+    struct tm tmv;
+    localtime_r(&t, &tmv);
+    int minute = tmv.tm_hour * 60 + tmv.tm_min;
+
+    if (rec.date() != date) {
+      if (rec.date()) {  // Tageswechsel: Rest des alten Tages sichern
+        rec.finish();
+        dlog::appendCurve(rec.date(), rec.samples(), pv::kCurveSlots - 1);
+      }
+      rec.begin(date);
+      // Nach Neustart: schon gesicherte Abschnitte des Tages übernehmen
+      int n = dlog::loadCurve(date, rec.samples());
+      flushed = n - 1;
+      lastFlush = now;
+    }
+    pv::Model m;
+    uint32_t daySeq;
+    {
+      StateLock l;
+      m = g.model;
+      daySeq = g.pendingDaySeq;
+    }
+    int done = -1;
+    if (rec.tick(m, minute, dt, &done)) {
+      StateLock l;
+      memcpy(g.curveToday, rec.samples(), sizeof g.curveToday);
+      g.curveDate = rec.date();
+      g.curveLast = rec.lastDone();
+    }
+    // Tageskurve alle 30 min anhängen (Flash schonen; höchstens 30 min gehen bei Stromausfall verloren)
+    if (rec.lastDone() > flushed && now - lastFlush >= 30 * 60 * 1000UL) {
+      if (dlog::appendCurve(rec.date(), rec.samples(), rec.lastDone())) flushed = rec.lastDone();
+      lastFlush = now;
+    }
+    // abgeschlossenen Tag ins Archiv
+    if (daySeq != seenDaySeq) {
+      pv::DayTotals d;
+      {
+        StateLock l;
+        d = g.pendingDay;
+      }
+      if (dlog::appendDay(d) || !dlog::available()) seenDaySeq = daySeq;
+    }
+  }
+}
+
 static void uiTask(void*) {
   esp_task_wdt_add(nullptr);
   pv::Button button;
@@ -364,6 +441,8 @@ static void uiTask(void*) {
           g.history.push(finished);
           store::saveHistory(g.history);
           g.reqSaveEnergy = true;
+          g.pendingDay = finished;  // Archiv-Aufgabe hängt ihn an /d/JJJJ.bin an
+          g.pendingDaySeq++;
           LOGI("energy", "Tageswechsel: %u gesichert", static_cast<unsigned>(finished.date));
         }
         g.today = energy.today();
@@ -468,6 +547,7 @@ static void uiTask(void*) {
     // --- Stabiler Lauf: Fehlstartzähler zurücksetzen, Firmware bestätigen
     if (!g_validated && now > 60000) {
       rtcBootFails = 0;
+      store::saveBootCount(g.bootCount);
       validateFirmware();
     }
 
@@ -533,7 +613,7 @@ void setup() {
   Wire.setTimeOut(50);
 
   store::begin();
-  g.bootCount = store::incrementBootCount();
+  g.bootCount = store::nextBootCount();
   pv::Settings s;
   bool had = store::loadSettings(s);
 #ifdef PV_DEMO_DEFAULT
@@ -568,7 +648,9 @@ void setup() {
   esp_task_wdt_config_t wdt = {.timeout_ms = 30000, .idle_core_mask = 0, .trigger_panic = true};
   esp_task_wdt_reconfigure(&wdt);
 
+  dlog::begin();
   xTaskCreate(uiTask, "ui", 6144, nullptr, 3, nullptr);
+  xTaskCreate(logTask, "log", 6144, nullptr, 1, nullptr);
   startNetTask();
   startEcoflowTask();
   startShellyTask();

@@ -1,8 +1,8 @@
 #pragma once
 // Wird bei jeder Veröffentlichung angepasst (siehe docs/Flashen.md)
 #ifdef PV_CRASH_TEST
-#define PV_FW_VERSION "0.9.3-ABSTURZ"
+#define PV_FW_VERSION "0.9.4-ABSTURZ"
 #else
-#define PV_FW_VERSION "0.9.3"
+#define PV_FW_VERSION "0.9.4"
 #endif
 #define PV_FW_NAME "PV-Monitor"

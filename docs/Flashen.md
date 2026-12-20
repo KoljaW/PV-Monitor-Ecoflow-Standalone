@@ -8,6 +8,22 @@
 Die Plattform (pioarduino, Arduino-Core 3.3.x) und alle Bibliotheken sind in `platformio.ini`
 auf feste Versionen gesetzt und werden beim ersten Build von GitHub geladen.
 
+## Einmal per USB nötig: Version 0.9.4 (neue Speicheraufteilung)
+
+Ab 0.9.4 gibt es einen Datenbereich für das Archiv (Verlauf: Tage, Monate, Jahre, Tageskurven). Die geänderte
+Speicheraufteilung kann **nur per USB** aufgespielt werden, nicht über das Webinterface.
+
+1. **Vorher sichern:** Webinterface → Diagnose → „Sicherung herunterladen“. Die Einstellungen sollten zwar erhalten
+   bleiben, weil der Einstellungsbereich an derselben Stelle liegt. Die Sicherung ist trotzdem Pflicht.
+2. Gerät per USB anschließen, `pio run -e esp32c3 -t upload`.
+3. Nach dem Start: Diagnose → „Datenarchiv“ muss „bereit“ zeigen. Fehlen Einstellungen: Sicherung wiederherstellen
+   und die Zugangsdaten neu eingeben.
+
+Wer 0.9.4 nur über das Webinterface einspielt, hat ein normal laufendes Gerät, nur das Archiv bleibt aus.
+Diagnose zeigt dann „aus – Datenbereich fehlt (einmal per USB flashen)“. Die Tageswerte der letzten 31 Tage gibt es
+weiterhin. Ab 0.9.4 schreibt der USB-Upload außerdem die Startauswahl an die richtige Stelle. Vorher landete sie im
+Einstellungsbereich, siehe [Datenhaltung.md](Datenhaltung.md).
+
 ## Erstes Flashen (per USB)
 
 ```bash
@@ -56,12 +72,15 @@ python3 tools/phase0/test_probe.py     # Python-Decoder
 
 ## Speicheraufteilung (partitions.csv)
 
-| Bereich | Größe | Zweck |
-|---|---|---|
-| nvs | 64 KB | Einstellungen, Tageswerte (groß gewählt: Flash-Schonung durch Wear-Leveling) |
-| otadata | 8 KB | welcher Firmware-Platz aktiv ist |
-| app0 / app1 | je 1,875 MB | zwei Firmware-Plätze für Update mit Rückfall |
-| coredump | 64 KB | Absturzabbild für die Fehlersuche |
+| Bereich | Adresse | Größe | Zweck |
+|---|---|---|---|
+| nvs | 0x9000 | 64 KB | Einstellungen, Tageswerte (groß gewählt: Flash-Schonung durch Wear-Leveling) |
+| otadata | 0x19000 | 8 KB | welcher Firmware-Platz aktiv ist (`boot_app0` wird hierhin geschrieben) |
+| app0 / app1 | 0x20000 / 0x1F0000 | je 1,81 MB | zwei Firmware-Plätze für Update mit Rückfall |
+| log | 0x3C0000 | 256 KB | Datenarchiv (LittleFS) |
+
+Die Firmware darf höchstens 90 % eines Platzes belegen (`python3 tools/check_size.py`, prüft auch die CI).
+Begründung und Lebensdauer-Rechnung: [Datenhaltung.md](Datenhaltung.md).
 
 ## Optional: echte Flash-Verschlüsselung
 

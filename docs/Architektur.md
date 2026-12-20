@@ -29,6 +29,7 @@ Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
 | net | 2 | 200 Hz | WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP, Webserver |
 | ecoflow | 1 | ständig | gewählte Quelle; darf bei TLS-Aufbau blockieren |
 | shelly | 1 | 3 s | Shelly-Abfrage mit 1,5 s Timeout |
+| log | 1 | 1 s | Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv |
 
 Gemeinsamer Zustand `AppState g` wird nur mit `StateLock` (rekursiver Mutex) gelesen/geschrieben.
 Einstellungsänderungen erhöhen `g.cfgGen`; jede Aufgabe lädt dann ihre Kopie neu. Die EcoFlow-Quelle wird nur neu
@@ -38,7 +39,11 @@ aufgebaut, wenn sich EcoFlow-relevante Einstellungen ändern (Client-ID-Limit, L
 
 * Einstellungen: NVS, Schlüssel `cfg` (JSON ohne Geheimnisse) + je Geheimnis ein AES-256-GCM-Blob.
 * Tageswerte: `today` (alle 15 min), `hist` (31 Tage, bei Tageswechsel), MQTT-Client-ID `mqcid`.
-* Fehlstartzähler: RTC-Speicher (übersteht Absturz, nicht Stromausfall).
+* Fehlstartzähler: RTC-Speicher (übersteht Absturz, nicht Stromausfall). Startzähler im NVS, erst nach 60 s stabilem Lauf gespeichert.
+* Archiv: LittleFS im Bereich `log` (`src/datalog_store.*`): `/d/JJJJ.bin` Tageswerte, `/m.bin` Monatssummen,
+  `/c/JJJJMMTT.bin` Tageskurven. Formate und Rechenlogik in `lib/pvcore/src/datalog.*` (PC-getestet).
+* Jeder automatische Schreibvorgang läuft über eine Schreibbremse (`WriteBudget`). Regeln und Lebensdauer-Rechnung:
+  [Datenhaltung.md](Datenhaltung.md).
 
 ## Zeit
 

@@ -123,6 +123,20 @@ Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hinte
 Diagnose → Sicherung herunterladen (JSON, **ohne** Passwörter/Schlüssel/E-Mail). Beim Wiederherstellen bleibt das
 aktuelle WLAN unverändert; Zugangsdaten danach neu eingeben.
 
+## Datenspeicher und Verlauf
+
+Webinterface → Verlauf → ganz unten „Datenspeicher“ sowie Diagnose → „Datenarchiv“.
+
+| Anzeige | Bedeutung | Was tun |
+|---|---|---|
+| „bereit“ | Archiv läuft | nichts |
+| „aus – Datenbereich fehlt“ | Firmware ab 0.9.4 nur per Webinterface eingespielt | einmal per USB flashen, siehe [Flashen.md](Flashen.md) |
+| „gebremst N“ bei den Schreibvorgängen | Schreibbremse hat zugeschlagen, Programmfehler | Protokoll herunterladen und an den Entwickler schicken; das Gerät schützt den Flash bis dahin selbst |
+| Belegung über 85 % | normal erst nach vielen Jahren; älteste Tageswerte werden gelöscht, Monate und Jahre bleiben | CSV der Jahre vorher sichern, wenn gewünscht |
+
+Der Flash ist auf mehr als 10 Jahre Dauerbetrieb ausgelegt (Rechnung: [Datenhaltung.md](Datenhaltung.md)).
+Wer die Daten zusätzlich auf dem PC haben möchte: einmal im Jahr die CSV-Dateien herunterladen.
+
 ## Regelmäßige Kontrolle (optional, z. B. halbjährlich)
 
 * Diagnose: „Letzter Neustart“ sollte „Einschalten“ oder „auf Anforderung“ sein; „Unterspannung“ → Netzteil/Kabel tauschen.

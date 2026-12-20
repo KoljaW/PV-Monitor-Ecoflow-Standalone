@@ -7,8 +7,10 @@
 
 #include <cstring>
 
+#include "datalog.h"
 #include "logger.h"
 #include "settings_json.h"
+#include "app_state.h"
 
 namespace store {
 
@@ -18,6 +20,13 @@ constexpr const char* kNsKey = "pvkey";
 constexpr const char* kNsData = "pvdata";
 uint8_t g_key[32];
 bool g_keyOk = false;
+pv::WriteBudget g_budget(30);  // automatische NVS-Schreibvorgänge: normal ca. 4 pro Stunde
+bool budgetOk() {
+  if (g_budget.allow(nowMs())) return true;
+  static uint32_t warned = 0;
+  if (warned++ % 100 == 0) LOGW("store", "Schreibbremse: zu viele Schreibvorgänge, übersprungen");
+  return false;
+}
 
 // Gerätespezifischer Schlüssel für die Geheimnisse (zufällig, einmalig erzeugt).
 // Hinweis: Ohne Flash-Verschlüsselung liegt der Schlüssel ebenfalls im Flash;
@@ -171,14 +180,18 @@ bool loadClientId(char* out, size_t cap) {
 void saveClientId(const char* id) {
   Preferences p;
   p.begin(kNsData, false);
-  if (p.getString("mqcid", "") != id) p.putString("mqcid", id);
+  if (p.getString("mqcid", "") != id && budgetOk()) p.putString("mqcid", id);
   p.end();
 }
 
 bool loadToday(pv::DayTotals& t) {
   Preferences p;
   p.begin(kNsData, true);
-  bool ok = p.getBytesLength("today") == sizeof t && p.getBytes("today", &t, sizeof t) == sizeof t;
+  size_t n = p.getBytesLength("today");
+  bool ok = false;
+  t = pv::DayTotals();
+  if (n == sizeof t) ok = p.getBytes("today", &t, sizeof t) == sizeof t;
+  else if (n == pv::DayTotals::kV1Size) ok = p.getBytes("today", &t, n) == n;  // Fassung bis 0.9.3: Rest bleibt Standard
   p.end();
   return ok;
 }
@@ -187,7 +200,9 @@ void saveToday(const pv::DayTotals& t) {
   Preferences p;
   p.begin(kNsData, false);
   pv::DayTotals old;
-  if (!(p.getBytes("today", &old, sizeof old) == sizeof old && memcmp(&old, &t, sizeof t) == 0))
+  if (!(p.getBytesLength("today") == sizeof old && p.getBytes("today", &old, sizeof old) == sizeof old &&
+        memcmp(&old, &t, sizeof t) == 0) &&
+      budgetOk())
     p.putBytes("today", &t, sizeof t);
   p.end();
 }
@@ -195,7 +210,26 @@ void saveToday(const pv::DayTotals& t) {
 bool loadHistory(pv::DayHistory& h) {
   Preferences p;
   p.begin(kNsData, true);
-  bool ok = p.getBytesLength("hist") == sizeof h && p.getBytes("hist", &h, sizeof h) == sizeof h && h.version == 1;
+  size_t n = p.getBytesLength("hist");
+  bool ok = false;
+  if (n == sizeof h) {
+    ok = p.getBytes("hist", &h, sizeof h) == sizeof h && h.version == pv::DayHistory::kVersion;
+  } else if (n == 4 + pv::DayHistory::kDays * pv::DayTotals::kV1Size) {
+    // Fassung bis 0.9.3 (24-Byte-Tage) übernehmen
+    static uint8_t buf[4 + pv::DayHistory::kDays * pv::DayTotals::kV1Size];
+    if (p.getBytes("hist", buf, n) == n) {
+      h = pv::DayHistory();
+      uint16_t cnt;
+      memcpy(&cnt, buf + 2, 2);
+      h.count = cnt > pv::DayHistory::kDays ? pv::DayHistory::kDays : cnt;
+      for (int i = 0; i < pv::DayHistory::kDays; ++i) {
+        h.days[i] = pv::DayTotals();
+        memcpy(&h.days[i], buf + 4 + i * pv::DayTotals::kV1Size, pv::DayTotals::kV1Size);
+      }
+      ok = true;
+      LOGI("store", "Verlauf (%u Tage) ins neue Format übernommen", static_cast<unsigned>(h.count));
+    }
+  }
   p.end();
   if (!ok) h = pv::DayHistory();
   return ok;
@@ -204,23 +238,29 @@ bool loadHistory(pv::DayHistory& h) {
 void saveHistory(const pv::DayHistory& h) {
   Preferences p;
   p.begin(kNsData, false);
-  p.putBytes("hist", &h, sizeof h);
+  if (budgetOk()) p.putBytes("hist", &h, sizeof h);
   p.end();
 }
 
-uint32_t incrementBootCount() {
+uint32_t nextBootCount() {
   Preferences p;
-  p.begin(kNsData, false);
+  p.begin(kNsData, true);
   uint32_t n = p.getUInt("boots", 0) + 1;
-  p.putUInt("boots", n);
   p.end();
   return n;
+}
+
+void saveBootCount(uint32_t n) {
+  Preferences p;
+  p.begin(kNsData, false);
+  if (p.getUInt("boots", 0) < n) p.putUInt("boots", n);
+  p.end();
 }
 
 void saveLastError(const char* text) {
   Preferences p;
   p.begin(kNsData, false);
-  if (p.getString("lasterr", "") != text) p.putString("lasterr", text);
+  if (p.getString("lasterr", "") != text && budgetOk()) p.putString("lasterr", text);
   p.end();
 }
 
@@ -233,5 +273,8 @@ bool loadLastError(char* out, size_t cap) {
   out[cap - 1] = 0;
   return s.length() > 0;
 }
+
+uint32_t nvsWrites() { return g_budget.total(); }
+uint32_t nvsWritesDenied() { return g_budget.denied(); }
 
 }  // namespace store

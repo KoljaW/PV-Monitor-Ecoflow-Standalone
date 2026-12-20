@@ -12,8 +12,11 @@
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
 
+#include <vector>
+
 #include "app_state.h"
 #include "config_store.h"
+#include "datalog_store.h"
 #include "generated/web_index.h"
 #include "logger.h"
 #include "net.h"
@@ -278,6 +281,8 @@ void handleStatus() {
   t["houseWh"] = roundf(g.today.houseWh);
   t["importWh"] = roundf(g.today.importWh);
   t["exportWh"] = roundf(g.today.exportWh);
+  t["battInWh"] = roundf(g.today.battInWh);
+  t["battOutWh"] = roundf(g.today.battOutWh);
   t["gap"] = g.today.hasGap();
   d["tip"] = g.tipActive;
   srcJson(d["ecoflow"].to<JsonObject>(), g.ef, now);
@@ -321,6 +326,7 @@ void handleStatus() {
   s["ledLit"] = g.ledLit;
   s["ledCond"] = g.ledCond;
   s["ledStates"] = g.ledStates;
+  s["dlog"] = dlog::statusText();
   JsonObject lc = d["lcd"].to<JsonObject>();
   lc["rom"] = g.lcdRom;
   lc["on"] = g.displayOn && g.pwmPct > 0;
@@ -523,6 +529,275 @@ void handleHistoryCsv() {
   server.send(200, "text/csv; charset=utf-8", out);
 }
 
+// ------------------------------------------------------------ Datenarchiv
+// Große Antworten werden stückweise gesendet (kein großer JSON-Baum im Speicher).
+namespace {
+void beginChunked(const char* type, const char* file = nullptr) {
+  if (file) {
+    char cd[96];
+    snprintf(cd, sizeof cd, "attachment; filename=\"%s\"", file);
+    server.sendHeader("Content-Disposition", cd);
+  }
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, type, "");
+}
+void endChunked() { server.sendContent(""); }
+
+// Zeile mit Komma statt Punkt (deutsches Excel)
+void sendCsvLine(char* line) {
+  for (char* p = line; *p; ++p)
+    if (*p == '.') *p = ',';
+  server.sendContent(line);
+}
+
+uint32_t argU(const char* name, uint32_t def) {
+  if (!server.hasArg(name)) return def;
+  return strtoul(server.arg(name).c_str(), nullptr, 10);
+}
+
+void dayJson(const pv::DayTotals& x, char* b, size_t cap) {
+  snprintf(b, cap,
+           "{\"date\":%lu,\"sunWh\":%.0f,\"houseWh\":%.0f,\"importWh\":%.0f,\"exportWh\":%.0f,\"battInWh\":%.0f,"
+           "\"battOutWh\":%.0f,\"peakSunW\":%u,\"peakHouseW\":%u,\"peakImportW\":%u,\"peakExportW\":%u,\"socMin\":%d,"
+           "\"socMax\":%d,\"gapMin\":%u,\"gap\":%s}",
+           static_cast<unsigned long>(x.date), x.sunWh, x.houseWh, x.importWh, x.exportWh, x.battInWh, x.battOutWh,
+           x.peakSunW, x.peakHouseW, x.peakImportW, x.peakExportW, x.socMin == 255 ? -1 : x.socMin,
+           x.socMax == 0 && x.socMin == 255 ? -1 : x.socMax, x.gapMin, x.hasGap() ? "true" : "false");
+}
+
+void periodJson(const pv::PeriodTotals& x, char* b, size_t cap) {
+  snprintf(b, cap,
+           "{\"key\":%lu,\"sunWh\":%.0f,\"houseWh\":%.0f,\"importWh\":%.0f,\"exportWh\":%.0f,\"battInWh\":%.0f,"
+           "\"battOutWh\":%.0f,\"days\":%u,\"gapDays\":%u,\"peakSunW\":%u,\"peakHouseW\":%u,\"autarky\":%d}",
+           static_cast<unsigned long>(x.key), x.sunWh, x.houseWh, x.importWh, x.exportWh, x.battInWh, x.battOutWh,
+           x.days, x.gapDays, x.peakSunW, x.peakHouseW, pv::autarkyPct(x.houseWh, x.importWh));
+}
+
+// Monate: abgeschlossene aus /m.bin, noch offene aus den Tageswerten, heute aus dem Arbeitsspeicher
+void collectMonths(std::vector<pv::PeriodTotals>& out) {
+  dlog::readMonths([&](const pv::PeriodTotals& m) { out.push_back(m); });
+  uint32_t lastClosed = out.empty() ? 0 : out.back().key;
+  pv::DayTotals today;
+  {
+    StateLock l;
+    today = g.today;
+  }
+  uint16_t yNow = today.date ? today.date / 10000 : 0;
+  auto add = [&](const pv::DayTotals& d) {
+    uint32_t key = d.date / 100;
+    if (key <= lastClosed) return;
+    if (out.empty() || out.back().key != key) {
+      pv::PeriodTotals p;
+      p.key = key;
+      out.push_back(p);
+    }
+    pv::addDay(out.back(), d);
+  };
+  if (yNow) {
+    dlog::readDays(yNow - 1, add);
+    dlog::readDays(yNow, add);
+    if (today.date) add(today);
+  }
+}
+}  // namespace
+
+void handleLogInfo() {
+  if (!guard(false)) return;
+  dlog::Info i = dlog::info();
+  JsonDocument d;
+  d["available"] = dlog::available();
+  d["status"] = dlog::statusText();
+  d["totalBytes"] = i.totalBytes;
+  d["usedBytes"] = i.usedBytes;
+  d["curves"] = i.curves;
+  d["years"] = i.years;
+  d["months"] = i.months;
+  d["oldestDay"] = i.oldestDay;
+  d["fsWrites"] = i.writes;
+  d["fsDenied"] = i.writesDenied;
+  d["nvsWrites"] = store::nvsWrites();
+  d["nvsDenied"] = store::nvsWritesDenied();
+  d["uptimeS"] = static_cast<uint32_t>(nowMs() / 1000);
+  sendJson(200, d);
+}
+
+void handleLogCurves() {
+  if (!guard(false)) return;
+  beginChunked("application/json");
+  server.sendContent("[");
+  bool first = true;
+  uint32_t today;
+  {
+    StateLock l;
+    today = g.curveDate;
+  }
+  bool hadToday = false;
+  dlog::listCurves([&](uint32_t dt) {
+    char b[16];
+    snprintf(b, sizeof b, "%s%lu", first ? "" : ",", static_cast<unsigned long>(dt));
+    server.sendContent(b);
+    first = false;
+    hadToday |= dt == today;
+  });
+  if (today && !hadToday) {
+    char b[16];
+    snprintf(b, sizeof b, "%s%lu", first ? "" : ",", static_cast<unsigned long>(today));
+    server.sendContent(b);
+  }
+  server.sendContent("]");
+  endChunked();
+}
+
+void handleLogCurve() {
+  if (!guard(false)) return;
+  static pv::CurveSample buf[pv::kCurveSlots];
+  uint32_t date = argU("d", 0);
+  int n = 0;
+  {
+    StateLock l;
+    if (!date) date = g.curveDate;
+    if (date && date == g.curveDate) {
+      memcpy(buf, g.curveToday, sizeof buf);
+      n = g.curveLast + 1;
+    }
+  }
+  if (!n && date) n = dlog::loadCurve(date, buf);
+  bool csv = server.hasArg("csv");
+  if (csv) {
+    char fn[40];
+    snprintf(fn, sizeof fn, "pv-monitor-kurve-%lu.csv", static_cast<unsigned long>(date));
+    beginChunked("text/csv; charset=utf-8", fn);
+    server.sendContent("Uhrzeit;Sonne W;Haus W;Netz W (+Bezug);Akku W (+lädt);Akkustand %\n");
+  } else {
+    beginChunked("application/json");
+    char h[64];
+    snprintf(h, sizeof h, "{\"date\":%lu,\"slotMin\":%d,\"s\":[", static_cast<unsigned long>(date), pv::kCurveSlotMin);
+    server.sendContent(h);
+  }
+  String chunk;
+  for (int i = 0; i < n; ++i) {
+    const auto& c = buf[i];
+    char b[64];
+    if (csv) {
+      if (c.missing()) continue;
+      snprintf(b, sizeof b, "%02d:%02d;%d;%d;%d;%d;%s\n", i * 5 / 60, i * 5 % 60, c.sunW, c.houseW, c.gridW, c.battW,
+               c.soc == 255 ? "" : String(c.soc).c_str());
+    } else if (c.missing()) {
+      snprintf(b, sizeof b, "%snull", i ? "," : "");
+    } else {
+      snprintf(b, sizeof b, "%s[%d,%d,%d,%d,%d]", i ? "," : "", c.sunW, c.houseW, c.gridW, c.battW,
+               c.soc == 255 ? -1 : c.soc);
+    }
+    chunk += b;
+    if (chunk.length() > 1200) {
+      server.sendContent(chunk);
+      chunk = "";
+    }
+  }
+  if (chunk.length()) server.sendContent(chunk);
+  if (!csv) server.sendContent("]}");
+  endChunked();
+}
+
+void handleLogDays() {
+  if (!guard(false)) return;
+  uint16_t year;
+  {
+    StateLock l;
+    year = g.today.date ? g.today.date / 10000 : 0;
+  }
+  year = static_cast<uint16_t>(argU("y", year));
+  bool csv = server.hasArg("csv");
+  if (csv) {
+    char fn[40];
+    snprintf(fn, sizeof fn, "pv-monitor-tage-%u.csv", year);
+    beginChunked("text/csv; charset=utf-8", fn);
+    server.sendContent(
+        "Datum;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Akku geladen kWh;Akku geliefert kWh;"
+        "Spitze Sonne W;Spitze Haus W;Akku min %;Akku max %;Autarkie %;Datenlücke min\n");
+  } else {
+    beginChunked("application/json");
+    server.sendContent("{\"years\":[");
+    bool f = true;
+    dlog::listYears([&](uint16_t y) {
+      char b[8];
+      snprintf(b, sizeof b, "%s%u", f ? "" : ",", y);
+      server.sendContent(b);
+      f = false;
+    });
+    char b[32];
+    snprintf(b, sizeof b, "],\"year\":%u,\"days\":[", year);
+    server.sendContent(b);
+  }
+  bool first = true;
+  dlog::readDays(year, [&](const pv::DayTotals& x) {
+    char b[400];
+    if (csv) {
+      snprintf(b, sizeof b, "%04lu-%02lu-%02lu;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%u;%u;%s;%s;%d;%u\n",
+               static_cast<unsigned long>(x.date / 10000), static_cast<unsigned long>(x.date / 100 % 100),
+               static_cast<unsigned long>(x.date % 100), x.sunWh / 1000, x.houseWh / 1000, x.importWh / 1000,
+               x.exportWh / 1000, x.battInWh / 1000, x.battOutWh / 1000, x.peakSunW, x.peakHouseW,
+               x.socMin == 255 ? "" : String(x.socMin).c_str(), x.socMin == 255 ? "" : String(x.socMax).c_str(),
+               pv::autarkyPct(x.houseWh, x.importWh), x.gapMin);
+      sendCsvLine(b);
+    } else {
+      b[0] = first ? ' ' : ',';
+      dayJson(x, b + 1, sizeof b - 1);
+      server.sendContent(b);
+    }
+    first = false;
+  });
+  if (!csv) server.sendContent("]}");
+  endChunked();
+}
+
+void handleLogPeriods() {
+  if (!guard(false)) return;
+  std::vector<pv::PeriodTotals> months;
+  collectMonths(months);
+  std::vector<pv::PeriodTotals> years;
+  for (const auto& m : months) {
+    uint32_t y = m.key / 100;
+    if (years.empty() || years.back().key != y) {
+      pv::PeriodTotals p;
+      p.key = y;
+      years.push_back(p);
+    }
+    pv::addPeriod(years.back(), m);
+  }
+  bool csv = server.hasArg("csv");
+  if (csv) {
+    beginChunked("text/csv; charset=utf-8", "pv-monitor-monate.csv");
+    server.sendContent("Monat;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Akku geladen kWh;Akku geliefert kWh;Tage;Autarkie %\n");
+    for (const auto& m : months) {
+      char b[200];
+      snprintf(b, sizeof b, "%04lu-%02lu;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%u;%d\n", static_cast<unsigned long>(m.key / 100),
+               static_cast<unsigned long>(m.key % 100), m.sunWh / 1000, m.houseWh / 1000, m.importWh / 1000,
+               m.exportWh / 1000, m.battInWh / 1000, m.battOutWh / 1000, m.days, pv::autarkyPct(m.houseWh, m.importWh));
+      sendCsvLine(b);
+    }
+    endChunked();
+    return;
+  }
+  beginChunked("application/json");
+  server.sendContent("{\"months\":[");
+  for (size_t i = 0; i < months.size(); ++i) {
+    char b[300];
+    b[0] = i ? ',' : ' ';
+    periodJson(months[i], b + 1, sizeof b - 1);
+    server.sendContent(b);
+  }
+  server.sendContent("],\"years\":[");
+  for (size_t i = 0; i < years.size(); ++i) {
+    char b[300];
+    b[0] = i ? ',' : ' ';
+    periodJson(years[i], b + 1, sizeof b - 1);
+    server.sendContent(b);
+  }
+  server.sendContent("]}");
+  endChunked();
+}
+
 void handleReboot() {
   if (!guard(true)) return;
   sendMsg(200, "Neustart ...");
@@ -643,6 +918,11 @@ void webBegin() {
   server.on("/api/restore", HTTP_POST, handleRestore);
   server.on("/api/history", HTTP_GET, handleHistory);
   server.on("/api/history.csv", HTTP_GET, handleHistoryCsv);
+  server.on("/api/log/info", HTTP_GET, handleLogInfo);
+  server.on("/api/log/curves", HTTP_GET, handleLogCurves);
+  server.on("/api/log/curve", HTTP_GET, handleLogCurve);
+  server.on("/api/log/days", HTTP_GET, handleLogDays);
+  server.on("/api/log/periods", HTTP_GET, handleLogPeriods);
   server.on("/api/reboot", HTTP_POST, handleReboot);
   server.on("/api/led/test", HTTP_POST, handleLedTest);
   server.on("/api/factory", HTTP_POST, handleFactory);

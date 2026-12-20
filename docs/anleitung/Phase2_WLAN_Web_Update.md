@@ -250,6 +250,10 @@ Ein Update geht ohne USB, also auch später beim Nutzer. Das Gerät hat zwei Spe
 Die neue Version kommt in den freien Platz. Erst wenn sie **60 Sekunden stabil** läuft, wird sie als gut markiert.
 Stürzt sie vorher ab, startet automatisch wieder die alte Version.
 
+> **Grenze:** Ein Update über das Webinterface tauscht nur die Firmware. Die **Speicheraufteilung** (Partitionstabelle)
+> ändert sich nur beim Flashen per USB. Einmal nötig war das für Version 0.9.4 (Datenarchiv), siehe
+> [Flashen.md](../Flashen.md). Ohne USB-Flashen läuft das Gerät trotzdem, nur der Verlauf bleibt aus.
+
 ### G1. Update-Datei besorgen
 
 **Weg A – selbst bauen (empfohlen, immer der neueste Stand):**
