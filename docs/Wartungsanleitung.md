@@ -296,7 +296,7 @@ erweitern“, Einstellungen → Helligkeit, im Expertenmodus).
 Nach dem Einmessen die Schwellen neu mit „Jetzt-Wert übernehmen“ setzen (die Lux-Werte im Dunkeln werden genauer
 und damit kleiner). Hinweise für einen besseren Sensor bei einem späteren Neubau: [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md).
 
-## Täglicher Neustart (ab 0.9.18, Standard aus)
+## Täglicher Neustart (ab 0.9.18, Standard aus; zuverlässig ab 0.9.19)
 
 Unter **Diagnose → System → Täglicher Neustart** lässt sich eine Uhrzeit wählen (z. B. 03:00 Uhr). Das Gerät startet
 dann jede Nacht 30 s nach dieser vollen Stunde neu. Vorher sichert es Tageswerte und Verlauf wie bei jedem gewollten
@@ -308,9 +308,9 @@ neu bei EcoFlow an (einmal pro Nacht, unkritisch).
   Fehler (z. B. in Bibliotheken).
 * Er gibt Arbeitsspeicher frei, den ein solcher Fehler verloren hätte, und setzt die Zerstückelung des Speichers zurück.
   Ohne solchen Fehler bringt er nichts.
-* Er läuft nicht während eines Updates, einer Simulation, ohne gültige Uhrzeit und nicht in den ersten 2 h nach einem
-  Start. Er steht nicht unter „Letzte Störung“; „Letzter Neustart“ zeigt „Täglicher Neustart (geplant)“, im Protokoll
-  steht „Täglicher Neustart (03:00 Uhr eingestellt)“. „Starts gesamt“ steigt dadurch um 1 pro Tag.
+* Er läuft nicht während eines Updates, einer Simulation, ohne gültige Uhrzeit und nicht in den ersten 5 min nach einem
+  Start (bis 0.9.18 waren es 2 h: Nach einem Update am Abend fiel der Neustart dann aus). Er steht nicht unter „Letzte Störung“; „Letzter Neustart“ zeigt „Täglicher Neustart (geplant)“, im Protokoll
+  steht „Täglicher Neustart (03:00 Uhr eingestellt)“. Fällt er aus, steht dort ab 0.9.19 „Täglicher Neustart übersprungen“ mit Grund. „Starts gesamt“ steigt dadurch um 1 pro Tag.
 * Bei der Fehlersuche (Dauerlauf, Phase 5) besser ausschalten, damit echte Neustarts auffallen.
 
 ## Regelmäßige Kontrolle (optional, z. B. halbjährlich)

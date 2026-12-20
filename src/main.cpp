@@ -812,23 +812,34 @@ static void uiTask(void*) {
     }
     // Täglicher Neustart (Einstellung „System“, Standard aus): zur gewählten vollen Stunde, 30 s danach, damit der
     // 5-Minuten-Abschnitt davor fertig ist. Vorher Tageswerte und Kurve sichern, wie bei jedem gewollten Neustart.
-    // Nicht als „Letzte Störung“ eintragen. Nur nach über 2 h Laufzeit (kein zweiter Neustart in derselben Minute),
-    // nur mit gültiger Uhr, nie während Update oder Simulation.
-    if (cfg.restartHour >= 0 && now > 2 * 3600 * 1000ULL && !Update.isRunning()) {
+    // Nicht als „Letzte Störung“ eintragen. Erst nach 5 min Laufzeit (kein zweiter Neustart in derselben Minute;
+    // bis 0.9.18 waren es 2 h, dadurch fiel er nach einem Update/Neustart am Abend aus), nur mit gültiger Uhr,
+    // nie während Update oder Simulation.
+    if (cfg.restartHour >= 0) {
+      static uint64_t skippedAt = 0;  // übersprungenen Neustart nur einmal protokollieren
       time_t t = wallClock();
-      bool simOn;
-      {
-        StateLock l;
-        simOn = g.sim.active;
-      }
       struct tm tmv;
-      if (t && !simOn && localtime_r(&t, &tmv) && tmv.tm_hour == cfg.restartHour && tmv.tm_min == 0 && tmv.tm_sec >= 30) {
-        LOGI("sys", "Täglicher Neustart (%02d:00 Uhr eingestellt)", cfg.restartHour);
-        saveEnergy();
-        flushCurve();
-        rtcPlanned = kPlannedMagic;
-        delay(300);
-        esp_restart();
+      if (t && localtime_r(&t, &tmv) && tmv.tm_hour == cfg.restartHour && tmv.tm_min == 0 && tmv.tm_sec >= 30) {
+        bool simOn;
+        {
+          StateLock l;
+          simOn = g.sim.active;
+        }
+        const char* skip = now <= 5 * 60 * 1000ULL ? "Gerät läuft erst seit wenigen Minuten"
+                           : Update.isRunning()    ? "Update läuft"
+                           : simOn                 ? "Simulation läuft"
+                                                   : nullptr;
+        if (!skip) {
+          LOGI("sys", "Täglicher Neustart (%02d:00 Uhr eingestellt)", cfg.restartHour);
+          saveEnergy();
+          flushCurve();
+          rtcPlanned = kPlannedMagic;
+          delay(300);
+          esp_restart();
+        } else if (g.resetReason != kResetPlanned && (!skippedAt || ageMs(now, skippedAt) > 120000)) {  // nicht direkt nach dem eigenen Neustart
+          skippedAt = now;
+          LOGI("sys", "Täglicher Neustart übersprungen: %s", skip);
+        }
       }
     }
     if (!g.safeMode && rtcSafeRounds && now > 6 * 3600 * 1000ULL) rtcSafeRounds = 0;  // lange stabil
