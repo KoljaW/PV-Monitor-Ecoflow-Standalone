@@ -309,6 +309,7 @@ static void logTask(void*) {
     diag::mark(diag::kLog, "wartet");
     vTaskDelay(pdMS_TO_TICKS(1000));
     diag::mark(diag::kLog, "Protokoll");
+    try {  // Sicherheitsnetz: Speichermangel bricht nur diesen Durchlauf ab, nie das Gerät
     traceTick();  // ausführliches Protokoll (nur wenn eingeschaltet)
     diag::mark(diag::kLog, "Kurve/Archiv");
     uint64_t now = nowMs();
@@ -403,6 +404,9 @@ static void logTask(void*) {
     if (rec.lastDone() > flushed && now - lastFlush >= 30 * 60 * 1000UL) {
       if (dlog::appendCurve(rec.date(), rec.samples(), rec.lastDone())) flushed = rec.lastDone();
       lastFlush = now;
+    }
+    } catch (...) {
+      LOGW("dlog", "Zu wenig Speicher: Archiv-Durchlauf übersprungen (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
     }
   }
 }
@@ -853,7 +857,7 @@ void setup() {
   if (crashed || rr == ESP_RST_BROWNOUT) {
     char e[240];
     if (crashed && diag::lastCrash()[0])
-      snprintf(e, sizeof e, "Absturz (%s) %s", resetReasonText(g.resetReason), diag::lastCrash());
+      snprintf(e, sizeof e, "%s %s", resetReasonText(g.resetReason), diag::lastCrash());
     else snprintf(e, sizeof e, "Letzter Neustart: %s", resetReasonText(g.resetReason));
     store::saveLastError(e);
   }

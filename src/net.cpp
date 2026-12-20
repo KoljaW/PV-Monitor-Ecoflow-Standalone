@@ -188,7 +188,11 @@ void netTask(void*) {
     uint64_t now = nowMs();
     if (now - lastNet >= 500) {
       lastNet = now;
-      netLoop();
+      try {
+        netLoop();
+      } catch (...) {  // Speichermangel: nächster Durchlauf in 0,5 s, kein Absturz
+        LOGW("wifi", "Zu wenig Speicher im WLAN-Ablauf (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
+      }
     }
     if (apUp) dns.processNextRequest();
     vTaskDelay(pdMS_TO_TICKS(10));

@@ -339,6 +339,7 @@ void jobTask(void*) {
       memset(job.pass, 0, sizeof job.pass);
     }
     std::string out;
+    try {
     if (k == JobKind::Discover) {
       String s;
       shellyDiscover(s);
@@ -357,6 +358,9 @@ void jobTask(void*) {
       for (int i = 0; i < r.phases && i < 3; ++i) ph.add(lroundf(r.phaseW[i]));
       d["message"] = r.message;
       serializeJson(d, out);
+    }
+    } catch (...) {  // zu wenig Speicher: Auftrag scheitert, Gerät läuft weiter
+      out = "{\"ok\":false,\"message\":\"zu wenig freier Speicher – bitte gleich noch einmal\"}";
     }
     memset(pass, 0, sizeof pass);
     JobLock l;
@@ -689,15 +693,27 @@ void handleStatus() {
   lc["rom"] = g.lcdRom;
   lc["on"] = g.displayOn && g.pwmPct > 0;
   lc["pct"] = g.pwmPct;
+  // Zeilen und Sonderzeichen als Hex-Text (eine Zeichenkette statt 20 bzw. 8 Zahlen: spart ca. 2 KB je Abfrage)
+  static const char kHex[] = "0123456789abcdef";
   JsonArray rows = lc["rows"].to<JsonArray>();
   for (int r = 0; r < 4; ++r) {
-    JsonArray a = rows.add<JsonArray>();
-    for (int x = 0; x < 20; ++x) a.add(g.lcdCells[r][x]);
+    char h[41];
+    for (int x = 0; x < 20; ++x) {
+      h[2 * x] = kHex[g.lcdCells[r][x] >> 4];
+      h[2 * x + 1] = kHex[g.lcdCells[r][x] & 15];
+    }
+    h[40] = 0;
+    rows.add(h);
   }
   JsonArray gl = lc["glyphs"].to<JsonArray>();
   for (int i = 0; i < g.lcdGlyphCount && i < 8; ++i) {
-    JsonArray a = gl.add<JsonArray>();
-    for (int k = 0; k < 8; ++k) a.add(g.lcdGlyphs[i][k]);
+    char h[17];
+    for (int k = 0; k < 8; ++k) {
+      h[2 * k] = kHex[g.lcdGlyphs[i][k] >> 4];
+      h[2 * k + 1] = kHex[g.lcdGlyphs[i][k] & 15];
+    }
+    h[16] = 0;
+    gl.add(h);
   }
   s["ldrFault"] = g.ldrFault;
   s["backlight"] = g.pwmPct;
@@ -1271,6 +1287,16 @@ void handleLogPeriods() {
   chunk.end();
 }
 
+// Sicherheitsnetz: Fehlt mitten in einer Anfrage der Speicher (std::bad_alloc), wird nur diese Anfrage
+// abgebrochen und die Verbindung geschlossen – nie das ganze Gerät (bis 0.9.8: Absturz, siehe E10)
+void webOutOfMemory(httpd_req_t* r) {
+  closeAfter = true;
+  static uint32_t n = 0;
+  if (n++ % 20 == 0)
+    LOGW("web", "Zu wenig Speicher: Anfrage %.40s abgebrochen (frei %u, Block %u)", r->uri,
+         static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()));
+}
+
 // Jede Anfrage ins ausführliche Protokoll (Debug); die häufige Statusabfrage nur, wenn sie langsam war
 void webTrace(httpd_req_t* r, uint32_t ms) {
   if (ms < 300 && (strncmp(r->uri, "/api/status", 11) == 0 || strncmp(r->uri, "/api/session", 12) == 0)) return;
@@ -1478,7 +1504,11 @@ void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
     Scope sc(r);                       \
     diag::mark(diag::kWeb, r->uri);    \
     uint32_t t0_ = millis();           \
-    fn();                              \
+    try {                              \
+      fn();                            \
+    } catch (...) {                    \
+      webOutOfMemory(r);               \
+    }                                  \
     webTrace(r, millis() - t0_);       \
     diag::mark(diag::kWeb, "frei");    \
     return closeAfter ? ESP_FAIL : ESP_OK; \
@@ -1501,7 +1531,7 @@ void webBegin() {
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();
   c.server_port = 80;
   c.max_uri_handlers = 48;
-  c.max_open_sockets = 6;     // Handy + PC + ... (LWIP: 16 Sockets insgesamt, MQTT/Shelly brauchen auch welche)
+  c.max_open_sockets = 4;  // je offene Verbindung kann lwIP bis 5,7 KB Sendepuffer belegen (0.9.10: 6 -> 4)     // Handy + PC + ... (LWIP: 16 Sockets insgesamt, MQTT/Shelly brauchen auch welche)
   c.lru_purge_enable = true;  // bei Bedarf älteste Verbindung schließen statt neue abzuweisen
   c.recv_wait_timeout = 5;
   c.send_wait_timeout = 5;

@@ -39,6 +39,9 @@ Quelle in `ecoflow`, und die eigene Aufgabe `sim` (ab 0.9.9) schreibt EcoFlow- *
 `DataStore`, die Aufgabe `shelly` ruht. `ui` zählt dann in einem eigenen `EnergyCounter` (`simEnergy`), `log` in einer
 eigenen Tageskurve (`simRec`) nach simulierter Uhrzeit – beides wird nie gespeichert und beim Beenden verworfen.
 
+**Speichermangel** (ab 0.9.10): Jede Aufgabe und jeder Web-Handler fängt `std::bad_alloc` ab (`try/catch` im Aufgaben-
+Durchlauf bzw. im Makro `H()`), sodass nur der eine Vorgang scheitert. Der Webserver hält höchstens 4 Verbindungen.
+
 **Absturzbericht und Speicher** (ab 0.9.8, `src/diag.*`): Jede Aufgabe trägt mit `diag::mark()` ein, was sie gerade
 tut (RTC-Speicher, übersteht einen Absturz). `ui` nimmt jede Sekunde eine Speicher-Stichprobe (`diag::sample`). Nach
 einem Panic-/Watchdog-Neustart baut `diag::bootCheck()` daraus den Bericht (Protokoll, „Letzte Störung“,

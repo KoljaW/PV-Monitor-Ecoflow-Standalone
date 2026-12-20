@@ -222,6 +222,7 @@ void shellyTask(void*) {
   uint32_t failsInRow = 0;
   for (;;) {
     g.hbShelly = nowMs();
+    try {  // Sicherheitsnetz: Speichermangel bricht nur diese Abfrage ab, nie das Gerät
     bool sim, safe, reconnect;
     {
       StateLock l;
@@ -353,6 +354,11 @@ void shellyTask(void*) {
     failsInRow = 0;
     uint16_t minMs = p.gen == 1 ? 2000 : 1000;
     nextMs = now + (cfg.shellyPollMs < minMs ? minMs : cfg.shellyPollMs);
+    } catch (...) {
+      LOGW("shelly", "Zu wenig Speicher: Abfrage abgebrochen (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
+      p.reset();
+      nextMs = nowMs() + 5000;
+    }
   }
 }
 

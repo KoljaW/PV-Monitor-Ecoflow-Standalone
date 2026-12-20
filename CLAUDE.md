@@ -57,6 +57,9 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   Neue Aufgabe: auch in `kTasks` in `src/diag.cpp` eintragen.
 - Jede Aufgabe behält gemessen mindestens 1,5 KB freien Stapel. Große Objekte (`pv::Settings` ≈ 1 KB, Parse-Ergebnisse)
   nicht auf kleine Stapel legen. Seltene Aufgaben nur bei Bedarf erzeugen (`webjob`, `sim`).
+- Speichermangel darf nie zum Absturz führen: `new (std::nothrow)` oder `malloc` mit Prüfung; jede Aufgabe und jeder
+  Web-Handler hat ein `try { … } catch (...)` als Sicherheitsnetz (bricht nur den Durchlauf/die Anfrage ab, `std::bad_alloc`
+  sonst = Panic). Neue Aufgaben bekommen das auch. `std::string`/`std::vector` nur für kleine, kurzlebige Daten.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
 - Neue Verbindungs- oder Arbeitsschritte bekommen eine `LOGD`-Zeile: Sie landet im ausführlichen Protokoll

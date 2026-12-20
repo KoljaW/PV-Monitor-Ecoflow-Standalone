@@ -129,6 +129,7 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |
 | 3 Abstürze in Folge | Abgesicherter Modus (E10), nach 1 h (dann 2, 4 … 24 h) selbst Versuch im Normalbetrieb |
+| Zu wenig Arbeitsspeicher mitten in einem Vorgang (ab 0.9.10) | nur dieser Vorgang scheitert (Webanfrage, Shelly-Abfrage, EcoFlow-Verbindung: neuer Versuch in 30 s), Meldung „Zu wenig Speicher“ im Protokoll, **kein Absturz** |
 | Zu wenig Arbeitsspeicher für TLS | EcoFlow-Verbindung wird verschoben (alle 30 s neu geprüft) statt mit sicherem Fehlschlag versucht |
 | EcoFlow baut TLS auf | Shelly-Abfragen pausieren für diese Sekunden (Speicherspitze) |
 

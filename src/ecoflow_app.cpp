@@ -403,6 +403,7 @@ class AppSource : public EcoflowSource {
     // get_reply kann JSON sein (andere Geräte) -> nur Protobuf auswerten
     if (len > 0 && payload[0] == '{') {
       delete r;
+      diag::mark(diag::kEf, "MQTT verbunden");
       return;
     }
     pv::parseEcoflowPayload(payload, len, *r);
@@ -489,4 +490,4 @@ class AppSource : public EcoflowSource {
 
 }  // namespace
 
-EcoflowSource* createAppSource() { return new AppSource(); }
+EcoflowSource* createAppSource() { return new (std::nothrow) AppSource(); }

@@ -215,4 +215,4 @@ class OpenApiSource : public EcoflowSource {
 
 }  // namespace
 
-EcoflowSource* createOpenApiSource() { return new OpenApiSource(); }
+EcoflowSource* createOpenApiSource() { return new (std::nothrow) OpenApiSource(); }
