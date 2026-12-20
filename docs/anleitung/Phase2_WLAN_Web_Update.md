@@ -112,7 +112,8 @@ EcoFlow wird erst in Phase 3 eingerichtet.
 2. Im Browser (Handy oder PC im selben Netz) `http://pvmonitor.local` öffnen.
    * Klappt das nicht (manche Android-Handys und ältere Windows-Versionen kennen `.local` nicht): die notierte
      IP eingeben, z. B. `http://192.168.178.37`.
-3. Die Anmeldeseite erscheint → Webpasswort eingeben → **Anmelden**.
+3. Die Anmeldeseite erscheint → Webpasswort eingeben → **Anmelden**. Auf dem eigenen Handy/PC können Sie
+   „Angemeldet bleiben (30 Tage)“ einschalten; dann entfällt die Passworteingabe 30 Tage lang.
 
 > **Tipp:** Im Router (FRITZ!Box: **Heimnetz → Netzwerk → Gerät bearbeiten**) für „pvmonitor“ den Haken
 > **„Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“** setzen.

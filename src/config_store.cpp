@@ -273,6 +273,24 @@ void saveLastError(const char* text) {
   p.end();
 }
 
+void loadRemember(RememberEntry* out) {
+  memset(out, 0, sizeof(RememberEntry) * kRememberMax);
+  Preferences p;
+  p.begin(kNsData, true);
+  if (p.getBytesLength("remember") == sizeof(RememberEntry) * kRememberMax)
+    p.getBytes("remember", out, sizeof(RememberEntry) * kRememberMax);
+  p.end();
+}
+
+bool saveRemember(const RememberEntry* in) {
+  if (!budgetOk()) return false;
+  Preferences p;
+  p.begin(kNsData, false);
+  bool ok = p.putBytes("remember", in, sizeof(RememberEntry) * kRememberMax) == sizeof(RememberEntry) * kRememberMax;
+  p.end();
+  return ok;
+}
+
 bool loadLastError(char* out, size_t cap) {
   Preferences p;
   p.begin(kNsData, true);

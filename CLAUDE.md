@@ -20,6 +20,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - TLS-Prüfung nie abschalten (kein `setInsecure`).
 - Zugangsdaten nie in Protokollen, Sicherungen oder Webantworten. Geheimnisse verschlüsselt im NVS.
 - Webinterface nur mit Passwort, keine Portfreigabe. Zustimmung der Person zur Passwortspeicherung.
+- „Angemeldet bleiben“ (ab 0.9.15): nie das Passwort speichern, nur zufälliger Schlüssel im Cookie `pvr`, im Gerät nur
+  sein SHA-256, fester Ablauf 30 Tage. Passwortwechsel und „Überall abmelden“ löschen alle Einträge.
 - EcoFlow-Server nur unter `ecoflow.com` (`clampAll`), damit Zugangsdaten nie an fremde Server gehen.
 - Fremden Code oder Protobuf-Definitionen nur nach Lizenzprüfung übernehmen (`NOTICE.md`). Bibliotheken auf feste
   Versionen.

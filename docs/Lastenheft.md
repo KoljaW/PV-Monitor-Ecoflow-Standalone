@@ -84,6 +84,10 @@ Bei mehreren verbundenen Stream-Geräten die Systemwerte des Hauptgeräts verwen
 
 ## 5. Anzeige
 
+**Anmeldung (ab 0.9.15):** „Angemeldet bleiben (30 Tage)“ als freiwilliges Häkchen (KANN): fester Ablauf, kein
+gespeichertes Passwort, jederzeit „Überall abmelden“. Anmeldung als normales Formular, damit der Passwort-Manager des
+Browsers das Passwort speichern kann.
+
 **Begriffe (ab 0.9.14):** In Anzeige und Webinterface allgemeine Wörter statt Produktnamen: „Speicher“ für das
 Speichersystem (heute EcoFlow Stream), „Akku“ für seinen Ladestand. Produktnamen nur dort, wo sie zum Einrichten
 nötig sind (z. B. Seriennummer in der EcoFlow-App). So passen spätere Geräte anderer Hersteller ohne neue Texte.

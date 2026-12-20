@@ -41,4 +41,14 @@ void saveBootCount(uint32_t n);
 void saveLastError(const char* text);
 bool loadLastError(char* out, size_t cap);
 
+// „Angemeldet bleiben“ (ab 0.9.15): je Gerät ein Eintrag mit dem SHA-256 des Anmelde-Schlüssels (nie der Schlüssel
+// selbst) und dem Ablauf (Unix-Zeit). Geschrieben wird nur bei Anmelden/Abmelden mit diesem Häkchen (Schreibbremse).
+struct RememberEntry {
+  uint8_t hash[32];
+  uint32_t expires;  // 0 = frei
+};
+constexpr int kRememberMax = 4;
+void loadRemember(RememberEntry* out);         // kRememberMax Einträge
+bool saveRemember(const RememberEntry* in);    // false = Schreibbremse
+
 }  // namespace store

@@ -46,6 +46,7 @@ Diagnose und Verlauf zeigen dann „Datenbereich fehlt – einmal per USB flashe
 | Einstellungen | NVS | nur beim Speichern im Webinterface und nur bei Änderung | ~1–2 KB |
 | heutige Tageswerte | NVS | alle 15 min, nur bei Änderung | 44 Byte |
 | 31-Tage-Liste | NVS | 1× pro Tag (Mitternacht) | 1,4 KB |
+| „Angemeldet bleiben“ (ab 0.9.15) | NVS | nur beim Anmelden mit Häkchen, Abmelden, „Überall abmelden“, Passwortwechsel (Schreibbremse) | 144 Byte |
 | Startzähler | NVS | 1× pro Start, **erst nach 60 s stabilem Lauf** | 4 Byte |
 | letzte Störung, MQTT-Client-ID | NVS | selten, nur bei Änderung (Störung ab 0.9.8 mit Absturzbericht, bis 240 Zeichen, nur nach Absturz; Schreibbremse) | klein |
 | Tageskurve (5-min-Mittelwerte) | Archiv | **alle 30 min** angehängt, dazu am Tagesende und vor Neustart/Update | 10 Byte je Punkt, 2,9 KB je Tag |

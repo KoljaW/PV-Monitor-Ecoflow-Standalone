@@ -234,6 +234,74 @@ bool tokenFromCookie(char* out, size_t cap) {
   return strlen(out) == 32;
 }
 
+// --- „Angemeldet bleiben“ (30 Tage) ---------------------------------------------------------
+// Eigenes Cookie „pvr“ mit Zufallsschlüssel; im Gerät liegt nur sein SHA-256 (NVS, übersteht Neustarts). Fester Ablauf
+// 30 Tage ab Anmeldung (nicht gleitend: keine Flash-Schreibvorgänge beim normalen Benutzen). Abmelden löscht den
+// Eintrag, Passwortwechsel und „Überall abmelden“ löschen alle.
+constexpr uint32_t kRememberS = 30UL * 24 * 3600;
+store::RememberEntry remember[store::kRememberMax];
+bool rememberLoaded = false;
+
+void rememberLoad() {
+  if (rememberLoaded) return;
+  store::loadRemember(remember);
+  rememberLoaded = true;
+}
+
+uint32_t unixNow() { return static_cast<uint32_t>(wallClock()); }  // 0 = Uhrzeit noch nicht gestellt
+
+int rememberFind(const char* tok) {
+  rememberLoad();
+  uint8_t h[32];
+  pv::sha256(tok, strlen(tok), h);
+  uint32_t now = unixNow();
+  for (int i = 0; i < store::kRememberMax; ++i) {
+    const auto& e = remember[i];
+    if (!e.expires) continue;
+    // ohne gestellte Uhr: das Cookie läuft im Browser ohnehin nach 30 Tagen ab (Max-Age)
+    if (now && e.expires < now) continue;
+    uint8_t d = 0;  // Vergleich in fester Zeit
+    for (int k = 0; k < 32; ++k) d |= h[k] ^ e.hash[k];
+    if (!d) return i;
+  }
+  return -1;
+}
+
+bool rememberCookie(char* out, size_t cap) {
+  size_t len = cap;
+  if (httpd_req_get_cookie_val(R, "pvr", out, &len) != ESP_OK) return false;
+  return strlen(out) == 32;
+}
+
+void rememberClearAll() {
+  rememberLoad();
+  bool any = false;
+  for (auto& e : remember) any = any || e.expires;
+  if (!any) return;
+  memset(remember, 0, sizeof remember);
+  store::saveRemember(remember);
+}
+
+int rememberCount() {
+  rememberLoad();
+  uint32_t now = unixNow();
+  int n = 0;
+  for (const auto& e : remember)
+    if (e.expires && (!now || e.expires >= now)) ++n;
+  return n;
+}
+
+void newSession() {
+  Session* slot = &sessions[0];
+  for (auto& s : sessions)
+    if (s.expiresMs < slot->expiresMs) slot = &s;  // älteste ersetzen
+  randomHex(slot->token, 16);
+  slot->expiresMs = nowMs() + 12ULL * 3600 * 1000;
+  char ck[96];
+  snprintf(ck, sizeof ck, "pvs=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200", slot->token);
+  addHeader("Set-Cookie", ck);
+}
+
 bool noPasswordYet() {
   StateLock l;
   return !g.cfg.hasWebPassword();
@@ -275,6 +343,13 @@ bool isAuthed() {
       s.expiresMs = now + 12ULL * 3600 * 1000;  // gleitend 12 h
       return true;
     }
+  }
+  // „Angemeldet bleiben“: gültiges pvr-Cookie -> neue Sitzung (z. B. nach einem Neustart des Geräts)
+  char r[40];
+  if (rememberCookie(r, sizeof r) && rememberFind(r) >= 0) {
+    newSession();
+    LOGD("web", "Anmeldung über „Angemeldet bleiben“");
+    return true;
   }
   return false;
 }
@@ -428,6 +503,7 @@ void handleSession() {
   d["safeMode"] = g.safeMode;
   d["sim"] = g.sim.active;
   l.release();
+  if (d["auth"].as<bool>()) d["remembered"] = rememberCount();  // Geräte mit „Angemeldet bleiben“
   sendJson(200, d);
 }
 
@@ -469,14 +545,36 @@ void handleLogin() {
   }
   loginFails = 0;
   lockouts = 0;
-  Session* slot = &sessions[0];
-  for (auto& s : sessions)
-    if (s.expiresMs < slot->expiresMs) slot = &s;  // älteste ersetzen
-  randomHex(slot->token, 16);
-  slot->expiresMs = now + 12ULL * 3600 * 1000;
-  char ck[96];
-  snprintf(ck, sizeof ck, "pvs=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200", slot->token);
-  addHeader("Set-Cookie", ck);
+  newSession();
+  if (in["remember"] | false) {
+    // freien, abgelaufenen oder am frühesten ablaufenden Platz nehmen (höchstens 4 Geräte)
+    rememberLoad();
+    uint32_t t = unixNow();
+    int slot = 0;
+    for (int i = 0; i < store::kRememberMax; ++i) {
+      const auto& e = remember[i];
+      if (!e.expires || (t && e.expires < t)) {
+        slot = i;
+        break;
+      }
+      if (e.expires < remember[slot].expires) slot = i;
+    }
+    char tok[33];
+    randomHex(tok, 16);
+    pv::sha256(tok, 32, remember[slot].hash);
+    // ohne gestellte Uhr: Ablauf erst prüfbar, wenn die Uhr läuft; bis dahin begrenzt das Cookie (Max-Age)
+    remember[slot].expires = t ? t + kRememberS : 0xFFFFFFFEu;
+    if (store::saveRemember(remember)) {
+      char ck[110];
+      snprintf(ck, sizeof ck, "pvr=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%lu", tok,
+               static_cast<unsigned long>(kRememberS));
+      addHeader("Set-Cookie", ck);
+      LOGI("web", "Angemeldet, „Angemeldet bleiben“ für 30 Tage");
+      return sendMsg(200, "Angemeldet (30 Tage)");
+    }
+    remember[slot].expires = 0;
+    return sendMsg(200, "Angemeldet – „Angemeldet bleiben“ ging gerade nicht (Schreibbremse), bitte später erneut");
+  }
   sendMsg(200, "Angemeldet");
 }
 
@@ -487,7 +585,26 @@ void handleLogout() {
     for (auto& s : sessions)
       if (strcmp(s.token, t) == 0) s = Session();
   addHeader("Set-Cookie", "pvs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+  if (rememberCookie(t, sizeof t)) {
+    int i = rememberFind(t);
+    if (i >= 0) {
+      remember[i] = store::RememberEntry();
+      store::saveRemember(remember);
+    }
+    addHeader("Set-Cookie", "pvr=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+  }
   sendMsg(200, "Abgemeldet");
+}
+
+// Alle Geräte abmelden (auch „Angemeldet bleiben“), z. B. nach Verlust eines Handys
+void handleLogoutAll() {
+  if (!guard(true)) return;
+  for (auto& x : sessions) x = Session();
+  rememberClearAll();
+  addHeader("Set-Cookie", "pvs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+  addHeader("Set-Cookie", "pvr=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+  LOGI("web", "Alle Geräte abgemeldet");
+  sendMsg(200, "Alle Geräte abgemeldet");
 }
 
 void handleSetPassword() {
@@ -510,6 +627,7 @@ void handleSetPassword() {
   webHashPassword(np, s.webSalt, s.webPassHash);
   commitSettings(s, false, false);
   for (auto& x : sessions) x = Session();  // alle abmelden
+  rememberClearAll();                       // auch „Angemeldet bleiben“ auf allen Geräten
   LOGI("web", "Webpasswort gesetzt");
   sendMsg(200, "Passwort gespeichert. Bitte neu anmelden.");
 }
@@ -1563,6 +1681,7 @@ void webBegin() {
   on("/api/session", HTTP_GET, H(handleSession));
   on("/api/login", HTTP_POST, H(handleLogin));
   on("/api/logout", HTTP_POST, H(handleLogout));
+  on("/api/logout-all", HTTP_POST, H(handleLogoutAll));
   on("/api/password", HTTP_POST, H(handleSetPassword));
   on("/api/status", HTTP_GET, H(handleStatus));
   on("/api/config", HTTP_GET, H(handleGetConfig));

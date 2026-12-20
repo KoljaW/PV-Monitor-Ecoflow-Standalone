@@ -207,8 +207,12 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <!-- Anmeldung -->
 <section id="v-login" class="hidden">
   <div class="card"><h2>Anmelden</h2>
-    <label for="lp">Webpasswort</label><input id="lp" type="password" autocomplete="current-password">
-    <button class="b" id="lb">Anmelden</button>
+    <form id="lf" autocomplete="on">
+    <input type="text" name="username" autocomplete="username" value="PV Monitor" hidden aria-hidden="true">
+    <label for="lp">Webpasswort</label><input id="lp" name="password" type="password" autocomplete="current-password">
+    <label class="chk"><input type="checkbox" id="lrem">Angemeldet bleiben (30 Tage)</label>
+    <p class="hint" style="margin-top:-6px">Nur auf eigenen Geräten einschalten. Gilt für diesen Browser; „Abmelden“ beendet es sofort.</p>
+    <button class="b" id="lb" type="submit">Anmelden</button></form>
     <p class="hint">Passwort vergessen? Taste am Gerät 15 Sekunden halten setzt alles auf Werkseinstellungen zurück.</p>
     <div id="lm"></div></div>
 </section>
@@ -410,7 +414,10 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
   <div class="card" id="c-pw"><h2>Webpasswort ändern</h2><p class="hint" style="margin-top:0">Schützt dieses Webinterface. 8 bis 64 Zeichen. Gut aufbewahren: Vergessen heißt Werkseinstellungen (absichtlich keine Hintertür).</p>
     <label>Bisheriges Passwort</label><input id="op" type="password" autocomplete="current-password">
     <label>Neues Passwort</label><input id="np3" type="password" autocomplete="new-password">
-    <button class="b" id="pwchg">Ändern</button><div id="pwm"></div></div>
+    <button class="b" id="pwchg">Ändern</button><div id="pwm"></div>
+    <h3>Angemeldete Geräte</h3>
+    <p class="hint" id="remn">„Angemeldet bleiben“ ist auf keinem Gerät aktiv.</p>
+    <button class="b sec" id="logall">Überall abmelden</button><div id="logallm"></div></div>
 </section>
 
 <!-- Diagnose -->
@@ -655,18 +662,20 @@ function dispFormRead(p){
   return {order:PO[p].slice(),rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
 
 // ---------- Ablauf
+function remUi(n){const e=$('#remn');if(e)e.textContent=n?`„Angemeldet bleiben“ ist auf ${n} ${n==1?'Gerät':'Geräten'} aktiv (je 30 Tage ab Anmeldung). „Überall abmelden“ beendet alle Anmeldungen sofort, auch diese hier.`:'„Angemeldet bleiben“ ist auf keinem Gerät aktiv. „Überall abmelden“ beendet trotzdem alle offenen Anmeldungen.'}
+$('#logall').onclick=async()=>{if(!confirm('Wirklich alle Geräte abmelden? Danach ist überall wieder das Webpasswort nötig.'))return;try{await api('/api/logout-all',{method:'POST'});location.reload()}catch(e){msg('#logallm',e.message)}};
 async function boot(){
   let s; try{s=await api('/api/session')}catch(e){return}
   $('#hdr').dataset.v='v'+s.version+(s.safeMode?' · abgesichert':'');$('#hdr').textContent=$('#hdr').dataset.v;
   if(!s.auth){showLogin();return}
+  remUi(s.remembered|0);
   CFG=await api('/api/config');
   if(s.setup||s.needPassword||!CFG.ecoflow.sn&&CFG.ecoflow.mode==0&&!s.sim){startWizard(s);return}
   setNav(true);navArrows();go('ov');
 }
 function navArrows(){const on=CFG&&CFG.display.webPageNav!==false;$('#lcdp').classList.toggle('hidden',!on);$('#lcdn').classList.toggle('hidden',!on)}
 function showLogin(){setNav(false);show('login');stopPoll()}
-$('#lb').onclick=async()=>{try{await api('/api/login',{method:'POST',body:{password:$('#lp').value}});$('#lp').value='';boot()}catch(e){msg('#lm',e.message)}};
-$('#lp').onkeydown=e=>{if(e.key==='Enter')$('#lb').click()};
+$('#lf').onsubmit=async ev=>{ev.preventDefault();try{await api('/api/login',{method:'POST',body:{password:$('#lp').value,remember:$('#lrem').checked}});$('#lp').value='';boot()}catch(e){msg('#lm',e.message)}};
 
 function go(v){
   if(v==='logout'){if(!confirm('Wirklich abmelden? Danach ist das Webpasswort nötig, um wieder hineinzukommen.'))return;api('/api/logout',{method:'POST'}).finally(()=>location.reload());return}

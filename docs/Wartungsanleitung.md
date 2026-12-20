@@ -187,6 +187,11 @@ Werkseinstellungen. Löscht WLAN, Passwörter, Schlüssel, Einstellungen, Tagesw
 
 Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hintertür).
 
+**Angemeldet bleiben** (ab 0.9.15): Beim Anmelden „Angemeldet bleiben (30 Tage)“ einschalten – dann fragt dieser
+Browser 30 Tage lang nicht nach dem Passwort, auch nach einem Neustart des Geräts. Danach einmal neu anmelden. Handy
+verloren oder Gerät weitergegeben: **Einstellungen → Webpasswort → „Überall abmelden“** (oder Passwort ändern).
+Höchstens 4 Geräte gleichzeitig; ein fünftes verdrängt das am frühesten ablaufende.
+
 ## Shelly hängt ab und zu
 
 Diagnose (Expertenmodus) → **Shelly-Verbindung**: Antwortzeit, Fehlschläge in Folge, Wiederholungen. Das Gerät
