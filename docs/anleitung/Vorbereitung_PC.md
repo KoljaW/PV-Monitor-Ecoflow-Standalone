@@ -96,6 +96,10 @@ macOS/Linux: `source .venv/bin/activate`
 
 > **Erwartet:** Vor der Eingabezeile steht `(.venv)`.
 >
+> Der Ordner `.venv` gehört nur auf Ihren PC. Er steht in `.gitignore` und erscheint deshalb nicht in GitHub
+> Desktop. Falls dort doch Hunderte Dateien aus `.venv\…` als Änderungen auftauchen: **nicht committen**, sondern
+> den neuesten Stand holen (**Fetch origin → Pull origin**) – dann verschwinden sie aus der Liste.
+>
 > **Wenn** stattdessen eine rote Meldung „…Ausführung von Skripts ist auf diesem System deaktiviert…“ kommt:
 > einmalig eingeben
 > ```

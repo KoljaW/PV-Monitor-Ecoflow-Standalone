@@ -9,3 +9,7 @@ tools/phase0/captures/
 tools/phase0/.env
 *.local.json
 tools/phase0/.client_id
+
+# Python-Umgebung (Vorbereitung_PC, Schritt 4) – nie einchecken
+.venv/
+venv/
