@@ -218,7 +218,7 @@ Probe der späteren Installation.
 
 Wieder **Diagnose → Gerät** ablesen und eintragen. Prüfen:
 
-- [ ] **Starts gesamt** unverändert? (Wenn nicht: „Letzter Neustart“ und „Letzte Störung“ notieren, Protokoll herunterladen.)
+- [ ] **Starts gesamt** unverändert? („Täglicher Neustart“ unter Diagnose → System für den Dauerlauf auf „aus“ lassen.) (Wenn nicht: „Letzter Neustart“ und „Letzte Störung“ notieren, Protokoll herunterladen.)
 - [ ] **Freier Speicher (min)** etwa gleich wie in Woche 1? (Schwankungen von einigen KB sind normal; stetiges Abnehmen nicht.)
 - [ ] LCD zeigt aktuelle Werte, keine Zeichenfehler.
 

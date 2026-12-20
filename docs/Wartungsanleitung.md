@@ -296,8 +296,25 @@ erweitern“, Einstellungen → Helligkeit, im Expertenmodus).
 Nach dem Einmessen die Schwellen neu mit „Jetzt-Wert übernehmen“ setzen (die Lux-Werte im Dunkeln werden genauer
 und damit kleiner). Hinweise für einen besseren Sensor bei einem späteren Neubau: [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md).
 
+## Täglicher Neustart (ab 0.9.18, Standard aus)
+
+Unter **Diagnose → System → Täglicher Neustart** lässt sich eine Uhrzeit wählen (z. B. 03:00 Uhr). Das Gerät startet
+dann jede Nacht 30 s nach dieser vollen Stunde neu. Vorher sichert es Tageswerte und Verlauf wie bei jedem gewollten
+Neustart; es fehlen nur die ca. 20–30 s des Neustarts, im 5-Minuten-Verlauf ist das nicht zu sehen. Danach meldet es sich
+neu bei EcoFlow an (einmal pro Nacht, unkritisch).
+
+* **Nötig ist das nicht.** Die Messung mit 0.9.17 (5 h am Stück, stündliche Werte im Protokoll) zeigte freien
+  Arbeitsspeicher ohne Abwärtstrend und einen gleichbleibend großen freien Block; der 30-Tage-Dauerlauf (S1) steht noch aus. Der Neustart ist eine zusätzliche Absicherung gegen unbekannte, sehr langsame
+  Fehler (z. B. in Bibliotheken).
+* Er gibt Arbeitsspeicher frei, den ein solcher Fehler verloren hätte, und setzt die Zerstückelung des Speichers zurück.
+  Ohne solchen Fehler bringt er nichts.
+* Er läuft nicht während eines Updates, einer Simulation, ohne gültige Uhrzeit und nicht in den ersten 2 h nach einem
+  Start. Er steht nicht unter „Letzte Störung“; „Letzter Neustart“ zeigt „Täglicher Neustart (geplant)“, im Protokoll
+  steht „Täglicher Neustart (03:00 Uhr eingestellt)“. „Starts gesamt“ steigt dadurch um 1 pro Tag.
+* Bei der Fehlersuche (Dauerlauf, Phase 5) besser ausschalten, damit echte Neustarts auffallen.
+
 ## Regelmäßige Kontrolle (optional, z. B. halbjährlich)
 
-* Diagnose: „Letzter Neustart“ sollte „Einschalten“ oder „auf Anforderung“ sein; „Unterspannung“ → Netzteil/Kabel tauschen.
+* Diagnose: „Letzter Neustart“ sollte „Einschalten“, „auf Anforderung“ oder (wenn eingeschaltet) „Täglicher Neustart (geplant)“ sein; „Unterspannung“ → Netzteil/Kabel tauschen.
 * Freier Speicher (min) stabil, kein Abwärtstrend.
 * Gelegentlich App-Werte mit dem Display vergleichen.

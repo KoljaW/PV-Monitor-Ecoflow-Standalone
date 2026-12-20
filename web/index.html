@@ -101,6 +101,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 .czbar #czl{min-width:96px;text-align:center;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:8px}
 .legend span:before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:middle}
+.legend span.dash:before{width:18px;border-radius:0;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 10px)}
 .tw{overflow-x:auto}
 .tw table{min-width:520px}
 .tw td,.tw th{white-space:nowrap}
@@ -298,7 +299,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <div class="chart"><svg id="chart" viewBox="0 0 720 320" style="touch-action:pan-y;cursor:crosshair" aria-label="Tageskurve"></svg></div>
     <div class="czbar"><button type="button" id="czl2" aria-label="Früher">‹</button><button type="button" id="czo" aria-label="Verkleinern">−</button><span id="czl">Ganzer Tag</span><button type="button" id="czi" aria-label="Vergrößern">+</button><button type="button" id="czr2" aria-label="Später">›</button><button type="button" id="czr" class="mini">Ganzer Tag</button></div>
     <p class="hint" style="margin-top:4px">Zoomen: „+“/„−“, zwei Finger auseinanderziehen oder Strg + Mausrad. Verschieben: seitlich ziehen. Antippen zeigt die Werte zu der Uhrzeit.</p>
-    <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span style="--c:var(--batt)">Akkustand (rechte Skala)</span></div>
+    <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span class="dash" style="--c:var(--batt)">Akkustand (gestrichelt, rechte Skala)</span></div>
     <p class="hint" id="chint"></p>
     <button class="b sec" id="ccsv">Kurve als CSV</button></div>
   <div class="card" id="h-months"><h2>Monate</h2><div class="tw"><table id="months"></table></div>
@@ -481,12 +482,14 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint">Datei <code>firmware.bin</code> wählen. Startet die neue Version nicht sauber, kehrt das Gerät automatisch zur alten zurück.</p>
     <input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
   <div class="card"><h2>System</h2>
+    <label for="y_rh">Täglicher Neustart</label><select id="y_rh"><option value="-1">aus</option></select>
+    <p class="hint">Startet das Gerät jede Nacht zur gewählten Uhrzeit neu (dauert ca. 20 s). Vorher werden Tageswerte und Verlauf gesichert, im Verlauf entsteht keine sichtbare Lücke. Nötig ist das nicht, es ist nur eine zusätzliche Absicherung.</p>
     <div class="x">
     <label>Gerätename (pvmonitor → pvmonitor.local)</label><input id="y_hostname">
     <label>Zeitzone (POSIX)</label><input id="y_tz">
-    <label>Zeitserver</label><input id="y_ntp">
+    <label>Zeitserver</label><input id="y_ntp"></div>
     <button class="b" data-save="system">Speichern</button><div class="m"></div>
-    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
     <button class="b sec" id="rbt">Neu starten</button><button class="b dang" id="fac">Werkseinstellungen</button><div id="sm"></div></div>
 </section>
 </main>
@@ -494,6 +497,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <script>
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+for(let h=0;h<24;h++)$('#y_rh').add(new Option(String(h).padStart(2,'0')+':00 Uhr',h));
 let CFG=null, ST=null, view='ov', EXPERT=localStorage.getItem('pvExpert')==='1';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // Anfrage mit Zeitlimit: hängt nie endlos, auch wenn das WLAN kurz weg ist
@@ -707,7 +711,7 @@ function go(v){
   if(v==='ov'||v==='diag'||v==='set')startPoll(3000);
   if(v==='today'){refresh();loadHist();loadArchive()}
   setTimeout(markJump,50);
-  if(v==='set')fillSettings();
+  if(v==='set'||v==='diag')fillSettings();  // Diagnose enthält die Karte „System“ (Felder sonst leer)
 }
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 // Statusabfrage: die nächste erst, wenn die vorige fertig ist (kein Anfragestau), Pause im Hintergrund
@@ -943,7 +947,7 @@ async function fillSettings(){CFG=await api('/api/config');
   const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
   const c=CFG.calc;$('#c_gridSource').value=c.gridSource;$('#c_houseMode').value=c.houseMode;['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>$('#c_'+k).checked=c[k]);
   ['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>$('#c_'+k).value=c[k]);
-  const y=CFG.system;$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_ntp').value=y.ntp;
+  const y=CFG.system;$('#y_rh').value=String(y.restartHour??-1);$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_ntp').value=y.ntp;
   $('#eftest2').onclick=async()=>{try{await save({ecoflow:efFormRead('e2')});const r=await api('/api/ecoflow/test',{method:'POST'});msg($('#eftest2').parentNode.querySelector('.m'),r.message+' (Übersicht ansehen)',true)}catch(e){msg($('#eftest2').parentNode.querySelector('.m'),e.message)}};
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
@@ -951,7 +955,7 @@ const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').v
   led:()=>{const o={rules:ledMxRead(),followDisplay:$('#l_followDisplay').checked,nightPattern:$('#l_nightPattern').checked};['maxPct','dimPct','nightPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>o[k]=+$('#l_'+k).value);return {led:o}},
   bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR','pullR','ldrAssist'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
   calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
-  system:()=>({system:{hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
+  system:()=>({system:{restartHour:+$('#y_rh').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
 async function save(body){return api('/api/config',{method:'POST',body})}
 $$('[data-take]').forEach(b=>b.onclick=()=>{const L=ST&&ST.system?ST.system.lux:-1;const m=b.parentNode.querySelector('.m');if(L<0){msg(m,'Kein Sensorwert vorhanden.');return}
   const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1,v=L*f;$('#'+b.dataset.take).value=v<10?Math.round(v*100)/100:Math.round(v*10)/10;msg(m,'Übernommen – bitte noch „Speichern“ drücken.',true)});

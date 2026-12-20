@@ -5,6 +5,7 @@
 //   ecoflow (Prio 1): EcoFlow-Quelle (App-MQTT / Open API / Simulation)
 //   shelly  (Prio 1): Shelly lokal
 #include <Arduino.h>
+#include <Update.h>
 #include <Wire.h>
 #include <driver/gpio.h>
 #include <esp_ota_ops.h>
@@ -67,7 +68,10 @@ const char* srcStateText(SrcState s) {
   return "?";
 }
 
+constexpr int kResetPlanned = 100;  // eigener Wert: täglicher Neustart (nicht von esp_reset_reason)
+
 const char* resetReasonText(int r) {
+  if (r == kResetPlanned) return "Täglicher Neustart (geplant)";
   switch (static_cast<esp_reset_reason_t>(r)) {
     case ESP_RST_POWERON: return "Einschalten";
     case ESP_RST_SW: return "Neustart (Software)";
@@ -110,6 +114,8 @@ static void validateFirmware() {
 // Fehlstartzähler im RTC-Speicher (übersteht Abstürze/Watchdog, nicht Stromausfall)
 RTC_NOINIT_ATTR static uint32_t rtcMagic;
 RTC_NOINIT_ATTR static uint32_t rtcBootFails;
+RTC_NOINIT_ATTR static uint32_t rtcPlanned;     // kPlannedMagic: der letzte Neustart war der tägliche
+constexpr uint32_t kPlannedMagic = 0x504C4E44;  // "PLND"
 RTC_NOINIT_ATTR static uint32_t rtcSafeRounds;  // wie oft der abgesicherte Modus schon kam (für die Wartezeit)
 constexpr uint32_t kRtcMagic = 0x50564D31;  // "PVM1"
 
@@ -804,6 +810,27 @@ static void uiTask(void*) {
       delay(300);
       esp_restart();
     }
+    // Täglicher Neustart (Einstellung „System“, Standard aus): zur gewählten vollen Stunde, 30 s danach, damit der
+    // 5-Minuten-Abschnitt davor fertig ist. Vorher Tageswerte und Kurve sichern, wie bei jedem gewollten Neustart.
+    // Nicht als „Letzte Störung“ eintragen. Nur nach über 2 h Laufzeit (kein zweiter Neustart in derselben Minute),
+    // nur mit gültiger Uhr, nie während Update oder Simulation.
+    if (cfg.restartHour >= 0 && now > 2 * 3600 * 1000ULL && !Update.isRunning()) {
+      time_t t = wallClock();
+      bool simOn;
+      {
+        StateLock l;
+        simOn = g.sim.active;
+      }
+      struct tm tmv;
+      if (t && !simOn && localtime_r(&t, &tmv) && tmv.tm_hour == cfg.restartHour && tmv.tm_min == 0 && tmv.tm_sec >= 30) {
+        LOGI("sys", "Täglicher Neustart (%02d:00 Uhr eingestellt)", cfg.restartHour);
+        saveEnergy();
+        flushCurve();
+        rtcPlanned = kPlannedMagic;
+        delay(300);
+        esp_restart();
+      }
+    }
     if (!g.safeMode && rtcSafeRounds && now > 6 * 3600 * 1000ULL) rtcSafeRounds = 0;  // lange stabil
     if (now > 3600 * 1000ULL) {  // Neustart wegen Hängern höchstens 1x pro Stunde
       // Mit Ort des Hängers (diag::mark), damit die Fernhilfe die Ursache sieht
@@ -850,6 +877,8 @@ void setup() {
   g.safeMode = rtcBootFails >= 3;
   if (g.safeMode && rtcBootFails == 3) rtcSafeRounds++;
   g.resetReason = static_cast<int>(rr);
+  if (rr == ESP_RST_SW && rtcPlanned == kPlannedMagic) g.resetReason = kResetPlanned;
+  rtcPlanned = 0;
 
   // Hardware zuerst, damit sofort etwas zu sehen ist
   pinMode(pins::kButton, INPUT_PULLUP);

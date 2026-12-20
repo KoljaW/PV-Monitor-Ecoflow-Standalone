@@ -1563,6 +1563,7 @@ TEST(backup_roundtrip_keeps_every_setting) {
   std::strcpy(a.tz, "GMT0BST,M3.5.0/1,M10.5.0");
   std::strcpy(a.ntpServer, "fritz.box");
   std::strcpy(a.hostname, "pv-oma");
+  a.restartHour = 3;
   a.clampAll();
   JsonDocument d1;
   settingsToJson(a, d1.to<JsonObject>());
@@ -1587,8 +1588,13 @@ TEST(backup_roundtrip_keeps_every_setting) {
   bad["shelly"]["mask"] = 8;
   bad["shelly"]["kind"] = 9;
   bad["bright"]["ldrAssist"] = 7;
+  bad["system"]["restartHour"] = 256;  // als int8_t wäre das 0 = Mitternacht
+  bad["system"]["tz"] = "";
+  bad["system"]["ntp"] = "";
   settingsFromJson(bad.as<JsonObjectConst>(), b2, false);
   CHECK(b2.shellyGen == ShellyGenPref::Auto && b2.lcdAddr == 0 && b2.led.nightPct == 30 && b2.shellyMask == 7 && b2.shellyKind == 0 && b2.bright.ldrAssist == 2);
+  CHECK(b2.restartHour == -1);
+  CHECK(!std::strcmp(b2.tz, Settings().tz) && !std::strcmp(b2.ntpServer, "pool.ntp.org"));
 }
 
 TEST(led_night_light_glows_when_display_off) {

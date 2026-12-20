@@ -96,6 +96,7 @@ void Settings::clampAll() {
   if (pageCount > kPageSlots) pageCount = kPageSlots;
   pageCount = static_cast<uint8_t>(normalizePageOrder(pageOrder, pageCount));
   clampv<uint16_t>(nightStartMin, 0, 1439);
+  if (restartHour < -1 || restartHour > 23) restartHour = -1;
   clampv<uint16_t>(nightEndMin, 0, 1439);
   if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
   if (static_cast<uint8_t>(calc.gridSource) > 2) calc.gridSource = GridSource::Auto;
@@ -113,6 +114,9 @@ void Settings::clampAll() {
     if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '-')) *p = '-';
   }
   if (!hostname[0]) std::strcpy(hostname, "pvmonitor");
+  // Leer = Standard: ohne Zeitzone liefe die Uhr falsch, ohne Zeitserver gäbe es keine Uhrzeit (Tageswerte, Kurve)
+  if (!tz[0]) std::strcpy(tz, Settings().tz);
+  if (!ntpServer[0]) std::strcpy(ntpServer, Settings().ntpServer);
 }
 
 void settingsToJson(const Settings& s, JsonObject o) {
@@ -230,6 +234,7 @@ void settingsToJson(const Settings& s, JsonObject o) {
   JsonObject y = o["system"].to<JsonObject>();
   y["tz"] = s.tz;
   y["ntp"] = s.ntpServer;
+  y["restartHour"] = s.restartHour;
   y["hostname"] = s.hostname;
 }
 
@@ -428,6 +433,10 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
   if (!y.isNull()) {
     setStr(y["tz"], s.tz, sizeof s.tz);
     setStr(y["ntp"], s.ntpServer, sizeof s.ntpServer);
+    if (y["restartHour"].is<long>()) {  // erst als int lesen: int8_t würde große Werte zu 0 (= Mitternacht) machen
+      long h = y["restartHour"].as<long>();
+      s.restartHour = static_cast<int8_t>(h >= -1 && h <= 23 ? h : -1);
+    }
     setStr(y["hostname"], s.hostname, sizeof s.hostname);
   }
   s.clampAll();

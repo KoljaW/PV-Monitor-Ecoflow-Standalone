@@ -66,6 +66,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Zeitstempel anderer Aufgaben nie direkt abziehen (`now - g.x`), sondern `ageMs(now, x)` (`timeutil.h`) und bei
   64-Bit-Lebenszeichen `readStamp()`: „now“ kann älter sein als der fremde Stempel (falsche Hänger bis 0.9.15).
 - Nie die Größe einer im Anhängemodus („a“) geöffneten LittleFS-Datei nehmen; Größe über eine Lese-Öffnung.
+- Jeder gewollte Neustart sichert vorher Tageswerte und Kurve (`saveEnergy`, `flushCurve`). Der tägliche Neustart
+  (ab 0.9.18) trägt keine „Letzte Störung“ ein, sondern setzt den RTC-Merker für „Täglicher Neustart (geplant)“.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
 - Neue Verbindungs- oder Arbeitsschritte bekommen eine `LOGD`-Zeile: Sie landet im ausführlichen Protokoll
@@ -89,7 +91,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und
     Großanzeige, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
     LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Daten löschen, Update, Neustart,
-    Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
+    Werkseinstellungen, täglicher Neustart, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
   - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Feinzeiten der Anzeige,
     LED-Matrix und -Schwellen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, ganze Karte „Berechnung“,
     Simulation, Gerätename, Zeitzone, Zeitserver, Vergleichswerte, Zähler, Speicher, dBm und mV.
