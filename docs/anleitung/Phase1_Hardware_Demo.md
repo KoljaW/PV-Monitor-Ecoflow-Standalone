@@ -432,14 +432,17 @@ Multimeter auf Durchgang, USB gezogen:
 
 ## Stufe 5b: Weiße Status-LED (GPIO0)
 
-Die LED hängt über einen NPN-Transistor an GPIO0 (Schaltplan: Bereich „WEISSE STATUS-LED“).
+Die LED ist **im Taster eingebaut** (beleuchteter Taster) und hängt über einen NPN-Transistor an GPIO0
+(Schaltplan: Bereich „WEISSE STATUS-LED“). Die LED-Anschlüsse des Tasters sind von seinem Schaltkontakt getrennt.
+Den richtigen Anschluss erkennen Sie am Aufdruck „+“/„−“ oder am Datenblatt. Hat der Taster schon einen
+eingebauten Vorwiderstand (häufig bei 5-V- oder 12-V-Ausführungen), entfällt R7.
 
 ### 5b.1 Aufbau prüfen (ohne Strom)
 
 1. Transistor Q3 erkennen wie in 5.2 (flache Seite vorn, Beine unten: C – B – E bei BC337/BC547).
 2. **Emitter** an GND, **Basis** über R5 (ca. 1 kΩ) an GPIO0.
-3. **Kollektor** an die **Kathode** der LED (kurzes Bein, abgeflachte Seite).
-4. **Anode** (langes Bein) über den Vorwiderstand R7 an 5 V.
+3. **Kollektor** an die **Kathode** der LED im Taster („−“).
+4. **Anode** („+“) über den Vorwiderstand R7 an 5 V (bzw. direkt, wenn der Taster einen eingebauten Vorwiderstand hat).
 5. Multimeter auf Ohm: GPIO0 ↔ GND darf **kein** Kurzschluss sein (mit R6: ca. 10 kΩ, sonst sehr hochohmig).
 
 > Welchen Vorwiderstand haben Sie verbaut? Empfehlung: ca. 100 Ω an 5 V (≈ 19 mA). Ist die LED später auch bei

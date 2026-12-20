@@ -31,12 +31,12 @@ Bei Zielkonflikten gilt diese Reihenfolge:
 | Pegelwandler | Zwischen 3,3-V-I²C des ESP32 und 5-V-LCD | Muss geprüft werden, ob notwendig. |
 | Dimmschaltung | Beleuchtung per PWM über Transistor am LED-Jumper des I²C-Adapters; der Adapter allein kann nur ein/aus | |
 | Lichtsensor | KY-018 LDR | |
-| Taster | Ein gut erreichbarer Taster | Multifunktional |
+| Taster | Ein gut erreichbarer Taster | Multifunktional; umgesetzt als **beleuchteter Taster** (die weiße Status-LED sitzt im Taster) |
 | Netzteil | Geprüftes USB-Netzteil (CE), 5 V, mindestens 1 A, gutes Kabel | |
 | Gehäuse | Standfuß oder Wandmontage, Zugentlastung, Sensorfenster ohne Streulicht vom Display | |
-| Status-LED | Weiße LED per PWM über NPN-Transistor an GPIO0 | nachgerüstet, umgesetzt |
+| Status-LED | Weiße LED **im Taster**, per PWM über NPN-Transistor an GPIO0 | nachgerüstet, umgesetzt |
 
-**Stand Dezember 2026: Die Hardware ist fertig aufgebaut und wird nicht mehr geändert (MUSS).** Alle weiteren Funktionen werden nur per Software umgesetzt, mit dem eingebauten Flash von 4 MB. Pinbelegung: `src/pins.h`, Schaltplan: [Schaltplan.md](Schaltplan.md). Ideen für einen späteren Neubau (bessere Lichtsensoren usw.) sammelt [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md). Sie sind nicht geplant.
+**Stand Dezember 2026: Die Hardware ist fertig aufgebaut und wird nicht mehr geändert (MUSS).** Alle weiteren Funktionen werden nur per Software umgesetzt, mit dem eingebauten Flash von 4 MB. Pinbelegung: `src/pins.h`, Schaltplan: [Schaltplan.md](Schaltplan.md). Ideen für einen späteren Neubau sammelt [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md): ESP32-S3 mit mehr Speicher, passiver Summer, Streifen mit 8 adressierbaren LEDs, zweiter beleuchteter Taster, besserer Lichtsensor, Uhrbaustein. Sie sind nicht geplant.
 
 ## 4. Datenquellen
 

@@ -62,6 +62,10 @@ Was hilft (der ESP32-C3 Super Mini ist für seine schwache Antenne bekannt):
 
 ## Weiße Status-LED
 
+Die LED sitzt **im Taster**. Tipp: Mit der Vorlage „Ruhiges Lebenszeichen“ oder dem Muster „schwach“ als
+Grundzustand ist der Taster auch im Dunkeln leicht zu finden. Mit „Mit der Display-Beleuchtung mitdimmen“ geht sie
+im dunklen Raum aus. Soll der Taster nachts zu finden sein, diesen Haken entfernen und die Helligkeit niedrig wählen.
+
 Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED** als **Matrix**: jede Zeile eine Bedingung,
 jede Spalte ein Leuchtmuster, rechts der **Vorrang**. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten
 Vorrang (bei Gleichstand die weiter oben). Erfüllte Bedingungen sind in der Tabelle grün markiert, die gewinnende

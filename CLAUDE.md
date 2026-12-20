@@ -31,7 +31,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - **Keine Hardware-Änderungen mehr.** Neue Funktionen nur per Software. Ideen für einen späteren Neubau nur in
   `docs/Hardware_Rev2_Ideen.md` sammeln.
 - Pins (`src/pins.h`): SDA 6, SCL 7, Beleuchtung 4 (PWM), LDR 3 (ADC), Taster 10, BOOT 9 (Ersatz-Taster),
-  weiße Status-LED 0 (PWM über NPN). GPIO8/9 nicht für I²C.
+  weiße Status-LED 0 (PWM über NPN; die LED sitzt im Taster). GPIO8/9 nicht für I²C.
 
 ## Flash und Langlebigkeit (MUSS: 10 Jahre Dauerbetrieb, auch im schlimmsten Fall)
 - Nie in einem festen Takt schreiben, der kürzer als 15 min ist. Werte im Arbeitsspeicher sammeln und gebündelt

@@ -176,7 +176,7 @@ Erklären Sie **nur das Nötigste** – mit der Kurzanleitung in der Hand:
    weiter. Hilft das nicht: mich anrufen.“
 8. „Die **Taste** kurz drücken: Anzeige an / nächste Seite. **Nicht** lange gedrückt halten.“
 9. „Nachts geht die Anzeige aus, wenn es dunkel ist – das ist richtig.“
-10. „Die **weiße Lampe** leuchtet, wenn … (gewählte Bedingung, z. B. viel Sonne). **Blitzt** sie kurz alle paar
+10. „Das **Licht im Knopf** leuchtet, wenn … (gewählte Bedingung, z. B. viel Sonne). **Blitzt** sie kurz alle paar
     Sekunden, steht eine Meldung auf dem Display.“
 
 Lassen Sie den Nutzer zum Schluss selbst sagen, ob gerade die Sonne liefert und ob Strom gekauft wird (wie Phase 5,

@@ -46,7 +46,7 @@ Die Textfassung unten enthält dieselben Verbindungen.
      │  Taster:  GPIO10 ── Taster ── GND  (interner Pull-up)      │
      │           optional 100 nF parallel zum Taster              │
      │                                                            │
-     │  Weiße Status-LED:                                         │
+     │  Weiße Status-LED (im beleuchteten Taster eingebaut):      │
      │   GPIO0 ── R5 1k ── B  Q3 BC337/BC547 (NPN)   E ── GND      │
      │   5V ── R7 100 Ω ── LED1 (weiß) ── C  Q3                   │
      │   optional: GPIO0 ── R6 10k ── GND                         │
@@ -66,7 +66,7 @@ Die Textfassung unten enthält dieselben Verbindungen.
 | GPIO3 | KY-018 „S“ | ADC1, 0–2,5 V gut auswertbar |
 | GPIO10 | Taster nach GND | interner Pull-up |
 | GPIO9 | (BOOT-Taste auf dem Board) | dient nach dem Start als Ersatz-Taster |
-| GPIO0 | R5 1 kΩ → Basis Q3 (NPN); optional R6 10 kΩ nach GND | weiße Status-LED, PWM 5 kHz (dimmbar) |
+| GPIO0 | R5 1 kΩ → Basis Q3 (NPN); optional R6 10 kΩ nach GND | weiße Status-LED im Taster, PWM 5 kHz (dimmbar) |
 
 Gemiedene Pins: GPIO2/8/9 (Startverhalten, GPIO8 = blaue LED, GPIO9 = BOOT-Taste), GPIO18/19 (USB), GPIO20/21 (serielle Konsole).
 
@@ -106,7 +106,11 @@ Falls das LCD **keinen** Vorwiderstand für die LED hat (selten): 10 Ω in Reihe
 
 ## Weiße Status-LED (GPIO0)
 
-Nachträglich eingebaut: eine weiße LED, über einen NPN-Transistor an GPIO0 geschaltet (Low-Side-Schalter).
+Nachträglich eingebaut: Die weiße LED sitzt **im Taster** (beleuchteter Taster). Schaltkontakt und LED sind dabei
+getrennte Anschlüsse: Der Kontakt liegt wie bisher an GPIO10/GND, die LED ist über einen NPN-Transistor an GPIO0
+geschaltet (Low-Side-Schalter).
+**Hinweis:** Viele beleuchtete Taster für 5 V oder 12 V haben den LED-Vorwiderstand schon eingebaut. Dann ist R7
+überflüssig oder kann kleiner sein (Datenblatt bzw. Aufdruck des Tasters prüfen).
 GPIO0 ist beim ESP32-C3 **kein** Startpin (das sind GPIO2/8/9) – er darf beim Einschalten beliebig liegen.
 Die Werte im Schaltplan sind **Empfehlungen**, die tatsächlich verbauten Widerstände kenne ich nicht:
 

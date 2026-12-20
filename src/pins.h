@@ -10,5 +10,5 @@ constexpr uint8_t kBacklightPwm = 4;  // -> 1 kOhm -> Basis NPN (Treiber für PN
 constexpr uint8_t kLdrAdc = 3;      // ADC1_CH3 <- KY-018 Signal
 constexpr uint8_t kButton = 10;     // Taster gegen GND, interner Pull-up
 constexpr uint8_t kBootButton = 9;  // BOOT-Taste auf dem Board als Ersatz-Taster (nur nach dem Start)
-constexpr uint8_t kStatusLed = 0;   // weiße Status-LED über NPN-Transistor (HIGH = an), PWM
+constexpr uint8_t kStatusLed = 0;   // weiße Status-LED im (beleuchteten) Taster, über NPN-Transistor (HIGH = an), PWM
 }  // namespace pins
