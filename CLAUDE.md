@@ -55,16 +55,28 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten und
     Großanzeige, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
-    LED-Vorlage und -Helligkeit, Webpasswort, Sicherung, Archivsicherung, Update, Neustart, Werkseinstellungen,
-    einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
+    LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Daten löschen, Update, Neustart,
+    Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
   - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Feinzeiten der Anzeige,
     LED-Matrix und -Schwellen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, ganze Karte „Berechnung“,
-    Demo, Gerätename, Zeitzone, Zeitserver, Vergleichswerte, Zähler, Speicher, dBm und mV.
+    Simulation, Gerätename, Zeitzone, Zeitserver, Vergleichswerte, Zähler, Speicher, dBm und mV.
   - Jede Experteneinstellung bekommt eine kurze Erklärung (`.hint`).
 - **Webserver** (`esp_http_server`): kein Handler darf lange blockieren. Alles, was über ca. 1 s dauern kann
   (Netzwerksuche, Tests anderer Geräte), läuft als Auftrag in der Hilfsaufgabe `webjob`; die Seite fragt nach
   (`job()` in `index.html`). Antworten über ca. 2 KB stückweise (`Chunk`). Abfragen im Browser nacheinander, mit
   Zeitlimit, Pause bei verdecktem Tab.
+
+## Simulation (ab 0.9.6, `docs/Simulation.md`)
+- Ersetzt den Demo-Modus. Zustand nur im Arbeitsspeicher (`g.sim`), **nie gespeichert**, nach Neustart aus (außer
+  Demo-Build), mit Selbstabschaltung. Während sie läuft: echte Quellen ruhen, nichts Simuliertes in den Flash
+  (`g.sim.active`, `g.curveSim` beachten), beim Beenden sind simulierte Werte, Tageswerte und Kurven weg.
+- Immer erkennbar: lila Hinweis im Webinterface, Einblendung „** SIMULATION **“ auf dem LCD.
+- Neue Messgrößen bekommen auch einen simulierten Wert (`lib/pvcore/src/simulator.*`, `src/sim_source.cpp`).
+- Das Modell ist eine Annahme, kein Abbild des echten Geräts – in Texten nie als „echtes Verhalten“ ausgeben.
+
+## Daten löschen
+- Nur auf Knopfdruck mit Bestätigungswort (`/api/data/delete`, `confirm: "LOESCHEN"`). Archivdateien löscht die
+  Aufgabe `log`, NVS-Tageswerte die Aufgabe `ui` (`g.reqDataDelete`). Einstellungen bleiben.
 
 ## Vor jedem Commit
 ```bash

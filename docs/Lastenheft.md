@@ -34,7 +34,7 @@ Bei Zielkonflikten gilt diese Reihenfolge:
 | Taster | Ein gut erreichbarer Taster | Multifunktional; umgesetzt als **beleuchteter Taster** (die weiße Status-LED sitzt im Taster) |
 | Netzteil | Geprüftes USB-Netzteil (CE), 5 V, mindestens 1 A, gutes Kabel | |
 | Gehäuse | Standfuß oder Wandmontage, Zugentlastung, Sensorfenster ohne Streulicht vom Display | |
-| Status-LED | Weiße LED **im Taster**, per PWM über NPN-Transistor an GPIO0 | nachgerüstet, umgesetzt |
+| Status-LED | Weiße LED **im Taster**, per PWM über NPN-Transistor an GPIO0 | nachgerüstet, umgesetzt; ab 0.9.6 **Nachtlicht**: bei dunklem Display glimmt sie schwach (einstellbar, 0 = aus), damit man den Taster im Dunkeln findet |
 
 **Stand Dezember 2026: Die Hardware ist fertig aufgebaut und wird nicht mehr geändert (MUSS).** Alle weiteren Funktionen werden nur per Software umgesetzt, mit dem eingebauten Flash von 4 MB. Pinbelegung: `src/pins.h`, Schaltplan: [Schaltplan.md](Schaltplan.md). Ideen für einen späteren Neubau sammelt [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md): ESP32-S3 mit mehr Speicher, passiver Summer, Streifen mit 8 adressierbaren LEDs, zweiter beleuchteter Taster, besserer Lichtsensor, Uhrbaustein. Sie sind nicht geplant.
 
@@ -152,6 +152,8 @@ Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder
 - Übersicht mit Livewerten und Status jeder Verbindung.
 - Einstellungen: WLAN, EcoFlow, Shelly, Anzeige, Helligkeit.
 - Diagnose, Update, Sichern und Wiederherstellen der Einstellungen (ohne Passwörter) und des Datenarchivs.
+- **Daten löschen** (MUSS, ab 0.9.6): aufgezeichnete echte Werte gezielt löschen – Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit 31-Tage-Liste, oder alles. Einstellungen bleiben. Mit deutlicher Bestätigung (Wort „LÖSCHEN“ eintippen).
+- **Simulation** (SOLL, ab 0.9.6, Expertenmodus): ersetzt den Demo-Modus. Dynamische, glaubhafte Werte für alles, was EcoFlow und Shelly liefern (Sonne je Eingang mit Wolken und Jahreszeit, Haushaltsgeräte, Akku, Einspeisegrenze, Netz, Steckdosen, WLAN), Szenarien inklusive Störungen, Zeitraffer. Solange sie läuft, werden echte Werte nicht genommen (MUSS) und nichts Simuliertes dauerhaft gespeichert (MUSS); beim Beenden sind die simulierten Aufzeichnungen weg. Sie ist im Webinterface und auf dem LCD klar erkennbar (MUSS), beendet sich selbst nach einstellbarer Zeit und ist nach jedem Neustart aus. Einzelheiten: [Simulation.md](Simulation.md).
 - **Übersicht** (erste Seite) ist immer eine schöne, moderne Übersicht ohne Fachbegriffe (MUSS). Der Display-Spiegel zeigt das LCD live. Mit Pfeilen bzw. Wischen lässt sich die Seite am Gerät aus dem Webinterface weiterblättern; das ist abschaltbar (SOLL, ab 0.9.5).
 - **Expertenmodus** (MUSS, ab 0.9.5): ein gut sichtbarer Schalter auf den Seiten Einstellungen und Diagnose, nicht auf der Übersicht. Ohne ihn sieht man nur, was ein Laie einstellen kann (WLAN, Zugangsdaten, Seiten, Helligkeitsschwellen, LED-Vorlagen, Passwort, Sicherung, Update). Mit ihm erscheinen alle Feinwerte, Vorzeichen, Sensorparameter, Zähler und Diagnosedaten. Die Einordnung steht in `CLAUDE.md`. Der Schalter gilt pro Browser (Handy des Helfers ja, Gerät der Nutzer nein).
 - **Handy zuerst** (MUSS): Jede Seite muss auf einem Smartphone (ab 360 px Breite) vollständig bedienbar sein. Auf dem Handy liegt die Navigation unten. Lange Seiten haben eine Sprungleiste, die beim Scrollen oben stehen bleibt, und einen Knopf „nach oben“. Man muss nie weit hochscrollen.
@@ -231,7 +233,7 @@ Schalten oder Steuern von Geräten, Zugriff von außerhalb, eigener Cloud-Dienst
 - Nie behaupten, etwas sei getestet, wenn es nur geschrieben wurde.
 - PlatformIO, alle Bibliotheken auf feste Versionen. Lizenz prüfen, bevor Code oder Protobuf-Definitionen übernommen werden.
 - Auslesen, Berechnen und Anzeigen trennen. Parser und Berechnungen mit Tests am PC, gespeist aus echten, anonymisierten Nachrichten.
-- Demo-Modus mit simulierten Werten für Anzeige- und Fehlertests.
+- Simulation mit dynamischen, simulierten Werten für Anzeige-, Funktions- und Fehlertests (ab 0.9.6, ersetzt den Demo-Modus; [Simulation.md](Simulation.md)). Das Rechenmodell ist am PC getestet.
 - Verbindliche Projektregeln für jede Weiterentwicklung: [`CLAUDE.md`](../CLAUDE.md). Regeln zu Flash und Speicher: [Datenhaltung.md](Datenhaltung.md). Sicherheit: [Sicherheit.md](Sicherheit.md).
 
 ### 13.2 Phasen

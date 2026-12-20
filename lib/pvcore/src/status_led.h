@@ -56,7 +56,11 @@ struct LedSettings {
   LedRule rules[kLedConds];
   uint8_t maxPct = 60;        // Helligkeit, wenn hell im Raum
   uint8_t dimPct = 25;        // Muster "schwach": Anteil von maxPct
-  bool followDisplay = true;  // mit der LCD-Beleuchtung mitdimmen; aus, wenn das Display aus ist (Nacht)
+  bool followDisplay = true;  // mit der LCD-Beleuchtung mitdimmen
+  // Nachtlicht: Ist das Display aus (dunkel/Nacht), glimmt die LED im Taster mit nightPct % (absolut, 0 = aus).
+  // So findet man den Taster im Dunkeln. nightPattern: Muster (z. B. Störung) auch nachts zeigen, schwach.
+  uint8_t nightPct = 3;
+  bool nightPattern = false;
   uint16_t importOnW = 50;    // Bezug: an ab ... W
   uint16_t importOffW = 20;   // ... aus unter ... W (Hysterese)
   uint16_t exportW = 100;     // Einspeisung ab ... W (aus unter 70 %)

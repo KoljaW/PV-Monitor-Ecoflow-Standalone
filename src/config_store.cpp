@@ -236,6 +236,14 @@ bool loadHistory(pv::DayHistory& h) {
   return ok;
 }
 
+void clearEnergy() {
+  Preferences p;
+  p.begin(kNsData, false);
+  p.remove("today");  // Löschen ist kein Verschleiß-Problem (ein Eintrag wird ungültig markiert)
+  p.remove("hist");
+  p.end();
+}
+
 void saveHistory(const pv::DayHistory& h) {
   Preferences p;
   p.begin(kNsData, false);

@@ -24,6 +24,7 @@ bool loadToday(pv::DayTotals& t);
 void saveToday(const pv::DayTotals& t);
 bool loadHistory(pv::DayHistory& h);
 void saveHistory(const pv::DayHistory& h);
+void clearEnergy();  // „Daten löschen“: heutige Tageswerte und 31-Tage-Liste entfernen
 
 // Schreibbremse für automatische Schreibvorgänge (Tageswerte, Verlauf, Zähler):
 // schützt den Flash, falls ein Fehler endlos schreiben würde (docs/Datenhaltung.md)

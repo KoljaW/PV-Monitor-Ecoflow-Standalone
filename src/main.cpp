@@ -2,7 +2,7 @@
 // Aufgaben (FreeRTOS):
 //   ui      (Prio 3): Taster, Helligkeit, Berechnung, LCD  -> reagiert immer, auch wenn das Netz hängt (S3)
 //   net     (Prio 2): WLAN, Hotspot, DNS, mDNS, NTP, Webinterface
-//   ecoflow (Prio 1): EcoFlow-Quelle (App-MQTT / Open API / Demo)
+//   ecoflow (Prio 1): EcoFlow-Quelle (App-MQTT / Open API / Simulation)
 //   shelly  (Prio 1): Shelly lokal
 #include <Arduino.h>
 #include <Wire.h>
@@ -183,10 +183,11 @@ static uint32_t computeErrors(uint64_t now) {
   uint32_t m = 0;
   auto set = [&m](pv::ErrorCode e) { m |= 1u << e; };
   const pv::Settings& c = g.cfg;
+  bool sim = g.sim.active;
   if (!c.wifiSsid[0]) set(pv::E_NOCONFIG);
   if (c.wifiSsid[0] && !g.staConnected && g.wifiLostSinceMs && now - g.wifiLostSinceMs > 30000) set(pv::E_WIFI);
-  bool efOn = c.demo || c.efMode != pv::EcoflowMode::Off;
-  if (efOn && g.staConnected) {
+  bool efOn = sim || c.efMode != pv::EcoflowMode::Off;
+  if (efOn && (g.staConnected || sim)) {
     uint64_t age = g.ef.lastDataMs ? now - g.ef.lastDataMs : UINT64_MAX;
     bool stale = age > static_cast<uint64_t>(c.calc.efOldS) * 1000ULL;
     switch (g.ef.state) {
@@ -202,7 +203,7 @@ static uint32_t computeErrors(uint64_t now) {
       default: break;
     }
   }
-  if (c.shellyEnabled && !c.demo) {
+  if (c.shellyEnabled || sim) {
     if (g.shelly.state == SrcState::AuthError) set(pv::E_SHELLY_AUTH);
     else if (g.shelly.state == SrcState::Error) set(pv::E_SHELLY);
   }
@@ -220,6 +221,7 @@ static void saveEnergy() {
   pv::DayTotals t;
   {
     StateLock l;
+    if (g.sim.active) return;  // g.today ist simuliert; die echten Werte wurden beim Start der Simulation gesichert
     t = g.today;
   }
   if (t.date) store::saveToday(t);
@@ -232,6 +234,7 @@ static void flushCurve() {
   int last;
   {
     StateLock l;
+    if (g.curveSim) return;  // simulierte Kurve nie in den Flash
     date = g.curveDate;
     last = g.curveLast;
     if (date && last >= 0) memcpy(buf, g.curveToday, sizeof buf);
@@ -251,16 +254,89 @@ static void restartNow(const char* why) {
 // ------------------------------------------------------------ UI-Aufgabe
 // ------------------------------------------------------------ Archiv-Aufgabe
 // Eigene Aufgabe mit niedriger Priorität: Flash-Zugriffe dürfen Anzeige und Taster nie bremsen (S3).
+static void publishCurve(const pv::CurveRecorder& r, bool sim) {
+  StateLock l;
+  memcpy(g.curveToday, r.samples(), sizeof g.curveToday);
+  g.curveDate = r.date();
+  g.curveLast = r.lastDone();
+  g.curveSim = sim;
+}
+
 static void logTask(void*) {
   static pv::CurveRecorder rec;
+  static pv::CurveRecorder simRec;  // Simulation: nur im Arbeitsspeicher, wird nie gesichert
   uint64_t last = nowMs(), lastFlush = last;
   uint32_t seenDaySeq = 0;
   int flushed = -1;
+  bool wasSim = false;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000));
     uint64_t now = nowMs();
     float dt = (now - last) / 1000.0f;
     last = now;
+
+    // --- Daten löschen (Webinterface): Archivdateien entfernen, laufende Kurve neu beginnen
+    uint8_t del;
+    {
+      StateLock l;
+      del = g.reqDataDelete & (kDelCurves | kDelDays);
+      g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete & ~(kDelCurves | kDelDays));
+    }
+    if (del & kDelCurves) {
+      dlog::wipeCurves();
+      if (rec.date()) {
+        rec.begin(rec.date());
+        flushed = -1;
+        if (!wasSim) publishCurve(rec, false);
+      }
+    }
+    if (del & kDelDays) dlog::wipeDays();
+
+    // --- Simulation: eigene Kurve nach simulierter Uhrzeit, ohne Flash
+    bool sim;
+    float simMin;
+    uint32_t simDate;
+    pv::Model m;
+    uint32_t daySeq;
+    {
+      StateLock l;
+      sim = g.sim.active;
+      simMin = g.sim.clockMin;
+      simDate = g.sim.date;
+      m = g.model;
+      daySeq = g.pendingDaySeq;
+    }
+    if (sim) {
+      if (simDate && simMin >= 0) {
+        if (simRec.date() != simDate || !wasSim) simRec.begin(simDate);
+        int done = -1;
+        // Zeitraffer: Abschnitte füllen sich schneller; dt bleibt echte Zeit (Mittelwert je Abschnitt)
+        if (simRec.tick(m, static_cast<int>(simMin), dt, &done) || !wasSim) publishCurve(simRec, true);
+        wasSim = true;
+      }
+    } else if (wasSim) {
+      wasSim = false;
+      simRec.begin(0);  // simulierte Kurve verwerfen
+      if (rec.date()) publishCurve(rec, false);
+      else {
+        StateLock l;
+        g.curveDate = 0;
+        g.curveLast = -1;
+        g.curveSim = false;
+      }
+    }
+
+    // abgeschlossenen (echten) Tag ins Archiv – auch während der Simulation
+    if (daySeq != seenDaySeq) {
+      pv::DayTotals d;
+      {
+        StateLock l;
+        d = g.pendingDay;
+      }
+      if (dlog::appendDay(d) || !dlog::available()) seenDaySeq = daySeq;
+    }
+    if (sim) continue;  // echte Werte werden während der Simulation nicht aufgezeichnet (Lücke)
+
     uint32_t date = localDate();
     if (!date) continue;  // ohne gültige Uhr nichts aufzeichnen
     time_t t = wallClock();
@@ -279,33 +355,12 @@ static void logTask(void*) {
       flushed = n - 1;
       lastFlush = now;
     }
-    pv::Model m;
-    uint32_t daySeq;
-    {
-      StateLock l;
-      m = g.model;
-      daySeq = g.pendingDaySeq;
-    }
     int done = -1;
-    if (rec.tick(m, minute, dt, &done)) {
-      StateLock l;
-      memcpy(g.curveToday, rec.samples(), sizeof g.curveToday);
-      g.curveDate = rec.date();
-      g.curveLast = rec.lastDone();
-    }
+    if (rec.tick(m, minute, dt, &done)) publishCurve(rec, false);
     // Tageskurve alle 30 min anhängen (Flash schonen; höchstens 30 min gehen bei Stromausfall verloren)
     if (rec.lastDone() > flushed && now - lastFlush >= 30 * 60 * 1000UL) {
       if (dlog::appendCurve(rec.date(), rec.samples(), rec.lastDone())) flushed = rec.lastDone();
       lastFlush = now;
-    }
-    // abgeschlossenen Tag ins Archiv
-    if (daySeq != seenDaySeq) {
-      pv::DayTotals d;
-      {
-        StateLock l;
-        d = g.pendingDay;
-      }
-      if (dlog::appendDay(d) || !dlog::available()) seenDaySeq = daySeq;
     }
   }
 }
@@ -317,6 +372,8 @@ static void uiTask(void*) {
   pv::LdrEstimator ldrEst;
   pv::Calculator calc;
   pv::EnergyCounter energy;
+  pv::EnergyCounter simEnergy;  // Simulation: eigene Tageswerte, nur im Arbeitsspeicher
+  bool wasSim = false;
   pv::SurplusTip tip;
   pv::PageRotator rotator;
   pv::StatusLed statusLed;
@@ -466,21 +523,58 @@ static void uiTask(void*) {
       float dt = (now - lastCompute) / 1000.0f;
       lastCompute = now;
       pv::UiContext ctx;
-      bool apActive, setupMode, safe, staConnected;
+      bool apActive, setupMode, safe, staConnected, sim, delRecent;
+      float simMin;
+      bool simTimeout;
       {
         StateLock l;
+        simTimeout = g.sim.active && g.sim.autoOffMin && now - g.sim.sinceMs >= g.sim.autoOffMin * 60000ULL;
+      }
+      if (simTimeout) simStop("Zeit abgelaufen");  // Simulation: Selbstabschaltung
+      {
+        StateLock l;
+        sim = g.sim.active;
+        delRecent = g.reqDataDelete & kDelRecent;
+        g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete & ~kDelRecent);
+      }
+      // Flash-Zugriffe außerhalb der Sperre
+      if (sim && !wasSim) {
+        store::saveToday(energy.today());  // Start: echte Tageswerte sichern, simulierte beginnen bei 0
+        simEnergy = pv::EnergyCounter();
+      } else if (!sim && wasSim) {
+        energy.markGap();                  // echte Werte fehlen für die Zeit der Simulation
+        simEnergy = pv::EnergyCounter();  // simulierte Tageswerte verwerfen
+      }
+      wasSim = sim;
+      if (delRecent) {  // Daten löschen: heutige Tageswerte und 31-Tage-Liste (NVS)
+        energy = pv::EnergyCounter();
+        store::clearEnergy();
+        StateLock l;
+        g.history = pv::DayHistory();
+        LOGI("energy", "Daten löschen: heutige Tageswerte und 31-Tage-Liste gelöscht");
+      }
+      {
+        StateLock l;
+        simMin = g.sim.clockMin;
         g.model = calc.compute(g.ds, cfg.calc, now, dt);
         ctx.model = g.model;
         pv::DayTotals finished;
-        if (energy.tick(g.model, localDate(), dt, &finished)) {
-          g.history.push(finished);
-          store::saveHistory(g.history);
-          g.reqSaveEnergy = true;
-          g.pendingDay = finished;  // Archiv-Aufgabe hängt ihn an /d/JJJJ.bin an
-          g.pendingDaySeq = g.pendingDaySeq + 1;
-          LOGI("energy", "Tageswechsel: %u gesichert", static_cast<unsigned>(finished.date));
+        if (sim) {
+          // Zeitraffer: Energie nach simulierter Zeit; Tageswechsel der Simulation wird nicht gespeichert
+          for (float left = dt * g.sim.speed; left > 0; left -= 10)  // Schritte bis 10 s (sonst gilt es als Lücke)
+            simEnergy.tick(g.model, g.sim.date, left > 10 ? 10 : left, &finished);
+          g.today = simEnergy.today();
+        } else {
+          if (energy.tick(g.model, localDate(), dt, &finished)) {
+            g.history.push(finished);
+            store::saveHistory(g.history);
+            g.reqSaveEnergy = true;
+            g.pendingDay = finished;  // Archiv-Aufgabe hängt ihn an /d/JJJJ.bin an
+            g.pendingDaySeq = g.pendingDaySeq + 1;
+            LOGI("energy", "Tageswechsel: %u gesichert", static_cast<unsigned>(finished.date));
+          }
+          g.today = energy.today();
         }
-        g.today = energy.today();
         tip.update(g.model, cfg.tipThresholdW, cfg.tipMinMinutes, dt);
         g.tipActive = tip.active();
         g.errorMask = computeErrors(now);
@@ -500,6 +594,13 @@ static void uiTask(void*) {
         staConnected = g.staConnected;
       }
       strncpy(ctx.version, PV_FW_VERSION, sizeof ctx.version - 1);
+      ctx.simActive = sim;
+      ctx.simBanner = sim && (now / 1000) % 10 == 0;  // alle 10 s kurz „Simulation“ einblenden
+      if (sim && simMin >= 0) {
+        // Infoseite zeigt die simulierte Uhrzeit
+        ctx.simHour = static_cast<int>(simMin) / 60;
+        ctx.simMinute = static_cast<int>(simMin) % 60;
+      }
       if (ctx.timeValid) {
         time_t t = wallClock();
         struct tm tmv;
@@ -520,9 +621,10 @@ static void uiTask(void*) {
       ctx.message = msg;
       pv::PageId page = rotator.tick(dt, ctx.tipActive, msg);
       if (safe) page = pv::PageId::SafeMode;
-      else if (setupMode && (now < setupShowUntil || (!cfg.demo && (!cfg.wifiSsid[0] || apActive)) ||
-                             (cfg.demo && !cfg.wifiSsid[0] && now < 60000)))
-        // Demo ohne WLAN: Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten), danach Demo-Werte
+      else if (setupMode && (now < setupShowUntil || (!sim && (!cfg.wifiSsid[0] || apActive)) ||
+                             (sim && !cfg.wifiSsid[0] && now < 60000)))
+        // Simulation ohne WLAN (Demo-Build): Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten),
+        // danach simulierte Werte
         page = pv::PageId::Setup;
       else if (apActive && page == pv::PageId::Main && msg == pv::E_WIFI)
         page = pv::PageId::Setup;  // nach Routertausch: Hotspot-Daten zeigen
@@ -651,10 +753,11 @@ void setup() {
   g.bootCount = store::nextBootCount();
   pv::Settings s;
   bool had = store::loadSettings(s);
-#ifdef PV_DEMO_DEFAULT
-  if (!had) s.demo = true;  // Demo-Build: ohne Konto sofort Werte zeigen
-#endif
   g.cfg = s;
+#ifdef PV_DEMO_DEFAULT
+  // Demo-Build: Simulation bei jedem Start an (ohne Selbstabschaltung), im Webinterface abschaltbar
+  simStart(0, 1, 0, -1);
+#endif
   updateLogSecrets(s);
   store::loadHistory(g.history);
   if (!s.wifiSsid[0]) g.setupMode = true;

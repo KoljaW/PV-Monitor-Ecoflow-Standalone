@@ -123,8 +123,9 @@ EcoFlow wird erst in Phase 3 eingerichtet.
 
 ### C1. Umlaute prüfen
 
-1. Wenn die Werte noch „--“ zeigen, kommt kein Umlaut vor. Darum zum Prüfen kurz den Demo-Modus einschalten:
-   **Diagnose → System → Haken „Demo-Modus (simulierte Werte)“ → Speichern.**
+1. Wenn die Werte noch „--“ zeigen, kommt kein Umlaut vor. Darum zum Prüfen kurz die Simulation einschalten:
+   **Diagnose → Expertenmodus an → Karte „Simulation (freies Spiel)“ → Selbst beenden nach: „4 Stunden“ →
+   „Simulation starten“.** Oben im Webinterface erscheint ein lila Hinweis „Simulation“.
 2. Auf dem LCD bei „Akku“ steht „lädt“ oder „liefert“.
 
 | LCD zeigt | Aktion |
@@ -236,25 +237,28 @@ Danach Mindesthelligkeit wieder auf `8` zurücksetzen.
 
 ---
 
-## Teil F: Demo-Szenarien (Fehleranzeigen ansehen)
+## Teil F: Simulation – Fehleranzeigen und freies Spiel
 
-Der Demo-Modus ist aus Teil C1 noch an.
+Die Simulation ist aus Teil C1 noch an (sonst wie dort beschrieben einschalten). Alles Wissenswerte steht in
+[docs/Simulation.md](../Simulation.md).
 
-1. **Diagnose → System → Demo-Szenario** wählen → **Speichern**. Je Szenario 1–2 min beobachten:
+1. **Diagnose → Simulation → Szenario** wählen → **„Änderungen übernehmen“**. Je Szenario 1–2 min beobachten:
 
 | Szenario | Erwartet auf dem LCD |
 |---|---|
-| normaler Tag | Werte ändern sich alle paar Sekunden; ca. alle 5 min springt „Haus“ für 30 s um 1,8 kW hoch (simulierter Wasserkocher) |
-| EcoFlow-Werte veralten | nach ca. 1,5 min erscheint vor den Werten ein **Sanduhr-Symbol** (= alt) und im Wechsel „Akku meldet sich nicht“ **E04**; nach 5 min stehen „-- seit hh:mm“ statt der Werte |
-| Shelly fehlt | kaum sichtbar: Der Netzwert kommt dann von EcoFlow. Unter **Diagnose → Vergleich** ist „Netz laut Shelly (roh)“ leer |
-| Login abgelehnt | im Wechsel (5 s) „EcoFlow-Zugang abgelehnt. Passwort prüfen“ **E03** und die Werte (als „--“) |
-| Stream offline | „Akku meldet sich nicht. Stream prüfen“ **E04** im Wechsel |
-| viel Sonne (Tipp) | nur sichtbar, wenn die Seite „Tipp“ eingeschaltet ist (Phase 6); die **weiße Status-LED** leuchtet aber auch so (nach der Tipp-Wartezeit, Standard 10 min) |
+| wechselhaft | Werte ändern sich ständig: Wolken ziehen über die Module, im Haus starten Geräte (Wasserkocher, Herd, Waschmaschine …). Alle 10 s steht 1 s lang „** SIMULATION **“ in der ersten Zeile |
+| sonniger Tag / Akku voll | viel Sonne, Akku lädt; bei vollem Akku Einspeisung. Die **weiße LED** leuchtet nach der Tipp-Wartezeit (Standard 10 min) |
+| Akku fast leer | Akku bei ca. 10 %, „Netzbezug“ übernimmt |
+| Störung: EcoFlow-Werte veralten | nach ca. 30 s keine neuen Werte; nach weiteren ca. 1,5 min ein **Sanduhr-Symbol** (= alt) und im Wechsel „Akku meldet sich nicht“ **E04**; nach 5 min „-- seit hh:mm“ |
+| Störung: Shelly antwortet nicht | kleiner Hinweis **E05** (Infoseite, Webinterface); der Netzwert kommt dann von EcoFlow |
+| Störung: EcoFlow-Zugang abgelehnt | im Wechsel (5 s) „EcoFlow-Zugang abgelehnt. Passwort prüfen“ **E03** |
+| Störung: Stream offline | „Akku meldet sich nicht. Stream prüfen“ **E04** im Wechsel |
+| Stream als Nebengerät | im Wechsel „Nebengerät gewählt“ **E12**, Sonne und Akku als „--“ |
 
-> Die Zeiten beim Szenario „EcoFlow-Werte veralten“ kommen aus **Einstellungen → Berechnung → „alt“ nach (90 s) /
-> „--“ nach (300 s)**. Szenario-Wechsel wirken nach wenigen Sekunden.
+> Tipp: **Zeitraffer „360-fach“** spielt einen ganzen Tag in 4 Minuten durch – gut, um Tag/Nacht, Tageskurve
+> (Verlauf → Tageskurve) und LED-Muster zu sehen. Die simulierte Uhrzeit steht auf der Infoseite des Displays.
 
-2. Zum Schluss Szenario **normaler Tag** wählen → Speichern. Der Demo-Modus bleibt für Teil G an.
+2. Zum Schluss Szenario **wechselhaft** wählen → „Änderungen übernehmen“.
 
 ---
 
@@ -287,10 +291,9 @@ Stürzt sie vorher ab, startet automatisch wieder die alte Version.
 3. ZIP entpacken. Darin: `esp32c3/firmware.bin` (normale Firmware) und `esp32c3_demo/firmware.bin`.
    Für das Update **`esp32c3/firmware.bin`** nehmen. (GitHub hält diese Dateien 90 Tage bereit.)
 
-> **Demo → normale Firmware:** Ein Update behält alle Einstellungen (WLAN, Zugangsdaten, Helligkeit …). Auch der
-> Haken **Diagnose → System → Demo-Modus** bleibt, wie er ist. Wenn Sie bisher die Demo-Firmware hatten und echte
-> Werte sehen wollen: nach dem Update prüfen, dass der Haken **aus** ist. Der einzige Unterschied der beiden
-> Firmware-Dateien ist dieser Haken bei einem fabrikneuen Gerät.
+> **Demo → normale Firmware:** Ein Update behält alle Einstellungen (WLAN, Zugangsdaten, Helligkeit …). Die
+> Simulation wird **nie** gespeichert: Nach dem Update (= Neustart) ist sie aus. Der einzige Unterschied der beiden
+> Firmware-Dateien: Die Demo-Firmware schaltet die Simulation bei jedem Start ein.
 
 ### G2. Normales Update
 
@@ -351,11 +354,13 @@ Ergebnis in die Protokollvorlage.
 
 ---
 
-## Teil H: Demo-Modus wieder ausschalten
+## Teil H: Simulation beenden
 
-1. **Diagnose → System → Haken „Demo-Modus“ entfernen → Speichern**.
+1. Ist oben noch der lila Hinweis „Simulation“ zu sehen: dort auf **„Beenden“** tippen. (Nach dem Update in Teil G
+   ist sie schon aus.)
 
-> **Erwartet:** Das LCD zeigt „--“ (noch keine Datenquelle). Das ist bis Phase 3 richtig.
+> **Erwartet:** Das LCD zeigt „--“ (noch keine Datenquelle). Das ist bis Phase 3 richtig. Die simulierten
+> Tageswerte und Kurven sind verworfen; im Verlauf ist nichts davon gespeichert.
 
 ---
 
@@ -367,11 +372,11 @@ Ergebnis in die Protokollvorlage.
 - [ ] Zeichensatz (A00/A02) und Lichtsensor-Richtung eingestellt
 - [ ] Einstellung überlebt Stecker ziehen; „Letzter Neustart: Einschalten“
 - [ ] Sicherung enthält **keine** Passwörter; Wiederherstellen funktioniert
-- [ ] Demo-Szenarien angesehen
+- [ ] Simulations-Szenarien angesehen
 - [ ] Normales Update: „auf Probe“ verschwindet nach 60 s
 - [ ] **Absturztest per Webinterface: Gerät kehrt zur alten Version zurück**
 - [ ] Optional: Stecker ziehen während des Updates überstanden
-- [ ] Demo-Modus wieder aus
+- [ ] Simulation beendet
 - [ ] Alles in der [Protokollvorlage](Protokollvorlage.md) eingetragen
 
 Weiter mit [Phase 3](Phase3_EcoFlow_Geraet.md).

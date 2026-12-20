@@ -30,6 +30,7 @@
 #include "settings_json.h"
 #include "sha256.h"
 #include "shelly_client.h"
+#include "simulator.h"
 #include "system.h"
 #include "version.h"
 
@@ -385,6 +386,7 @@ void handleSession() {
   d["apActive"] = g.apActive;
   d["version"] = PV_FW_VERSION;
   d["safeMode"] = g.safeMode;
+  d["sim"] = g.sim.active;
   sendJson(200, d);
 }
 
@@ -611,7 +613,22 @@ void handleStatus() {
   s["ldrFault"] = g.ldrFault;
   s["backlight"] = g.pwmPct;
   s["displayOn"] = g.displayOn;
-  s["demo"] = g.cfg.demo;
+  JsonObject sm = d["sim"].to<JsonObject>();
+  sm["active"] = g.sim.active;
+  if (g.sim.active) {
+    sm["scenario"] = g.sim.scenario;
+    sm["name"] = pv::simScenarioName(g.sim.scenario);
+    sm["speed"] = g.sim.speed;
+    sm["autoOffMin"] = g.sim.autoOffMin;
+    sm["startMin"] = g.sim.startMin;
+    if (g.sim.autoOffMin) {
+      uint64_t end = g.sim.sinceMs + g.sim.autoOffMin * 60000ULL;
+      sm["leftS"] = end > now ? static_cast<uint32_t>((end - now) / 1000) : 0;
+    }
+    sm["clockMin"] = lroundf(g.sim.clockMin);
+    sm["cloud"] = lroundf(g.sim.cloud * 100);
+    sm["device"] = g.sim.device;
+  }
   if (lastErr[0]) s["lastError"] = lastErr;
   sendJson(200, d);
 }
@@ -1156,6 +1173,47 @@ void handlePage() {
   sendMsg(200, "ok");
 }
 
+// Simulation („Freies Spiel“, Experte): an, ändern, aus. Nur im Arbeitsspeicher (app_state.h).
+void handleSim() {
+  if (!guard(true)) return;
+  JsonDocument in;
+  if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
+  if (!(in["on"] | false)) {
+    simStop("Webinterface");
+    return sendMsg(200, "Simulation aus. Simulierte Werte und Aufzeichnungen sind verworfen, echte Werte kommen wieder.");
+  }
+  int sc = in["scenario"] | 0;
+  if (sc < 0 || sc >= pv::kSimScenarios) return sendMsg(400, "Unbekanntes Szenario");
+  int speed = in["speed"] | 1;
+  int off = in["autoOffMin"] | 60;
+  int start = in["startMin"] | -1;
+  if (off < 0 || off > 1440) return sendMsg(400, "Selbstabschaltung: 0 bis 1440 Minuten");
+  simStart(static_cast<uint8_t>(sc), static_cast<uint16_t>(speed), static_cast<uint16_t>(off), static_cast<int16_t>(start));
+  sendMsg(200, "Simulation läuft. Echte Werte werden so lange nicht genommen und nichts gespeichert.");
+}
+
+// Aufgezeichnete (echte) Daten löschen. what: "curves", "days", "recent", "all"; confirm: "LOESCHEN"
+void handleDataDelete() {
+  if (!guard(true)) return;
+  JsonDocument in;
+  if (!parseBody(in) || strcmp(in["confirm"] | "", "LOESCHEN") != 0) return sendMsg(400, "Bitte bestätigen");
+  const char* w = in["what"] | "";
+  uint8_t m = 0;
+  if (!strcmp(w, "curves")) m = kDelCurves;
+  else if (!strcmp(w, "days")) m = kDelDays;
+  else if (!strcmp(w, "recent")) m = kDelRecent;
+  else if (!strcmp(w, "all")) m = kDelCurves | kDelDays | kDelRecent;
+  else return sendMsg(400, "Was soll gelöscht werden?");
+  if ((m & (kDelCurves | kDelDays)) && !dlog::available() && m != (kDelCurves | kDelDays | kDelRecent))
+    return sendMsg(503, "Datenarchiv nicht verfügbar");
+  {
+    StateLock l;
+    g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete | m);
+  }
+  LOGI("web", "Daten löschen angefordert: %s", w);
+  sendMsg(200, "Wird gelöscht – in wenigen Sekunden erledigt. Einstellungen bleiben erhalten.");
+}
+
 void handleFactory() {
   if (!guard(true)) return;
   JsonDocument in;
@@ -1320,6 +1378,8 @@ void webBegin() {
   on("/api/led/test", HTTP_POST, H(handleLedTest));
   on("/api/page", HTTP_POST, H(handlePage));
   on("/api/factory", HTTP_POST, H(handleFactory));
+  on("/api/sim", HTTP_POST, H(handleSim));
+  on("/api/data/delete", HTTP_POST, H(handleDataDelete));
   on("/api/update", HTTP_POST, H(handleUpdate));
   httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, notFound);
   LOGI("web", "Webserver bereit (bis zu %u Verbindungen)", static_cast<unsigned>(c.max_open_sockets));

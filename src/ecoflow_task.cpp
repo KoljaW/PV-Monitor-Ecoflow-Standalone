@@ -38,14 +38,14 @@ bool wifiUp() {
 }
 
 // Kennung der EcoFlow-relevanten Einstellungen: nur deren Änderung verbindet neu
-static uint32_t efConfigHash(const pv::Settings& c, bool safe) {
+static uint32_t efConfigHash(const pv::Settings& c, bool safe, bool sim) {
   uint32_t h = 2166136261u;
   auto mix = [&h](const void* d, size_t n) {
     const uint8_t* p = static_cast<const uint8_t*>(d);
     for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 16777619u;
   };
   mix(&c.efMode, sizeof c.efMode);
-  mix(&c.demo, sizeof c.demo);
+  mix(&sim, sizeof sim);
   mix(c.efEmail, strlen(c.efEmail));
   mix(c.efPassword, strlen(c.efPassword));
   mix(c.efAccessKey, strlen(c.efAccessKey));
@@ -63,7 +63,7 @@ static void ecoflowTask(void*) {
   pv::Settings cfg;
   for (;;) {
     g.hbEf = nowMs();
-    bool force = false, safe = false;
+    bool force = false, safe = false, sim = false;
     {
       StateLock l;
       if (g.cfgGen != seenGen) {
@@ -75,8 +75,9 @@ static void ecoflowTask(void*) {
         force = true;
       }
       safe = g.safeMode;
+      sim = g.sim.active;
     }
-    uint32_t h = efConfigHash(cfg, safe);
+    uint32_t h = efConfigHash(cfg, safe, sim);
     if (first || force || h != curHash) {
       first = false;
       curHash = h;
@@ -91,7 +92,7 @@ static void ecoflowTask(void*) {
         for (int f = 0; f <= static_cast<int>(pv::Field::EfWifiRssi); ++f) g.ds.clear(static_cast<pv::Field>(f));
       }
       if (safe) src = nullptr;
-      else if (cfg.demo) src = createDemoSource();
+      else if (sim) src = createSimSource();
       else if (cfg.efMode == pv::EcoflowMode::AppLogin) src = createAppSource();
       else if (cfg.efMode == pv::EcoflowMode::OpenApi) src = createOpenApiSource();
       if (src) LOGI("ecoflw", "Quelle: %s", src->name());

@@ -24,6 +24,24 @@ struct SourceStatus {
   int lastHttp = 0;
 };
 
+// Simulation („Freies Spiel“, Experte): nur im Arbeitsspeicher. Nach einem Neustart ist sie aus.
+// Solange sie läuft, werden echte EcoFlow- und Shelly-Werte nicht genommen und nichts in den Flash
+// geschrieben; die simulierten Tageswerte und Kurven verschwinden beim Ausschalten (docs/Simulation.md).
+struct SimState {
+  bool active = false;
+  uint8_t scenario = 0;
+  uint16_t speed = 1;        // Zeitraffer: 1, 10, 60, 360
+  uint16_t autoOffMin = 60;  // schaltet sich nach ... min selbst aus (0 = nie)
+  int16_t startMin = -1;     // Startuhrzeit (Minute des Tages), -1 = jetzige Uhrzeit
+  uint64_t sinceMs = 0;
+  uint32_t gen = 0;          // steigt bei jeder Änderung (Quelle startet neu)
+  // von der Simulation gemeldet (für Anzeige und Aufzeichnung)
+  float clockMin = -1;       // simulierte Uhrzeit
+  uint32_t date = 0;         // simuliertes Datum JJJJMMTT
+  float cloud = 0;
+  char device[20] = "";
+};
+
 struct AppState {
   SemaphoreHandle_t mtx = nullptr;
 
@@ -96,12 +114,25 @@ struct AppState {
   volatile bool reqWifiReconnect = false;
   volatile bool reqSaveEnergy = false;
   volatile int8_t webPageCmd = 0;  // Blättern aus dem Webinterface: +1 / -1
+  volatile uint8_t reqDataDelete = 0;  // Daten löschen: Bits kDelCurves | kDelDays | kDelRecent
+
+  SimState sim;
+  bool curveSim = false;  // curveToday enthält gerade simulierte Werte
 
   // Lebenszeichen (für Überwachung)
   volatile uint64_t hbUi = 0, hbNet = 0, hbEf = 0, hbShelly = 0;
 };
 
 extern AppState g;
+
+// Daten löschen (Bits für reqDataDelete)
+constexpr uint8_t kDelCurves = 1;  // Tageskurven im Archiv (Aufgabe log)
+constexpr uint8_t kDelDays = 2;    // Tageswerte und Monatssummen im Archiv (Aufgabe log)
+constexpr uint8_t kDelRecent = 4;  // heutige Tageswerte und 31-Tage-Liste im NVS (Aufgabe ui)
+
+// Simulation ein-/ausschalten (nimmt die Sperre selbst; aus jeder Aufgabe erlaubt)
+void simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin);
+void simStop(const char* why);
 
 class StateLock {
  public:

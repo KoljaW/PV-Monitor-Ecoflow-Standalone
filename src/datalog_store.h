@@ -59,6 +59,11 @@ class Importer {
   char err_[64] = "";
 };
 
+// Aufgezeichnete Daten löschen (Webinterface „Daten löschen“). Löschen braucht keine Schreibbremse:
+// LittleFS gibt nur Blöcke frei. Liefert die Zahl gelöschter Dateien.
+int wipeCurves();  // alle Tageskurven /c/*
+int wipeDays();    // Tageswerte /d/* und Monatssummen /m.bin
+
 struct Info {
   size_t totalBytes = 0, usedBytes = 0;
   int curves = 0, years = 0, months = 0;

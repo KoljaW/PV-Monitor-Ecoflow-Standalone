@@ -4,7 +4,8 @@
 gleiche Zahlen wie in der App, richtige Richtung (lädt/liefert), saubere Anzeige veralteter Werte.
 
 **Voraussetzung:** [Phase 0](Phase0_EcoFlow_am_PC.md) (Zugang funktioniert am PC, Vorzeichen notiert) und
-[Phase 2](Phase2_WLAN_Web_Update.md) abgeschlossen. Demo-Modus ist **aus**.
+[Phase 2](Phase2_WLAN_Web_Update.md) abgeschlossen. Die Simulation ist **aus** (kein lila Hinweis oben im
+Webinterface) – sonst nimmt das Gerät keine echten Werte.
 
 > Haben Sie mir die Ergebnisse von Phase 0 geschickt und gibt es dazu eine neue Firmware-Version, spielen Sie diese
 > **zuerst** per Webinterface ein (Phase 2, Teil G2).

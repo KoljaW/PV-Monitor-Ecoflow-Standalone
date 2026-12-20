@@ -108,10 +108,15 @@ uint8_t StatusLed::update(const LedSettings& s, const Model& m, const LedInput& 
   }
   active_ = best;
 
-  // --- Grundhelligkeit: mit der Beleuchtung mitdimmen; ist das Display aus (dunkel/Nacht), bleibt auch die LED aus
+  // --- Grundhelligkeit: mit der Beleuchtung mitdimmen
   uint8_t pct = maxPct;
+  bool night = false;
   if (s.followDisplay && !in.testActive) {
-    if (!in.displayOn || in.displayPct == 0) return 0;
+    if (!in.displayOn || in.displayPct == 0) {
+      // Display aus (dunkel/Nacht): Nachtlicht im Taster (oder aus)
+      if (s.nightPct == 0) return 0;
+      night = true;
+    }
     uint32_t p = static_cast<uint32_t>(maxPct) * in.displayPct / 100u;
     pct = static_cast<uint8_t>(p < 3 ? 3 : p);  // ganz schwach bleibt sichtbar
     if (pct > maxPct) pct = maxPct;
@@ -124,6 +129,14 @@ uint8_t StatusLed::update(const LedSettings& s, const Model& m, const LedInput& 
     since_ = in.nowMs;
   }
   float lvl = ledPatternLevel(pat, in.nowMs - since_, s.dimPct);
+  if (night) {
+    // ruhiges Glimmen; mit nightPattern schwankt es im Takt des Musters zwischen 35 und 100 %
+    uint8_t n = s.nightPct < maxPct ? s.nightPct : maxPct;
+    if (n == 0) return 0;
+    float k = s.nightPattern && best >= 0 && pat != LedPattern::Off ? 0.35f + 0.65f * lvl : 1.0f;
+    long v = std::lround(n * k);
+    return static_cast<uint8_t>(v < 1 ? 1 : v);
+  }
   return static_cast<uint8_t>(std::lround(pct * lvl));
 }
 

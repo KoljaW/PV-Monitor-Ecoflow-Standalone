@@ -303,6 +303,37 @@ void listYears(const std::function<void(uint16_t)>& cb) {
   for (uint32_t v : y) cb(static_cast<uint16_t>(v));
 }
 
+namespace {
+int wipeDir(const char* dir, void (*path)(uint32_t, char*, size_t)) {
+  std::vector<uint32_t> v;
+  listDir(dir, v);
+  int n = 0;
+  for (uint32_t x : v) {
+    char p[24];
+    path(x, p, sizeof p);
+    if (LittleFS.remove(p)) ++n;
+  }
+  return n;
+}
+}  // namespace
+
+int wipeCurves() {
+  if (!g_ok) return 0;
+  Lock l;
+  int n = wipeDir("/c", curvePath);
+  LOGI("dlog", "Daten löschen: %d Tageskurven gelöscht", n);
+  return n;
+}
+
+int wipeDays() {
+  if (!g_ok) return 0;
+  Lock l;
+  int n = wipeDir("/d", [](uint32_t y, char* o, size_t c) { dayPath(static_cast<uint16_t>(y), o, c); });
+  if (LittleFS.exists("/m.bin") && LittleFS.remove("/m.bin")) ++n;
+  LOGI("dlog", "Daten löschen: Tageswerte und Monatssummen gelöscht (%d Dateien)", n);
+  return n;
+}
+
 Info info() {
   Info i;
   i.writes = g_budget.total();

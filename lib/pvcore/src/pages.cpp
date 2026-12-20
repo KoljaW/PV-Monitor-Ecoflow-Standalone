@@ -492,7 +492,9 @@ void renderTip(const UiContext& c, LcdScreen& s) {
 
 void renderInfo(const UiContext& c, LcdScreen& s) {
   char b[32];
-  if (c.timeValid) {
+  if (c.simActive && c.simHour >= 0) {
+    std::snprintf(b, sizeof b, "SIMULATION  %02d:%02d", c.simHour, c.simMinute);
+  } else if (c.timeValid) {
     std::snprintf(b, sizeof b, "%02d:%02d  %02d.%02d.%04d", c.hour, c.minute, c.day, c.month, c.year);
   } else {
     std::snprintf(b, sizeof b, "Uhrzeit: --:--");
@@ -575,10 +577,20 @@ void renderHold(const UiContext& c, LcdScreen& s) {
 void renderPage(PageId id, const UiContext& c, LcdScreen& s) {
   s.clear();
   switch (id) {
-    case PageId::Main: renderMain(c, s); break;
-    case PageId::Today: renderToday(c, s); break;
-    case PageId::Big: renderBig(c, s); break;
-    case PageId::Tip: renderTip(c, s); break;
+    case PageId::Main:
+    case PageId::Today:
+    case PageId::Big:
+    case PageId::Tip:
+      if (id == PageId::Main) renderMain(c, s);
+      else if (id == PageId::Today) renderToday(c, s);
+      else if (id == PageId::Big) renderBig(c, s);
+      else renderTip(c, s);
+      // Simulation: alle 10 s eine Sekunde lang deutlich sagen, dass die Werte nicht echt sind
+      if (c.simBanner) {
+        s.clearRow(0);
+        s.field(0, 0, 20, "** SIMULATION **", Align::Center);
+      }
+      break;
     case PageId::Info: renderInfo(c, s); break;
     case PageId::Message: renderMessage(c, s); break;
     case PageId::Setup: renderSetup(c, s); break;

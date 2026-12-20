@@ -1,7 +1,7 @@
 // Austauschbare EcoFlow-Datenquelle. Alle Quellen LESEN NUR.
 //  - AppSource:  inoffizieller App-Zugang (E-Mail/Passwort -> MQTT/TLS, Protobuf)
 //  - OpenApiSource: offizielle Entwickler-API (Access-/Secret-Key, HTTPS/JSON)
-//  - DemoSource: simulierte Werte für Anzeige- und Fehlertests
+//  - SimSource: Simulation (Experte), ersetzt EcoFlow UND Shelly, nur im Arbeitsspeicher
 #pragma once
 #include "app_state.h"
 #include "ecoflow_proto.h"
@@ -19,7 +19,7 @@ class EcoflowSource {
 
 EcoflowSource* createAppSource();
 EcoflowSource* createOpenApiSource();
-EcoflowSource* createDemoSource();
+EcoflowSource* createSimSource();
 
 // Gemeinsame Hilfen
 void efApplyUpdates(const pv::EcoflowParseResult& r);  // Werte übernehmen + Status

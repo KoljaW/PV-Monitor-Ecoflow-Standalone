@@ -80,8 +80,6 @@ struct Settings {
   char tz[48] = "CET-1CEST,M3.5.0,M10.5.0/3";
   char ntpServer[48] = "pool.ntp.org";
   char hostname[24] = "pvmonitor";
-  bool demo = false;
-  uint8_t demoScenario = 0;
 
   bool hasWebPassword() const { return webPassHash[0] != 0; }
   bool ecoflowConfigured() const;

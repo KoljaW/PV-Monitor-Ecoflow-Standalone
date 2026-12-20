@@ -109,6 +109,10 @@ body:not(.expert) .x{display:none!important}
 .xbar input{margin:0}
 .xtag{font-size:11px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn);font-weight:700;letter-spacing:.3px;text-transform:none;vertical-align:middle}
 header .pill.warn{background:#b25e00;color:#fff}
+header{flex-wrap:wrap}
+#simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:14px}
+#simbar.hidden{display:none}#simbar button{background:#fff;color:#6b3fa0;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;flex:none}
+.simst{font-size:14px;margin:8px 0}
 /* Display-Spiegel mit Blättern */
 .lcdnav{display:flex;align-items:center;justify-content:center;gap:8px}
 .lcdnav .lcd{min-width:0}
@@ -149,7 +153,8 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 </style>
 </head>
 <body>
-<header><h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd35c" stroke="#ffd35c"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#ffd35c"/></svg>PV Monitor</h1><span id="hdr" class="pill"></span></header>
+<header><h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd35c" stroke="#ffd35c"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#ffd35c"/></svg>PV Monitor</h1><span id="hdr" class="pill"></span>
+<div id="simbar" class="hidden"><span><b>Simulation</b> – Werte erfunden, nichts wird gespeichert<span id="simleft"></span></span><button id="simoff2">Beenden</button></div></header>
 <nav id="nav" class="hidden">
   <button data-v="ov" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg><span>Übersicht</span></button>
   <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Verlauf</span></button>
@@ -272,7 +277,10 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <h3>Helligkeit</h3>
     <div class="grid2"><div><label>Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100"></div>
     <div><label>Muster „schwach“ (% davon)</label><input id="l_dimPct" type="number" min="1" max="100"></div></div>
-    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen, aus wenn das Display aus ist (empfohlen)</label>
+    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
+    <div class="grid2"><div><label>Nachtlicht im Taster (%)</label><input id="l_nightPct" type="number" min="0" max="30"></div><div></div></div>
+    <p class="hint">Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED im Taster ganz schwach – so finden Sie den Knopf im Dunkeln. 0 = aus. Gilt nur mit „mitdimmen“. Empfehlung: 2–5 %.</p>
+    <label class="chk x"><input type="checkbox" id="l_nightPattern">Muster auch nachts zeigen (z. B. Störung) – nur schwach, im Takt des Musters</label>
     <div class="x"><h3>Schwellen der Bedingungen <span class="xtag">Experte</span></h3>
     <div class="grid2">
     <div><label>Netzbezug: an ab (W)</label><input id="l_importOnW" type="number" min="1"></div>
@@ -362,13 +370,30 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <button class="b sec" onclick="location.href='/api/archive/backup'">Archiv sichern</button>
     <label for="af">Archiv einspielen (.bin)</label><input id="af" type="file" accept=".bin,application/octet-stream">
     <button class="b" id="ab">Archiv wiederherstellen</button><div id="am"></div></div>
+  <div class="card" id="d-del"><h2>Daten löschen</h2>
+    <p class="hint">Löscht aufgezeichnete Werte. Einstellungen, WLAN und Passwörter bleiben. Tipp: vorher „Archiv sichern“. Gelöscht ist gelöscht – es gibt keinen Papierkorb.</p>
+    <label for="delw">Was soll gelöscht werden?</label><select id="delw">
+      <option value="curves">Tageskurven (Verlauf über den Tag)</option>
+      <option value="days">Tageswerte, Monate und Jahre im Archiv</option>
+      <option value="recent">Heutige Werte und Liste der letzten 31 Tage</option>
+      <option value="all">Alles Aufgezeichnete</option></select>
+    <button class="b dang" id="delb">Löschen …</button><div id="delm"></div></div>
+  <div class="card x" id="d-sim"><h2>Simulation (freies Spiel) <span class="xtag">Experte</span></h2>
+    <p class="hint">Spielt einen ganzen Tag mit erfundenen, sich bewegenden Werten durch – Sonne mit Wolken, Haushaltsgeräte, Akku, Einspeisung, Störungen. So lassen sich Anzeige, LED, Tipp, Seiten und Verlauf ohne echte Anlage ausprobieren.
+    <b>Solange die Simulation läuft, nimmt das Gerät keine echten Werte</b> und speichert nichts dauerhaft. Beim Beenden (oder nach einem Neustart) sind die simulierten Werte und Aufzeichnungen weg; für die Zeit fehlen echte Werte (Lücke).</p>
+    <div class="grid2">
+    <div><label for="sim_sc">Szenario</label><select id="sim_sc"></select></div>
+    <div><label for="sim_sp">Zeitraffer</label><select id="sim_sp"><option value="1">Echtzeit</option><option value="10">10-fach</option><option value="60">60-fach (1 min = 1 h)</option><option value="360">360-fach (4 min = 1 Tag)</option></select></div>
+    <div><label for="sim_st">Startuhrzeit</label><select id="sim_st"><option value="-1">jetzt</option><option value="360">06:00</option><option value="540">09:00</option><option value="720">12:00</option><option value="900">15:00</option><option value="1080">18:00</option><option value="1260">21:00</option><option value="0">00:00</option></select></div>
+    <div><label for="sim_off">Selbst beenden nach</label><select id="sim_off"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 Stunde</option><option value="240">4 Stunden</option><option value="0">nie (bis Beenden/Neustart)</option></select></div></div>
+    <p class="hint">Zeitraffer: Der simulierte Tag läuft schneller, die Tageswerte (kWh) zählen nach simulierter Zeit. Die Uhr des Geräts bleibt echt; die simulierte Uhrzeit steht auf der Infoseite des Displays.</p>
+    <div class="simst" id="simst"></div>
+    <button class="b" id="simon">Simulation starten</button><button class="b sec" id="simoff">Beenden</button><div id="simm"></div></div>
   <div class="card"><h2>Update</h2>
     <p class="hint">Datei <code>firmware.bin</code> wählen. Startet die neue Version nicht sauber, kehrt das Gerät automatisch zur alten zurück.</p>
     <input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
   <div class="card"><h2>System</h2>
     <div class="x">
-    <label class="chk"><input type="checkbox" id="y_demo">Demo-Modus (simulierte Werte)</label>
-    <label>Demo-Szenario</label><select id="y_demoScenario"><option value="0">normaler Tag</option><option value="1">EcoFlow-Werte veralten</option><option value="2">Shelly fehlt</option><option value="3">Login abgelehnt</option><option value="4">Stream offline</option><option value="5">viel Sonne (Tipp)</option></select>
     <label>Gerätename (pvmonitor → pvmonitor.local)</label><input id="y_hostname">
     <label>Zeitzone (POSIX)</label><input id="y_tz">
     <label>Zeitserver</label><input id="y_ntp">
@@ -501,7 +526,7 @@ async function boot(){
   $('#hdr').dataset.v='v'+s.version+(s.safeMode?' · abgesichert':'');$('#hdr').textContent=$('#hdr').dataset.v;
   if(!s.auth){showLogin();return}
   CFG=await api('/api/config');
-  if(s.setup||s.needPassword||!CFG.ecoflow.sn&&CFG.ecoflow.mode==0&&!CFG.system.demo){startWizard(s);return}
+  if(s.setup||s.needPassword||!CFG.ecoflow.sn&&CFG.ecoflow.mode==0&&!s.sim){startWizard(s);return}
   setNav(true);navArrows();go('ov');
 }
 function navArrows(){const on=CFG&&CFG.display.webPageNav!==false;$('#lcdp').classList.toggle('hidden',!on);$('#lcdn').classList.toggle('hidden',!on)}
@@ -555,7 +580,17 @@ async function refresh(){
   if(inflight)return;inflight=true;
   try{ST=await api('/api/status',{timeout:8000});connState(true)}catch(e){connState(false);return}finally{inflight=false}
   render()}
+// Simulation: Hinweis oben auf jeder Seite, Zustand in der Diagnose
+const SIMSC=['wechselhaft','sonniger Tag (viel Überschuss, Tipp)','trüber Tag','Akku fast leer','Akku voll (Einspeisung)','viel Verbrauch','Störung: EcoFlow-Werte veralten','Störung: Stream offline','Störung: EcoFlow-Zugang abgelehnt','Störung: Shelly antwortet nicht','Stream als Nebengerät'];
+$('#sim_sc').innerHTML=SIMSC.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function simUi(){const s=ST.sim||{};const was=!$('#simbar').classList.contains('hidden');$('#simbar').classList.toggle('hidden',!s.active);if(was!==!!s.active)measure();
+  $('#simleft').textContent=s.active?' · '+s.name+(s.leftS>=0?' · endet in '+Math.ceil(s.leftS/60)+' min':''):'';
+  if(s.active&&!simUi.f){simUi.f=1;$('#sim_sc').value=s.scenario;$('#sim_sp').value=s.speed;$('#sim_st').value=s.startMin;$('#sim_off').value=s.autoOffMin}if(!s.active)simUi.f=0;
+  $('#simst').innerHTML=s.active?`<span class="pill ok">läuft</span> ${esc(s.name)} · simulierte Uhrzeit ${hm(s.clockMin)} · Wolken ${s.cloud} %${s.device?' · im Haus läuft: '+esc(s.device):''}`:'<span class="pill">aus</span> Es werden echte Werte angezeigt.';
+  $('#simon').textContent=s.active?'Änderungen übernehmen':'Simulation starten'}
 function render(){
+  simUi();
   const v=ST.values;
   if(view==='ov'){
     tile('sun','Sonne',v.sun.fresh==2?'--':fmtW(v.sun.w),staleSub(v.sun),v.sun.fresh);
@@ -649,7 +684,7 @@ async function fillSettings(){CFG=await api('/api/config');
   $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
   const L=CFG.led;$('#ledmx').innerHTML=ledMxHtml(L.rules);
   const pm=ledPreMatch(L.rules);$('#ledpre').innerHTML='<option value="-1">'+(pm<0?'Eigene Zuordnung (Experte)':'– Vorlage wählen –')+'</option>'+LEDPRE.map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('');$('#ledpre').value=String(pm);
-  $('#ledpre').onchange=()=>{const i=+$('#ledpre').value;if(i>=0){ledPreApply(i);msg($('#ltest').parentNode.querySelector('.m'),'Vorlage übernommen – bitte „Speichern“ drücken.',true)}};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>$('#l_'+k).value=L[k]);$('#l_followDisplay').checked=L.followDisplay;
+  $('#ledpre').onchange=()=>{const i=+$('#ledpre').value;if(i>=0){ledPreApply(i);msg($('#ltest').parentNode.querySelector('.m'),'Vorlage übernommen – bitte „Speichern“ drücken.',true)}};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>$('#l_'+k).value=L[k]);$('#l_followDisplay').checked=L.followDisplay;$('#l_nightPct').value=L.nightPct;$('#l_nightPattern').checked=L.nightPattern;
   $$('[data-lt]').forEach(e=>e.onclick=()=>ledTest(+e.dataset.lt));
   if(view==='set')refresh();
   const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR','pullR','ldrAssist'].forEach(k=>$('#b_'+k).value=b[k]);
@@ -657,15 +692,15 @@ async function fillSettings(){CFG=await api('/api/config');
   const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
   const c=CFG.calc;$('#c_gridSource').value=c.gridSource;$('#c_houseMode').value=c.houseMode;['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>$('#c_'+k).checked=c[k]);
   ['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>$('#c_'+k).value=c[k]);
-  const y=CFG.system;$('#y_demo').checked=y.demo;$('#y_demoScenario').value=y.demoScenario;$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_ntp').value=y.ntp;
+  const y=CFG.system;$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_ntp').value=y.ntp;
   $('#eftest2').onclick=async()=>{try{await save({ecoflow:efFormRead('e2')});const r=await api('/api/ecoflow/test',{method:'POST'});msg($('#eftest2').parentNode.querySelector('.m'),r.message+' (Übersicht ansehen)',true)}catch(e){msg($('#eftest2').parentNode.querySelector('.m'),e.message)}};
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value,txQdBm:+$('#s_tx').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
-  led:()=>{const o={rules:ledMxRead(),followDisplay:$('#l_followDisplay').checked};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>o[k]=+$('#l_'+k).value);return {led:o}},
+  led:()=>{const o={rules:ledMxRead(),followDisplay:$('#l_followDisplay').checked,nightPattern:$('#l_nightPattern').checked};['maxPct','dimPct','nightPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>o[k]=+$('#l_'+k).value);return {led:o}},
   bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR','pullR','ldrAssist'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
   calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
-  system:()=>({system:{demo:$('#y_demo').checked,demoScenario:+$('#y_demoScenario').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
+  system:()=>({system:{hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
 async function save(body){return api('/api/config',{method:'POST',body})}
 $$('[data-take]').forEach(b=>b.onclick=()=>{const L=ST&&ST.system?ST.system.lux:-1;const m=b.parentNode.querySelector('.m');if(L<0){msg(m,'Kein Sensorwert vorhanden.');return}
   const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1,v=L*f;$('#'+b.dataset.take).value=v<10?Math.round(v*100)/100:Math.round(v*10)/10;msg(m,'Übernommen – bitte noch „Speichern“ drücken.',true)});
@@ -684,6 +719,12 @@ $('#ab').onclick=async()=>{const f=$('#af').files[0];if(!f)return msg('#am','Bit
 $('#ub').onclick=async()=>{const f=$('#uf').files[0];if(!f)return msg('#um','Bitte firmware.bin wählen');if(!/\.bin$/i.test(f.name))return msg('#um','Das ist keine .bin-Datei');msg('#um','Wird übertragen … bitte warten, nicht ausstecken (ca. 30 s).',true);stopPoll();
   try{const r=await api('/api/update',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:300000});msg('#um',r.message,true);setTimeout(()=>location.reload(),25000)}catch(e){msg('#um',e.message);startPoll(3000)}};
 $('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});msg('#sm','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#sm',e.message)}};
+async function simSet(on){try{const r=await api('/api/sim',{method:'POST',body:on?{on:true,scenario:+$('#sim_sc').value,speed:+$('#sim_sp').value,startMin:+$('#sim_st').value,autoOffMin:+$('#sim_off').value}:{on:false}});msg('#simm',r.message,true);refresh()}catch(e){msg('#simm',e.message)}}
+$('#simon').onclick=()=>simSet(true);$('#simoff').onclick=()=>simSet(false);$('#simoff2').onclick=()=>simSet(false);
+$('#delb').onclick=async()=>{const sel=$('#delw');const what=sel.options[sel.selectedIndex].text;
+  const t=prompt('Wirklich löschen: „'+what+'“?\nDas lässt sich nicht rückgängig machen.\nZum Bestätigen LÖSCHEN eintippen:');if(t===null)return;
+  if(!/^l(ö|oe)schen$/i.test(t.trim())){msg('#delm','Nicht gelöscht – Bestätigung stimmte nicht.');return}
+  try{const r=await api('/api/data/delete',{method:'POST',body:{what:sel.value,confirm:'LOESCHEN'}});msg('#delm',r.message,true)}catch(e){msg('#delm',e.message)}};
 $('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwörter, Einstellungen, Tageswerte)?'))return;try{await api('/api/factory',{method:'POST',body:{confirm:'RESET'}});msg('#sm','Werkseinstellungen werden geladen. Danach Hotspot PV-Monitor-… verbinden.',true)}catch(e){msg('#sm',e.message)}};
 
 // ---------- Einrichtungsassistent

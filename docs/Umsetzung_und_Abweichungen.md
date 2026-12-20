@@ -22,7 +22,7 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 | Verbund mehrerer Streams | – | Hauptgerät im Verbund: „Stream ans Haus“ aus 992 (Summe) statt 616 (nur eigenes Gerät) | Vorzeichen von 992 am Verbund noch zu bestätigen |
 | BMS-Herzschlag 32/50 | – | eigener Wert, nur letzter Ersatz für den Akkustand | weicht um ~1 % von 242 ab (echter Mitschnitt) |
 | Tipp-Seite | Hinweis bei viel Sonne | Ist die Tipp-Seite eingeschaltet und das Weiterblättern aus (0 s), erscheint der Tipp bei Überschuss von selbst im 10-s-Wechsel mit der Standardseite | sonst sähe ihn niemand, der nicht auf die Taste drückt |
-| Demo-Build ohne WLAN | – | Hotspot-Daten in der ersten Minute (oder nach 5 s Halten), danach Demo-Werte | Phase 1 ohne WLAN-Einrichtung testbar |
+| Demo-Build ohne WLAN | – | Simulation startet bei jedem Einschalten; Hotspot-Daten in der ersten Minute (oder nach 5 s Halten), danach simulierte Werte | Phase 1 ohne WLAN-Einrichtung testbar |
 | Rückfall-Test | „defektes Update einspielen“ | eigener Build `esp32c3_absturztest` (stürzt 10 s nach dem Start ab), nur per Webinterface | Abnahmetest T7 reproduzierbar |
 | Speicheraufteilung (0.9.4) | – | Datenbereich `log` 256 KB (LittleFS), Firmware-Plätze je 1,81 MB, kein `coredump` | Archiv braucht Dateisystem mit Verschleißausgleich; Absturzabbild wurde nie ausgewertet. Einmal USB-Flash nötig |
 | Datenarchiv (Version 2 aus §10) | Tageskurve, 7/30 Tage, CSV | zusätzlich Tage über Jahre, Monate, Jahre, Akku geladen/geliefert, Spitzen, Autarkie, Kurve 7–60 Tage | Wunsch des Auftraggebers; alles mit der vorhandenen Hardware |
@@ -35,6 +35,9 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 | Sicherheit (0.9.5) | – | Host-Prüfung (DNS-Rebinding), steigende Login-Sperre bis 15 min, zusätzliche Kopfzeilen, Begrenzung aller Werte beim Einspielen | Prüfung durch den Entwickler, siehe docs/Sicherheit.md |
 | Sicherung (0.9.5) | ohne Passwörter | Rundlauftest über alle Einstellungen; Einspielen auch im Einrichtungsassistenten; zusätzlich Archivsicherung (mit Prüfsummen) | Prüfauftrag „Geht die Sicherung?“ |
 | Schreibbremse (0.9.5) | – | zusätzlich Tagesgrenze (NVS 200, Archiv 100); Archiv hält 24 KB Reserve, räumt ab 60/75 % auf | 10 Jahre auch im schlimmsten Fall; Speicher nie voll |
+| Simulation (0.9.6) | Demo-Modus | Demo-Modus ersetzt: Rechenmodell mit Wolken, Jahreszeit, Geräten, Akku und 11 Szenarien; nur im Arbeitsspeicher, nie gespeichert, nach Neustart aus, Selbstabschaltung; echte Quellen ruhen; simulierte Tageswerte/Kurve getrennt und beim Beenden verworfen; Einstellung `system.demo` entfällt (alte Sicherungen werden ohne Fehler eingespielt) | Wunsch: „freies Spiel“, ohne echte Daten zu verfälschen |
+| Daten löschen (0.9.6) | – | Tageskurven, Archiv (Tage/Monate/Jahre), heutige Werte + 31 Tage oder alles; Bestätigung durch Eintippen | Wunsch des Auftraggebers; vorher nur über Werkseinstellungen möglich |
+| Nachtlicht im Taster (0.9.6) | – | LED glimmt bei dunklem Display mit 3 % (einstellbar, 0 = früheres Verhalten „aus“), optional Muster schwach | Taster im Dunkeln finden |
 | `boot_app0`-Adresse | – | `board_upload.arduino.boot_app0 = 0x19000` | PlatformIO schrieb sie sonst an 0xE000 mitten in den NVS-Bereich |
 | Weiße Status-LED (GPIO0) | – | nachgerüstete LED mit Zuordnungs-Matrix: 15 Bedingungen × 10 Muster (an, schwach, Blinken langsam/schnell, Blitz, Doppelblitz, Pulsieren langsam/schnell, Herzschlag) mit Vorrang; Schwellen einstellbar; dimmt mit der Beleuchtung, bei Dunkelheit aus; Muster per Tipp testbar | Wunsch des Auftraggebers |
 | Einstellbarkeit | – | im Webinterface zusätzlich einstellbar: Ein-/Ausschaltschwelle des Lichtsensors getrennt (Hysterese) mit eigenen Wartezeiten, „Jetzt-Wert übernehmen“, Aufweckdauer/-helligkeit, Glättung, Regelgeschwindigkeit, Sensor-Kennlinie; Meldungs-/Tipp-/Rückkehrzeiten der Seiten; LED-Schwellen; Abfrageintervalle Shelly und Open API | Wunsch des Auftraggebers („so viel wie möglich einstellbar“); Grenzen werden beim Speichern geprüft |
@@ -48,7 +51,7 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 |---|---|
 | 4.1 Login, MQTT-TLS, Protobuf, XOR, Teilmengen zusammenführen, Zeitstempel je Wert | umgesetzt, Parser PC-getestet (re-enkodierte Referenzdaten, Fuzzing), **offen: echtes Gerät** |
 | 4.1 nur `get` senden | umgesetzt, PC-getestet (Anforderung enthält keine Nutzdaten) |
-| 4.1 austauschbares Modul | umgesetzt (`EcoflowSource`: App, Open API, Demo) |
+| 4.1 austauschbares Modul | umgesetzt (`EcoflowSource`: App, Open API, Simulation) |
 | 4.2 Shelly lokal, Gen-Erkennung, Basic/Digest, mDNS-Suche, manuelle IP | umgesetzt, Parser/Digest PC-getestet, **offen: echter Shelly** |
 | 4.3 Vorzeichen, Netzquelle auto/Shelly/EcoFlow, Hausverbrauch, Glättung, Plausibilität | umgesetzt, PC-getestet |
 | 5.1–5.3 Seiten, Umlaute (A00/A02), nur Änderungen schreiben, Neu-Init, rechtsbündig, kW | umgesetzt, Seitenaufbau PC-getestet, **offen: echtes LCD** |

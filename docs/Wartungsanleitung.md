@@ -62,9 +62,11 @@ Was hilft (der ESP32-C3 Super Mini ist für seine schwache Antenne bekannt):
 
 ## Weiße Status-LED
 
-Die LED sitzt **im Taster**. Tipp: Mit der Vorlage „Ruhiges Lebenszeichen“ oder dem Muster „schwach“ als
-Grundzustand ist der Taster auch im Dunkeln leicht zu finden. Mit „Mit der Display-Beleuchtung mitdimmen“ geht sie
-im dunklen Raum aus. Soll der Taster nachts zu finden sein, diesen Haken entfernen und die Helligkeit niedrig wählen.
+Die LED sitzt **im Taster**. **Nachtlicht** (ab 0.9.6): Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED
+mit „Nachtlicht im Taster“ (Standard 3 %, 0 = aus) – so findet man den Taster im Dunkeln. Ist es zu hell: 1–2 %
+wählen. Mit „Muster auch nachts zeigen“ (Experte) flackert sie bei einer Störung nachts schwach im Takt des Musters.
+Das Nachtlicht gilt nur mit „Mit der Display-Beleuchtung mitdimmen“. Tipp: Die Vorlage „Ruhiges Lebenszeichen“ oder
+das Muster „schwach“ als Grundzustand machen den Taster auch tagsüber sichtbar.
 
 Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED** als **Matrix**: jede Zeile eine Bedingung,
 jede Spalte ein Leuchtmuster, rechts der **Vorrang**. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten
@@ -121,6 +123,18 @@ Werkseinstellungen. Löscht WLAN, Passwörter, Schlüssel, Einstellungen, Tagesw
 **Vor jeder Weitergabe des Geräts durchführen.**
 
 Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hintertür).
+
+## Daten löschen
+
+Webinterface → Diagnose → **Daten löschen**: Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit
+31-Tage-Liste oder alles. Einstellungen und Zugangsdaten bleiben. Zur Sicherheit muss man „LÖSCHEN“ eintippen. Vorher
+am besten **Archiv sichern**. Einzelheiten: [Datenhaltung.md](Datenhaltung.md#daten-löschen-ab-096).
+
+## Simulation (Ausprobieren ohne echte Anlage)
+
+Diagnose → Expertenmodus → **Simulation**. Solange oben der lila Hinweis steht, sind **alle Werte erfunden** und es
+wird nichts gespeichert. Sieht das Gerät „komisch“ aus (Werte passen nicht zur App): zuerst prüfen, ob die
+Simulation läuft → „Beenden“. Nach einem Neustart ist sie immer aus. Ausführlich: [Simulation.md](Simulation.md).
 
 ## Sichern / Wiederherstellen
 

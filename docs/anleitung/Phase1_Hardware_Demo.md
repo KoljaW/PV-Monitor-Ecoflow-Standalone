@@ -234,7 +234,8 @@ Multimeter auf **Durchgang** (Piepser) stellen, USB ist **nicht** eingesteckt:
 > Passwort: k7mq2xpr
 > dann 192.168.4.1
 > ```
-> Nach einer Minute (oder sofort nach einem **kurzen** Druck auf BOOT) erscheinen die **Demo-Werte**, z. B.
+> Nach einer Minute (oder sofort nach einem **kurzen** Druck auf BOOT) erscheinen die **simulierten Werte** (die
+> Demo-Firmware startet die Simulation bei jedem Einschalten), z. B.
 > ```
 > Sonne:         640 W
 > Haus:          310 W
@@ -278,7 +279,7 @@ in die [Protokollvorlage](Protokollvorlage.md).
 | Taster **kurz** drücken | Die Anzeige springt zur nächsten Seite. Werksseitig ist nur die Standardseite eingeschaltet – dann bleibt sie einfach stehen (weitere Seiten schalten Sie in Phase 6 zu). Ist die Anzeige dunkel/aus, weckt der kurze Druck sie nur für 30 s auf. |
 | Taster **5 s halten** | Ab 5 s erscheint: „Jetzt loslassen: Einrichtung öffnen / Weiter halten: Werkseinst. in 10“ mit Countdown. |
 | … dann **loslassen** (vor 15 s) | Die Hotspot-Daten erscheinen für 10 Minuten (kurzer Druck kehrt zurück). Im Monitor: `Taster 5 s: Einrichtungs-Hotspot geöffnet`. |
-| Taster **15 s halten** | „Werkseinstellungen werden geladen“ → Neustart. Im Demo-Build danach wieder Demo-Werte. *(Nur einmal testen.)* |
+| Taster **15 s halten** | „Werkseinstellungen werden geladen“ → Neustart. Im Demo-Build danach wieder simulierte Werte. *(Nur einmal testen.)* |
 | Die **BOOT**-Taste auf dem Board | macht nach dem Start dasselbe wie der Taster (Ersatz, falls der Taster ausfällt). |
 
 **Wenn der Taster nichts tut:** Mit dem Multimeter (Durchgang) GPIO10-Pin gegen GND messen und dabei drücken →
@@ -452,12 +453,13 @@ eingebauten Vorwiderstand (häufig bei 5-V- oder 12-V-Ausführungen), entfällt 
 ### 5b.2 Testen
 
 1. USB einstecken. **Erwartung:** die LED leuchtet beim Start etwa 1 Sekunde schwach (Lebenszeichen),
-   dann geht sie aus (in der Demo ohne Überschuss bleibt sie aus).
+   dann geht sie aus (ohne Überschuss bleibt sie aus).
 2. Ab [Phase 2](Phase2_WLAN_Web_Update.md) (Webinterface): **Einstellungen → Weiße Status-LED → „LED testen“**.
    **Erwartung:** die LED blinkt 5 Sekunden schnell.
-3. Demo-Szenario mit viel Sonne wählen (Phase 2, Teil F) → nach der Tipp-Wartezeit leuchtet die LED.
-   Demo-Szenario mit Störung → die LED blitzt alle 2 Sekunden kurz auf.
-4. Sensor abdecken, bis das Display ausgeht → die LED geht ebenfalls aus.
+3. Simulation „sonniger Tag“ wählen (Phase 2, Teil F) → nach der Tipp-Wartezeit leuchtet die LED.
+   Szenario mit Störung → die LED blitzt alle 2 Sekunden kurz auf.
+4. Sensor abdecken, bis das Display ausgeht → die LED glimmt nur noch ganz schwach (**Nachtlicht im Taster**, ab
+   0.9.6, Standard 3 %; unter Einstellungen → Status-LED änderbar, 0 = aus).
 
 **Wenn die LED nie leuchtet:** LED verpolt (umdrehen), Q3 verdreht (C/E vertauscht), oder Basiswiderstand fehlt.
 **Wenn die LED immer leuchtet:** Kollektor–Emitter kurzgeschlossen oder LED direkt an GND statt an den Kollektor.
@@ -466,12 +468,12 @@ eingebauten Vorwiderstand (häufig bei 5-V- oder 12-V-Ausführungen), entfällt 
 
 ---
 
-## Stufe 6: Demo-Szenarien und Dauertest
+## Stufe 6: Simulation und Dauertest
 
 Das Gerät läuft jetzt komplett. Lassen Sie es **mindestens 2 Stunden** (ideal: über Nacht) laufen.
 
-Die **Fehler-Szenarien** der Demo (veraltete Werte, Login abgelehnt, Stream offline, …) werden über das
-Webinterface umgeschaltet – das kommt in [Phase 2](Phase2_WLAN_Web_Update.md), Teil F.
+Die **Szenarien** der Simulation (Sonne, Wolken, Akku leer/voll, veraltete Werte, Zugang abgelehnt, Stream offline, …)
+werden über das Webinterface umgeschaltet – das kommt in [Phase 2](Phase2_WLAN_Web_Update.md), Teil F.
 
 Danach prüfen:
 

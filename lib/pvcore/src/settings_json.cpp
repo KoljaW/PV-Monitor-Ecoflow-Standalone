@@ -76,7 +76,7 @@ void Settings::clampAll() {
   clampv<uint8_t>(bright.ldrAssist, 0, 2);
   clampv<float>(bright.pullR, 15000.0f, 150000.0f);
   if (static_cast<uint8_t>(shellyGen) > 2) shellyGen = ShellyGenPref::Auto;
-  clampv<uint8_t>(demoScenario, 0, 5);
+  clampv<uint8_t>(led.nightPct, 0, 30);
   if (lcdAddr && !((lcdAddr >= 0x20 && lcdAddr <= 0x27) || (lcdAddr >= 0x38 && lcdAddr <= 0x3F))) lcdAddr = 0;
   pagesMask &= 0x1F;
   clampv<uint16_t>(nightStartMin, 0, 1439);
@@ -176,6 +176,8 @@ void settingsToJson(const Settings& s, JsonObject o) {
   l["socLowPct"] = s.led.socLowPct;
   l["socFullPct"] = s.led.socFullPct;
   l["followDisplay"] = s.led.followDisplay;
+  l["nightPct"] = s.led.nightPct;
+  l["nightPattern"] = s.led.nightPattern;
   l["importOnW"] = s.led.importOnW;
   l["importOffW"] = s.led.importOffW;
 
@@ -209,8 +211,6 @@ void settingsToJson(const Settings& s, JsonObject o) {
   y["tz"] = s.tz;
   y["ntp"] = s.ntpServer;
   y["hostname"] = s.hostname;
-  y["demo"] = s.demo;
-  y["demoScenario"] = s.demoScenario;
 }
 
 namespace {
@@ -354,6 +354,8 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setNum(l["socLowPct"], s.led.socLowPct);
     setNum(l["socFullPct"], s.led.socFullPct);
     setBool(l["followDisplay"], s.led.followDisplay);
+    setNum(l["nightPct"], s.led.nightPct);
+    setBool(l["nightPattern"], s.led.nightPattern);
     setNum(l["importOnW"], s.led.importOnW);
     setNum(l["importOffW"], s.led.importOffW);
   }
@@ -389,8 +391,6 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setStr(y["tz"], s.tz, sizeof s.tz);
     setStr(y["ntp"], s.ntpServer, sizeof s.ntpServer);
     setStr(y["hostname"], s.hostname, sizeof s.hostname);
-    setBool(y["demo"], s.demo);
-    setNum(y["demoScenario"], s.demoScenario);
   }
   s.clampAll();
   return credChanged;

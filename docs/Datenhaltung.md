@@ -153,6 +153,23 @@ Diese Regeln stehen auch in `CLAUDE.md` und im Lastenheft (S8, S14–S16):
    Webinterface nie aufhalten.
 10. **Schreibbremse mit Stunden- und Tagesgrenze:** Neue automatische Schreiber werden in die Rechnung oben
     aufgenommen. Der schlimmste Fall muss über 10 Jahre ergeben.
+11. **Simulierte Werte nie in den Flash** (ab 0.9.6): Während der Simulation schreiben weder `saveEnergy` noch
+    `flushCurve` noch der Tageswechsel. Einziger Schreibvorgang ist das Sichern der echten Tageswerte beim Start
+    (über die Schreibbremse). Neue Schreiber müssen `g.sim.active` bzw. `g.curveSim` beachten.
+
+## Daten löschen (ab 0.9.6)
+
+Webinterface → Diagnose → „Daten löschen“. Löschen verschleißt den Flash praktisch nicht (LittleFS gibt Blöcke frei,
+NVS markiert Einträge als ungültig); es läuft darum ohne Schreibbremse, aber nur auf Knopfdruck mit Bestätigung.
+
+| Auswahl | gelöscht | ausgeführt von |
+|---|---|---|
+| Tageskurven | alle `/c/*.bin`; die heutige Kurve beginnt neu | Aufgabe `log` |
+| Tageswerte, Monate und Jahre | `/d/*.bin` und `/m.bin` | Aufgabe `log` |
+| Heutige Werte und 31-Tage-Liste | NVS-Schlüssel `today` und `hist`; Tageswerte zählen neu (mit Lücken-Vermerk) | Aufgabe `ui` |
+| Alles | alle drei | beide |
+
+Einstellungen, WLAN, Passwörter und Zähler bleiben. Werkseinstellungen löschen zusätzlich alles andere.
 
 ## Erkannter und behobener Fehler (Dezember 2026)
 

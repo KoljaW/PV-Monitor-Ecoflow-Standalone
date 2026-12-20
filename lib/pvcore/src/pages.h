@@ -77,6 +77,10 @@ struct UiContext {
   bool setupStaConnected = false;  // während der Einrichtung schon im WLAN
   int holdSeconds = 0;             // Taster-Countdown
   ErrorCode message = E_NONE;      // Meldungsseite
+  // Simulation (Experte): Werte sind nicht echt
+  bool simActive = false;
+  bool simBanner = false;          // Datenseiten zeigen kurz „Simulation“ statt der ersten Zeile
+  int simHour = -1, simMinute = 0; // simulierte Uhrzeit (Infoseite)
 };
 
 void renderPage(PageId id, const UiContext& ctx, LcdScreen& out);

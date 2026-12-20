@@ -16,7 +16,7 @@ Netzbezug:       0 W
 
 | Teil | Stand |
 |---|---|
-| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **57 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
+| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **61 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
 | Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`, `esp32c3_absturztest`), **noch nicht auf Hardware getestet** |
 | Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
 | EcoFlow-Protokoll | aus HA-Integrationen + ioBroker; **EcoFlow-Login und Dekodierung am echten Gerät bestätigt** (Mitschnitte 2× Stream Ultra, Haupt- und Nebengerät, ohne PV); Vorzeichen unter Last noch offen |
@@ -37,13 +37,13 @@ Für jede Phase gibt es eine ausführliche Anleitung mit allen Klicks, erwartete
 
 Bluetooth (BLE) wird bewusst **nicht** unterstützt.
 
-Beide stecken hinter derselben austauschbaren Schnittstelle (`src/ecoflow_source.h`), dazu ein **Demo-Modus**.
+Beide stecken hinter derselben austauschbaren Schnittstelle (`src/ecoflow_source.h`), dazu eine **Simulation** zum Ausprobieren ohne echte Anlage ([docs/Simulation.md](docs/Simulation.md)).
 
 ## Schnellstart
 
 ```bash
 ./test/native/run_tests.sh                 # Tests am PC
-pio run -e esp32c3_demo -t upload          # Hardware im Demo-Modus testen (Phase 1)
+pio run -e esp32c3_demo -t upload          # Hardware mit Simulation testen (Phase 1)
 pio run -e esp32c3 -t upload               # normale Firmware
 ```
 

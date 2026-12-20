@@ -86,6 +86,7 @@ int detectGen(const char* host, pv::ShellyInfo& info) {
 
 void setShelly(SrcState st, const char* detail) {
   StateLock l;
+  if (g.sim.active) return;  // Simulation meldet den Zustand selbst
   g.shelly.state = st;
   strncpy(g.shelly.detail, detail, sizeof g.shelly.detail - 1);
   g.shelly.detail[sizeof g.shelly.detail - 1] = 0;
@@ -101,7 +102,7 @@ void shellyTask(void*) {
   uint32_t failsInRow = 0;
   for (;;) {
     g.hbShelly = nowMs();
-    bool demo, safe, reconnect;
+    bool sim, safe, reconnect;
     {
       StateLock l;
       if (g.cfgGen != seenGen) {
@@ -111,7 +112,7 @@ void shellyTask(void*) {
         if (hostChanged) gen = 0;
         dc.valid = false;
       }
-      demo = cfg.demo;
+      sim = g.sim.active;  // Simulation liefert die Shelly-Werte selbst
       safe = g.safeMode;
       reconnect = g.reqShellyReconnect;
       g.reqShellyReconnect = false;
@@ -120,8 +121,8 @@ void shellyTask(void*) {
       gen = 0;
       nextMs = 0;
     }
-    if (!cfg.shellyEnabled || !cfg.shellyHost[0] || demo || safe) {
-      if (!demo) setShelly(SrcState::Off, cfg.shellyEnabled ? "keine Adresse" : "nicht genutzt");
+    if (!cfg.shellyEnabled || !cfg.shellyHost[0] || sim || safe) {
+      if (!sim) setShelly(SrcState::Off, cfg.shellyEnabled ? "keine Adresse" : "nicht genutzt");
       vTaskDelay(pdMS_TO_TICKS(1000));
       continue;
     }
@@ -153,8 +154,9 @@ void shellyTask(void*) {
     int http = 0;
     if (readPower(cfg.shellyHost, cfg.shellyUser, cfg.shellyPass, gen, dc, w, http)) {
       if (std::isfinite(w) && fabsf(w) < 60000) {
-        storeValue(pv::Field::ShellyGrid, w);
         StateLock l;
+        if (g.sim.active) continue;  // Simulation wurde gerade eingeschaltet: echten Wert verwerfen
+        g.ds.set(pv::Field::ShellyGrid, w, nowMs(), wallClock());
         g.shelly.messages++;
         g.shelly.lastDataMs = nowMs();
         g.shelly.lastDataEpoch = wallClock();

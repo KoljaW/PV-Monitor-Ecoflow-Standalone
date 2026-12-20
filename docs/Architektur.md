@@ -7,7 +7,7 @@
  ┌───────────────────┐          ┌──────────────────────────────┐          ┌───────────────┐
  │ ecoflow_app.cpp   │─Protobuf→│ ecoflow_proto  (Decoder)     │          │ lcd_driver    │
  │ ecoflow_openapi   │─JSON────→│ api_parsers    (JSON, Digest)│          │ (HD44780/I²C) │
- │ demo_source       │          │        ↓                     │          └───────▲───────┘
+ │ sim_source ───────│─Werte───→│ simulator (Rechenmodell)     │          └───────▲───────┘
  │ shelly_client     │─JSON────→│ DataStore (Wert+Zeitstempel) │                  │
  └───────────────────┘          │        ↓                     │                  │
                                 │ calc  (Vorzeichen, Auswahl,  │                  │
@@ -31,7 +31,12 @@ Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
 | webjob | 1 | bei Auftrag | langsame Web-Aufträge (Shelly suchen/testen), damit keine Anfrage andere blockiert; die Seite fragt nach dem Ergebnis |
 | ecoflow | 1 | ständig | gewählte Quelle; darf bei TLS-Aufbau blockieren |
 | shelly | 1 | 3 s | Shelly-Abfrage mit 1,5 s Timeout |
-| log | 1 | 1 s | Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv |
+| log | 1 | 1 s | Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv, „Daten löschen“ im Archiv ausführen |
+
+**Simulation** (ab 0.9.6, [Simulation.md](Simulation.md)): `SimState` in `g` (nur Arbeitsspeicher). Ist sie an, baut die
+Aufgabe `ecoflow` statt der echten Quelle `SimSource` auf; diese schreibt EcoFlow- **und** Shelly-Werte in den
+`DataStore`, die Aufgabe `shelly` ruht. `ui` zählt dann in einem eigenen `EnergyCounter` (`simEnergy`), `log` in einer
+eigenen Tageskurve (`simRec`) nach simulierter Uhrzeit – beides wird nie gespeichert und beim Beenden verworfen.
 
 Gemeinsamer Zustand `AppState g` wird nur mit `StateLock` (rekursiver Mutex) gelesen/geschrieben.
 Einstellungsänderungen erhöhen `g.cfgGen`; jede Aufgabe lädt dann ihre Kopie neu. Die EcoFlow-Quelle wird nur neu

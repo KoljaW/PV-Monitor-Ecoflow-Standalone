@@ -19,6 +19,7 @@ die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen bet
 | Einrichtungs-Hotspot | WPA2, zufälliges 8-stelliges Passwort, steht nur auf dem Display | gut |
 | Update | Nur angemeldet; Abbild wird geprüft (Größe, Magic, SHA-256); Rückfall auf die alte Version bei Fehlstart | mittel (keine Signatur, siehe unten) |
 | Zugriff von außen | Keiner. Keine Portfreigabe, kein Cloud-Dienst des Projekts | gut |
+| Daten löschen / Simulation (0.9.6) | nur angemeldet (`guard(true)`); Löschen zusätzlich mit Bestätigungswort; Simulation ist erkennbar (lila Hinweis, LCD-Einblendung), endet selbst und nach jedem Neustart | gut |
 
 ## Was bewusst nicht geschützt ist (Restrisiken)
 
@@ -44,6 +45,8 @@ die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen bet
 - [ ] Neue Texte aus dem Gerät im Browser: über `esc()` oder `textContent`, nie roh in `innerHTML`.
 - [ ] Sicherung: Rundlauftest `backup_roundtrip_keeps_every_setting` um neue Felder erweitern.
 - [ ] Nichts, was eine Stellgröße an EcoFlow oder Shelly sendet.
+- [ ] Löschende Web-Adressen (`/api/factory`, `/api/data/delete`) verlangen zusätzlich ein Bestätigungswort im Rumpf.
+- [ ] Simulation: sendet nichts nach außen, speichert nichts dauerhaft, ist im Webinterface und auf dem LCD erkennbar.
 
 ## Datenschutz
 

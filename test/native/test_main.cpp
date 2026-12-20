@@ -19,6 +19,7 @@
 #include "pb_reader.h"
 #include "settings_json.h"
 #include "status_led.h"
+#include "simulator.h"
 #include "sha256.h"
 #include "tinytest.h"
 
@@ -359,7 +360,10 @@ TEST(status_led_matrix_patterns_priority_dimming) {
   in.displayPct = 50;
   CHECK(led.update(s, m, in) == s.maxPct / 2);  // dimmt mit der Beleuchtung
   in.displayOn = false;
-  CHECK(led.update(s, m, in) == 0);  // Display aus (Nacht/dunkel) -> LED aus
+  CHECK(led.update(s, m, in) == s.nightPct);  // Display aus (Nacht/dunkel) -> Nachtlicht
+  s.nightPct = 0;
+  CHECK(led.update(s, m, in) == 0);  // ohne Nachtlicht: LED aus
+  s.nightPct = 3;
   in.displayOn = true;
   in.displayPct = 100;
 
@@ -1379,6 +1383,8 @@ TEST(backup_roundtrip_keeps_every_setting) {
   a.led.socLowPct = 15;
   a.led.socFullPct = 95;
   a.led.followDisplay = false;
+  a.led.nightPct = 7;
+  a.led.nightPattern = true;
   a.led.importOnW = 150;
   a.led.importOffW = 60;
   BrightnessSettings& b = a.bright;
@@ -1409,8 +1415,6 @@ TEST(backup_roundtrip_keeps_every_setting) {
   std::strcpy(a.tz, "GMT0BST,M3.5.0/1,M10.5.0");
   std::strcpy(a.ntpServer, "fritz.box");
   std::strcpy(a.hostname, "pv-oma");
-  a.demo = true;
-  a.demoScenario = 4;
   a.clampAll();
   JsonDocument d1;
   settingsToJson(a, d1.to<JsonObject>());
@@ -1431,10 +1435,130 @@ TEST(backup_roundtrip_keeps_every_setting) {
   JsonDocument bad;
   bad["shelly"]["gen"] = 9;
   bad["display"]["addr"] = 0x50;
-  bad["system"]["demoScenario"] = 200;
+  bad["led"]["nightPct"] = 99;
   bad["bright"]["ldrAssist"] = 7;
   settingsFromJson(bad.as<JsonObjectConst>(), b2, false);
-  CHECK(b2.shellyGen == ShellyGenPref::Auto && b2.lcdAddr == 0 && b2.demoScenario == 5 && b2.bright.ldrAssist == 2);
+  CHECK(b2.shellyGen == ShellyGenPref::Auto && b2.lcdAddr == 0 && b2.led.nightPct == 30 && b2.bright.ldrAssist == 2);
+}
+
+TEST(led_night_light_glows_when_display_off) {
+  LedSettings s;
+  StatusLed led;
+  Model m;
+  LedInput in;
+  in.displayOn = false;
+  in.displayPct = 0;
+  in.nowMs = 1000;
+  s.nightPct = 4;
+  CHECK(led.update(s, m, in) == 4);  // ruhiges Glimmen
+  s.nightPct = 0;
+  CHECK(led.update(s, m, in) == 0);  // wie früher: aus
+  // Mit Muster: Störung blitzt nachts nur schwach (zwischen 35 und 100 % des Nachtlichts)
+  s.nightPct = 10;
+  s.nightPattern = true;
+  in.message = E_WIFI;
+  in.errorMask = 1u << E_WIFI;
+  int lo = 100, hi = 0;
+  for (uint64_t t = 0; t < 4000; t += 50) {
+    in.nowMs = 1000 + t;
+    int v = led.update(s, m, in);
+    lo = v < lo ? v : lo;
+    hi = v > hi ? v : hi;
+  }
+  CHECK(hi <= 10 && lo >= 3);
+  // Display an: normale Helligkeit, Nachtlicht spielt keine Rolle
+  in.displayOn = true;
+  in.displayPct = 100;
+  s.nightPattern = false;
+  in.message = E_NONE;
+  in.errorMask = 0;
+  s.rules[static_cast<int>(LedCond::Always)].pattern = LedPattern::On;
+  CHECK(led.update(s, m, in) == s.maxPct);
+}
+
+TEST(simulator_energy_balance_and_limits) {
+  for (int sc = 0; sc < kSimScenarios; ++sc) {
+    Simulator sim;
+    sim.begin(static_cast<uint8_t>(sc), 0, 172, 1234 + sc);
+    float socMin = 100, socMax = 0, maxStream = 0, exportMin = 0, nightPv = 0, pvWh = 0;
+    for (int i = 0; i < 24 * 60; ++i) {  // ein Tag in Minutenschritten
+      sim.step(60);
+      const SimOutput& o = sim.out();
+      float sum = o.pv[0] + o.pv[1] + o.pv[2] + o.pv[3];
+      CHECK(std::fabs(sum - o.pvSum) < 1);
+      CHECK(std::fabs(o.pvSum - o.stream - o.batt - o.schuko1 - o.schuko2) < 2);  // Leistung geht nicht verloren
+      CHECK(std::fabs(o.grid - (o.house - o.stream)) < 10);
+      for (float p : o.pv) CHECK(p >= 0 && p <= 500);
+      CHECK(o.stream >= 0 && o.stream <= 800.5f);
+      CHECK(o.batt <= 1200.5f);
+      CHECK(o.house >= 100 && o.house < 12000);
+      CHECK(o.rssi < -40 && o.rssi > -80);
+      float mod = sim.minuteOfDay();
+      if (mod < 180 || mod > 1380) nightPv += o.pvSum;
+      socMin = o.soc < socMin ? o.soc : socMin;
+      socMax = o.soc > socMax ? o.soc : socMax;
+      maxStream = o.stream > maxStream ? o.stream : maxStream;
+      exportMin = o.grid < exportMin ? o.grid : exportMin;
+      pvWh += o.pvSum / 60;
+    }
+    CHECK(sim.dayIndex() == 1);
+    CHECK(nightPv == 0);
+    CHECK(socMin >= 9 && socMax <= 100);
+    CHECK(pvWh > 300);  // auch ein trüber Sommertag liefert etwas
+    if (sc == static_cast<int>(SimScenario::BattFull)) CHECK(exportMin < -100);  // voller Akku: Einspeisung
+  }
+}
+
+TEST(simulator_scenarios_differ_and_are_repeatable) {
+  auto dayWh = [](uint8_t sc, int doy) {
+    Simulator sim;
+    sim.begin(sc, 0, doy, 42);
+    float wh = 0;
+    for (int i = 0; i < 24 * 12; ++i) {
+      sim.step(300);
+      wh += sim.out().pvSum * 300 / 3600;
+    }
+    return wh;
+  };
+  float sunny = dayWh(static_cast<uint8_t>(SimScenario::Sunny), 172);
+  float dull = dayWh(static_cast<uint8_t>(SimScenario::Overcast), 172);
+  float winter = dayWh(static_cast<uint8_t>(SimScenario::Sunny), 355);
+  CHECK(sunny > 2.0f * dull);
+  CHECK(sunny > 2.0f * winter);
+  CHECK(dayWh(0, 172) == dayWh(0, 172));  // gleicher Startwert -> gleicher Verlauf
+  Simulator s;
+  s.begin(0, 12 * 60, 172, 1);
+  CHECK(s.clearSky(13 * 60) > 0.8f && s.clearSky(3 * 60) == 0);
+  // Akku fast leer: nie unter die Entladegrenze, Netz übernimmt
+  Simulator low;
+  low.begin(static_cast<uint8_t>(SimScenario::BattLow), 20 * 60, 172, 5);
+  float gridWh = 0;
+  for (int i = 0; i < 6 * 60; ++i) {
+    low.step(60);
+    gridWh += low.out().grid / 60;
+    CHECK(low.out().soc >= 9.5f);
+  }
+  CHECK(gridWh > 500);
+  CHECK(simFaults(static_cast<uint8_t>(SimScenario::ShellyDown)).shellyDown);
+  CHECK(!simFaults(0).efStale && std::strlen(simScenarioName(kSimScenarios - 1)) > 3);
+}
+
+TEST(lcd_shows_simulation_clearly) {
+  UiContext c;
+  c.model.sun.fresh = Fresh::Ok;
+  c.model.sun.w = 500;
+  LcdScreen s;
+  renderPage(PageId::Main, c, s);
+  CHECK(row(s, 0).find("Sonne") != std::string::npos);
+  c.simActive = true;
+  c.simBanner = true;
+  renderPage(PageId::Main, c, s);
+  CHECK(row(s, 0).find("SIMULATION") != std::string::npos);
+  CHECK(row(s, 1).find("Haus") != std::string::npos);  // übrige Zeilen bleiben
+  c.simHour = 14;
+  c.simMinute = 5;
+  renderPage(PageId::Info, c, s);
+  CHECK(row(s, 0).find("SIMULATION  14:05") != std::string::npos);
 }
 
 int main() { return tt::runAll(); }
