@@ -652,7 +652,7 @@ void qty(JsonObject o, const char* k, const pv::Quantity& q) {
 void srcJson(JsonObject o, const SourceStatus& s, uint64_t now) {
   o["state"] = srcStateText(s.state);
   o["detail"] = s.detail;
-  o["ageS"] = s.lastDataMs ? static_cast<long>((now - s.lastDataMs) / 1000) : -1;
+  o["ageS"] = s.lastDataMs ? static_cast<long>(ageMs(now, s.lastDataMs) / 1000) : -1;
   o["messages"] = s.messages;
   o["bad"] = s.badMessages;
   o["reconnects"] = s.reconnects;

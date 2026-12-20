@@ -9,6 +9,7 @@
 #include "brightness.h"
 #include "calc.h"
 #include "control.h"
+#include "timeutil.h"
 #include "ecoflow_proto.h"
 #include "datalog.h"
 #include "energy.h"
@@ -1116,6 +1117,8 @@ TEST(recovery_stages_s5) {
   in.lastDataMs = 1000;
   in.lastTransportOkMs = 1000;
   in.localNetOk = true;
+  in.nowMs = 1000;  // Überwachung beginnt mit der Verbindung
+  CHECK(p.step(in) == RecoveryAction::None);
   in.nowMs = 30000;
   CHECK(p.step(in) == RecoveryAction::None);
   in.nowMs = 62000;
@@ -1135,6 +1138,30 @@ TEST(recovery_stages_s5) {
   CHECK(p.step(in) == RecoveryAction::RequestData);
   p.dataReceived();
   CHECK(p.stage() == 0);
+}
+
+TEST(recovery_fresh_connection_not_silent_with_old_data) {
+  // Fehler bis 0.9.15: nach der Simulation (40 min ohne echte Daten) meldete die frische Verbindung sofort
+  // „10 min ohne Daten: neu anmelden“, weil die alte Datenzeit zählte
+  RecoveryPolicy p;
+  RecoveryInput in;
+  in.wifiUp = true;
+  in.connected = true;
+  in.localNetOk = true;
+  in.lastDataMs = 1000;
+  in.lastTransportOkMs = 2400000;
+  in.nowMs = 2400000;
+  CHECK(p.step(in) == RecoveryAction::None);
+  in.nowMs = 2430000;
+  CHECK(p.step(in) == RecoveryAction::None);
+  in.nowMs = 2461000;  // 61 s nach Verbindungsbeginn ohne neue Daten
+  CHECK(p.step(in) == RecoveryAction::RequestData);
+}
+
+TEST(time_age_never_underflows) {
+  // Zeitstempel einer anderen Aufgabe kann neuer sein als das eigene „now“
+  CHECK(ageMs(5000, 7000) == 0);
+  CHECK(ageMs(7000, 5000) == 2000);
 }
 
 TEST(recovery_reboot_only_as_last_resort_s6) {

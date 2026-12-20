@@ -207,10 +207,10 @@ static uint32_t computeErrors(uint64_t now) {
   const pv::Settings& c = g.cfg;
   bool sim = g.sim.active;
   if (!c.wifiSsid[0]) set(pv::E_NOCONFIG);
-  if (c.wifiSsid[0] && !g.staConnected && g.wifiLostSinceMs && now - g.wifiLostSinceMs > 30000) set(pv::E_WIFI);
+  if (c.wifiSsid[0] && !g.staConnected && g.wifiLostSinceMs && ageMs(now, g.wifiLostSinceMs) > 30000) set(pv::E_WIFI);
   bool efOn = sim || c.efMode != pv::EcoflowMode::Off;
   if (efOn && (g.staConnected || sim)) {
-    uint64_t age = g.ef.lastDataMs ? now - g.ef.lastDataMs : UINT64_MAX;
+    uint64_t age = g.ef.lastDataMs ? ageMs(now, g.ef.lastDataMs) : UINT64_MAX;
     bool stale = age > static_cast<uint64_t>(c.calc.efOldS) * 1000ULL;
     switch (g.ef.state) {
       case SrcState::AuthError: set(pv::E_AUTH); break;
@@ -594,7 +594,7 @@ static void uiTask(void*) {
       bool simTimeout;
       {
         StateLock l;
-        simTimeout = g.sim.active && g.sim.autoOffMin && now - g.sim.sinceMs >= g.sim.autoOffMin * 60000ULL;
+        simTimeout = g.sim.active && g.sim.autoOffMin && ageMs(now, g.sim.sinceMs) >= g.sim.autoOffMin * 60000ULL;
       }
       if (simTimeout) simStop("Zeit abgelaufen");  // Simulation: Selbstabschaltung
       {
@@ -808,17 +808,18 @@ static void uiTask(void*) {
     if (now > 3600 * 1000ULL) {  // Neustart wegen Hängern höchstens 1x pro Stunde
       // Mit Ort des Hängers (diag::mark), damit die Fernhilfe die Ursache sieht
       char where[48], why[96];
-      if (now - g.hbNet > 120000) {
+      now = nowMs();  // frisch: die Aufgaben tragen ihr Lebenszeichen auch während dieses Durchlaufs ein
+      if (ageMs(now, readStamp(g.hbNet)) > 120000) {
         diag::describe(diag::kNet, where, sizeof where);
         snprintf(why, sizeof why, "Netz-Aufgabe hängt bei: %s", where);
         restartNow(why);
       }
-      if (now - g.hbEf > 10 * 60 * 1000UL) {
+      if (ageMs(now, readStamp(g.hbEf)) > 10 * 60 * 1000UL) {
         diag::describe(diag::kEf, where, sizeof where);
         snprintf(why, sizeof why, "EcoFlow-Aufgabe hängt bei: %s", where);
         restartNow(why);
       }
-      if (now - g.hbShelly > 10 * 60 * 1000UL) {
+      if (ageMs(now, readStamp(g.hbShelly)) > 10 * 60 * 1000UL) {
         diag::describe(diag::kShelly, where, sizeof where);
         snprintf(why, sizeof why, "Shelly-Aufgabe hängt bei: %s", where);
         restartNow(why);
@@ -866,6 +867,10 @@ void setup() {
   pv::Settings s;
   bool had = store::loadSettings(s);
   g.cfg = s;
+  // Zeitzone sofort beim Start: Die Uhr läuft über einen Software-Neustart weiter; ohne Zeitzone liefen Protokoll
+  // und Tageskurve bis zum NTP-Abgleich eine Stunde falsch (bis 0.9.15 nur beim Speichern gesetzt)
+  setenv("TZ", s.tz, 1);
+  tzset();
 #ifdef PV_DEMO_DEFAULT
   // Demo-Build: Simulation bei jedem Start an (ohne Selbstabschaltung), im Webinterface abschaltbar
   simStart(0, 1, 0, -1);

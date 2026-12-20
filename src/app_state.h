@@ -1,5 +1,6 @@
 // Gemeinsamer Zustand aller Aufgaben (Tasks). Zugriff nur mit StateLock.
 #pragma once
+#include "timeutil.h"
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -175,6 +176,17 @@ class StateLock {
 
 // Monotone Zeit in ms, 64 Bit (kein Überlauf nach 49 Tagen, Anforderung S12)
 uint64_t nowMs();
+using pv::ageMs;  // timeutil.h: Alter fremder Zeitstempel ohne Unterlauf
+// 64-Bit-Lebenszeichen einer anderen Aufgabe lesen: der RISC-V-Kern liest 64 Bit in zwei Schritten, darum so lange
+// lesen, bis zwei Lesungen gleich sind (sonst selten ein halb alter Wert)
+inline uint64_t readStamp(const volatile uint64_t& v) {
+  uint64_t a, b;
+  do {
+    a = v;
+    b = v;
+  } while (a != b);
+  return a;
+}
 // Uhrzeit, falls per NTP gestellt, sonst 0
 time_t wallClock();
 // Ortsdatum als JJJJMMTT (0 = Uhr unbekannt)

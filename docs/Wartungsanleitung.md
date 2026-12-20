@@ -126,7 +126,7 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | 3 min nichts | MQTT neu verbinden |
 | 10 min nichts | neu anmelden; danach nur noch alle 10 min anfordern, stündlich neu anmelden |
 | WLAN da, aber 60 min **kein** erfolgreicher Verbindungsaufbau **und** auch der Shelly antwortet nicht | Neustart (höchstens 1× pro Stunde) |
-| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Ab 0.9.14 steht vor „Letzte Störung“ in eckigen Klammern Datum, Uhrzeit und Version – ältere Einträge ohne Klammern stammen von einer früheren Version. Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
+| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Bis 0.9.15 löste ein Rechenfehler diesen Neustart oft fälschlich aus (erkennbar an „wartet (seit 0 s)“); ab 0.9.16 behoben. Ab 0.9.14 steht vor „Letzte Störung“ in eckigen Klammern Datum, Uhrzeit und Version – ältere Einträge ohne Klammern stammen von einer früheren Version. Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |

@@ -76,10 +76,10 @@ void snapshot() {
   LOGD("zust", "EcoFlow %s '%s', Nachr %u (verworfen %u), Verb %u, Logins %u, HTTP %d, Daten vor %ld s, größte %u B",
        srcStateText(e.state), e.detail, static_cast<unsigned>(e.messages), static_cast<unsigned>(e.badMessages),
        static_cast<unsigned>(e.reconnects), static_cast<unsigned>(e.logins), e.lastHttp,
-       e.lastDataMs ? static_cast<long>((now - e.lastDataMs) / 1000) : -1L, static_cast<unsigned>(maxMsg));
+       e.lastDataMs ? static_cast<long>(ageMs(now, e.lastDataMs) / 1000) : -1L, static_cast<unsigned>(maxMsg));
   LOGD("zust", "Shelly %s '%s', %s %s, Antwort %u ms, Fehlschläge %u, Wdh %u, HTTP %d, Daten vor %ld s",
        srcStateText(s.state), s.detail, shMode, shIp, static_cast<unsigned>(rtt), static_cast<unsigned>(fails),
-       static_cast<unsigned>(retries), s.lastHttp, s.lastDataMs ? static_cast<long>((now - s.lastDataMs) / 1000) : -1L);
+       static_cast<unsigned>(retries), s.lastHttp, s.lastDataMs ? static_cast<long>(ageMs(now, s.lastDataMs) / 1000) : -1L);
   char a[16], b2[16], c[16], d[16], e2[16];
   LOGD("zust", "WLAN %s %d dBm (Mittel %.0f), Sim %s | Sonne %s Haus %s Netz %s Akku %s SoC %s",
        sta ? "verbunden" : "getrennt", rssi, rssiAvg, sim ? "an" : "aus", fmtQ(m.sun, a, sizeof a),

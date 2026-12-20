@@ -432,7 +432,7 @@ class AppSource : public EcoflowSource {
       in.lastDataMs = g.ef.lastDataMs;
       in.deviceReportedOffline = g.ef.deviceOffline;
       in.lastTransportOkMs = g.ef.lastTransportOkMs;
-      localOk = g.shelly.lastDataMs && now - g.shelly.lastDataMs < 120000;
+      localOk = g.shelly.lastDataMs && ageMs(now, g.shelly.lastDataMs) < 120000;
       if (mqtt_.connected() && !g.ef.lastDataMs && now - connectedAt_ > 300000) {
         g.ef.state = g.ef.deviceOffline ? SrcState::DeviceOffline : SrcState::NoData;
         strcpy(g.ef.detail, g.ef.deviceOffline ? "Speicher offline" : "keine Daten - Seriennummer prüfen");

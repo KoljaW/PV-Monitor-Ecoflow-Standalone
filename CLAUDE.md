@@ -63,6 +63,9 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Speichermangel darf nie zum Absturz führen: `new (std::nothrow)` oder `malloc` mit Prüfung; jede Aufgabe und jeder
   Web-Handler hat ein `try { … } catch (...)` als Sicherheitsnetz (bricht nur den Durchlauf/die Anfrage ab, `std::bad_alloc`
   sonst = Panic). Neue Aufgaben bekommen das auch. `std::string`/`std::vector` nur für kleine, kurzlebige Daten.
+- Zeitstempel anderer Aufgaben nie direkt abziehen (`now - g.x`), sondern `ageMs(now, x)` (`timeutil.h`) und bei
+  64-Bit-Lebenszeichen `readStamp()`: „now“ kann älter sein als der fremde Stempel (falsche Hänger bis 0.9.15).
+- Nie die Größe einer im Anhängemodus („a“) geöffneten LittleFS-Datei nehmen; Größe über eine Lese-Öffnung.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
 - Neue Verbindungs- oder Arbeitsschritte bekommen eine `LOGD`-Zeile: Sie landet im ausführlichen Protokoll

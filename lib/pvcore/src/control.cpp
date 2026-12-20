@@ -76,7 +76,10 @@ RecoveryAction RecoveryPolicy::step(const RecoveryInput& in) {
   if (!in.deviceReportedOffline && !in.localNetOk && transportAge >= t_.rebootMs && in.nowMs >= t_.minUptimeForRebootMs)
     return RecoveryAction::Reboot;
 
-  uint64_t ref = in.lastDataMs ? in.lastDataMs : stageStartMs_;
+  // Stille zählt ab den letzten Daten, frühestens ab Beginn dieser Überwachung (z. B. neue Verbindung nach der
+  // Simulation): sonst hielt eine alte Datenzeit die frische Verbindung sofort für „10 min stumm“ (bis 0.9.15)
+  if (!stageStartMs_) stageStartMs_ = in.nowMs;
+  uint64_t ref = in.lastDataMs > stageStartMs_ ? in.lastDataMs : stageStartMs_;
   uint64_t silent = in.nowMs > ref ? in.nowMs - ref : 0;
 
   // Dauerhaft stumm (z. B. Stream offline): Stufen nicht endlos wiederholen,

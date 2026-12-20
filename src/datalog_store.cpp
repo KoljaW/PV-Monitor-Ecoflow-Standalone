@@ -363,12 +363,21 @@ bool traceWrite(const char* p, size_t n, const char** why) {
     g_traceDayWrites = 0;
   }
   Lock l;
+  // Größe über eine Lese-Öffnung: size() einer im Anhängemodus geöffneten Datei lieferte am Gerät Unsinn
+  // (z. B. 762471795 B, 0.9.14) und beendete die Aufzeichnung sofort mit „Dateigrenze“
+  size_t have = 0;
+  {
+    File r = LittleFS.open(kTracePath, "r");
+    if (r) {
+      have = r.size();
+      r.close();
+    }
+  }
   File f = LittleFS.open(kTracePath, "a");
   if (!f) {
     *why = "Datei nicht anlegbar";
     return false;
   }
-  size_t have = f.size();
   static char msg[72];  // nur die Aufgabe log schreibt hier
   if (have + n > kTraceMax) {
     // mit Zahlen: so ist erkennbar, ob die Datei wirklich voll war
@@ -384,8 +393,8 @@ bool traceWrite(const char* p, size_t n, const char** why) {
     return false;
   }
   size_t w = f.write(reinterpret_cast<const uint8_t*>(p), n);
-  g_traceBytes = f.size();
   f.close();
+  g_traceBytes = have + w;
   g_traceDay += w;
   g_traceDayWrites++;
   if (w != n) {
