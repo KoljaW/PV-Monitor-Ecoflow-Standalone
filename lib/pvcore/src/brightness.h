@@ -10,8 +10,15 @@ struct BrightnessSettings {
   uint8_t maxPct = 100;      // Höchsthelligkeit
   float luxLow = 5;          // ab hier Mindesthelligkeit
   float luxHigh = 300;       // ab hier Höchsthelligkeit
-  float darkLux = 1.0f;      // darunter: "völlig dunkel"
+  float darkLux = 1.0f;      // darunter: "völlig dunkel" -> Anzeige aus
   uint16_t darkDelayS = 120; // so lange dunkel, bevor abgeschaltet wird
+  float lightLux = 2.5f;     // darüber: wieder an (Hysterese; >= darkLux)
+  uint16_t lightDelayS = 2;  // so lange hell, bevor wieder eingeschaltet wird
+  float filterS = 2.0f;      // Glättung des Sensorwerts (Zeitkonstante)
+  uint8_t rampPctS = 40;     // Übergangsgeschwindigkeit der Beleuchtung (%/s)
+  uint8_t stepPct = 4;       // neue Zielhelligkeit erst ab diesem Unterschied (Hysterese)
+  uint8_t wakePct = 20;      // Helligkeit nach Tastendruck im Dunkeln
+  uint16_t wakeS = 30;       // so lange bleibt die Anzeige nach Tastendruck an
   uint8_t fallbackPct = 50;  // Sensor gestört
   bool sensorInverted = false;  // LDR auf der Masseseite statt an 3,3 V
   bool sensorEnabled = true;

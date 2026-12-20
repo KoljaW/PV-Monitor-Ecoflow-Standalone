@@ -10,10 +10,10 @@ uint8_t StatusLed::update(const LedSettings& s, const Model& m, const LedInput& 
   switch (s.mode) {
     case LedMode::Surplus: lit_ = in.tipActive; break;
     case LedMode::GridImport:
-      // Hysterese: an ab 50 W Bezug, aus unter 20 W (kein Flackern um 0 W herum)
+      // Hysterese: an ab importOnW Bezug, aus unter importOffW (kein Flackern um 0 W herum)
       if (m.grid.fresh != Fresh::Ok) importOn_ = false;
-      else if (m.grid.w > 50) importOn_ = true;
-      else if (m.grid.w < 20) importOn_ = false;
+      else if (m.grid.w > s.importOnW) importOn_ = true;
+      else if (m.grid.w < s.importOffW) importOn_ = false;
       lit_ = importOn_;
       break;
     case LedMode::Charging: lit_ = m.battDir == BattDir::Charging && m.soc.fresh != Fresh::Missing; break;

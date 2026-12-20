@@ -255,6 +255,7 @@ static void uiTask(void*) {
       lastMask = cfg.pagesMask;
       lastRot = cfg.rotateS;
     }
+    rotator.setTiming(cfg.pageTiming);  // Zeiten können sich jederzeit ändern
 
     // --- Taster
     pv::ButtonEvent ev = button.update(buttonRaw(now), now);
@@ -267,12 +268,12 @@ static void uiTask(void*) {
       case pv::ButtonEvent::Short:
         // dunkel/aus: nur aufwecken; hell: nächste Seite
         if (displayOn) rotator.next(g.tipActive);
-        wakeUntil = now + 30000;
+        wakeUntil = now + cfg.bright.wakeS * 1000UL;
         setupShowUntil = 0;
         break;
       case pv::ButtonEvent::HoldStarted:
         holding = true;
-        wakeUntil = now + 30000;
+        wakeUntil = now + cfg.bright.wakeS * 1000UL;
         break;
       case pv::ButtonEvent::SetupRelease:
         holding = false;

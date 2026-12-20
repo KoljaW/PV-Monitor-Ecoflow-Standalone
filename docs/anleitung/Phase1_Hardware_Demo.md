@@ -311,9 +311,9 @@ muss piepen. Sonst falsche Beinchen des Tasters gewählt.
 | Zimmer hell / Lampe darauf | 0,3 – 1,5 V **oder** 2 – 3 V (je nach Modul) |
 | Sensor mit dem Finger zuhalten | deutlich **anderer** Wert als hell |
 
-Notieren Sie beide Werte in die Protokollvorlage. Wird die Spannung bei Dunkelheit **größer**, ist das bei den
-meisten KY-018 so und richtig. Falls andersherum: in Phase 2 den Haken „Sensor umgekehrt angeschlossen“ setzen
-(die Firmware prüft das dann mit Ihnen gemeinsam).
+Notieren Sie beide Werte in die Protokollvorlage. Wird die Spannung bei Dunkelheit **größer**, ist bei vielen
+KY-018 der Fotowiderstand auf der Masseseite: dann in Phase 2 den Haken „Sensor umgekehrt angeschlossen“ setzen.
+Die Schwellen für Ein/Aus stellen Sie in Phase 2, C3 per Knopfdruck am Aufstellort ein.
 
 ✅ **Stufe 4 fertig**, wenn sich die Spannung an GPIO3 zwischen hell und zugehalten deutlich (mindestens 0,5 V) ändert.
 

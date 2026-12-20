@@ -17,6 +17,8 @@ nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
 main{max-width:720px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 .card h2{font-size:18px;margin:0 0 12px}
+.card h3{font-size:16px;margin:20px 0 4px;color:var(--mut,#555)}
+summary{margin:14px 0 4px;font-weight:600;cursor:pointer}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .tile .l{color:var(--mut);font-size:16px}
@@ -122,21 +124,45 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
     <label class="chk"><input type="checkbox" id="l_faultBlink">Bei Störung kurz aufblitzen (alle 2 Sekunden)</label>
     <label for="l_maxPct">Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100">
     <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
+    <label>Bei „Strom aus dem Netz“: an ab (W)</label><input id="l_importOnW" type="number" min="1">
+    <label>… aus unter (W)</label><input id="l_importOffW" type="number" min="0">
     <button class="b sec" id="ltest">LED testen</button><button class="b" data-save="led">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Helligkeit</h2>
-    <p class="hint">Aktuell: <b id="luxnow">–</b> (ca. Lux, Lichtsensor-Schätzung) · Beleuchtung <b id="blnow">–</b></p>
-    <label>Mindesthelligkeit (%)</label><input id="b_minPct" type="number" min="1" max="100">
-    <label>Höchsthelligkeit (%)</label><input id="b_maxPct" type="number" min="1" max="100">
-    <label>Ab dieser Helligkeit Minimum (Lux)</label><input id="b_luxLow" type="number" step="0.1">
-    <label>Ab dieser Helligkeit Maximum (Lux)</label><input id="b_luxHigh" type="number">
-    <label>Dunkel unter (Lux) – dann Anzeige aus</label><input id="b_darkLux" type="number" step="0.1">
-    <label>Wartezeit vor dem Abschalten (Sekunden)</label><input id="b_darkDelayS" type="number">
-    <label>Helligkeit bei Sensorstörung (%)</label><input id="b_fallbackPct" type="number">
+  <div class="card"><h2>Helligkeit und Lichtsensor</h2>
+    <p class="hint">Jetzt gemessen: <b id="luxnow">–</b> · Sensorspannung <b id="mvnow">–</b> · Beleuchtung <b id="blnow">–</b><br>
+    Die Lux-Werte sind eine Schätzung. Wichtig ist nur, dass „dunkel“ und „hell“ deutlich verschiedene Werte ergeben.
+    Am einfachsten: Raum so dunkel machen, wie die Anzeige ausgehen soll, und „Jetzt-Wert übernehmen“ drücken.</p>
     <label class="chk"><input type="checkbox" id="b_sensorEnabled">Lichtsensor benutzen</label>
-    <label class="chk"><input type="checkbox" id="b_sensorInverted">Sensor umgekehrt angeschlossen</label>
-    <label class="chk"><input type="checkbox" id="b_nightEnabled">Nachtzeit nach Uhr (Anzeige aus)</label>
+    <label class="chk"><input type="checkbox" id="b_sensorInverted">Sensor umgekehrt angeschlossen (dunkel = hohe Spannung)</label>
+    <h3>Ein- und Ausschalten</h3>
+    <label>Aus, wenn dunkler als (Lux)</label><input id="b_darkLux" type="number" step="0.1" min="0">
+    <button class="b sec" type="button" data-take="b_darkLux">Jetzt-Wert übernehmen (+20 %)</button>
+    <label>… und das so lange (Sekunden)</label><input id="b_darkDelayS" type="number" min="5">
+    <label>Wieder an, wenn heller als (Lux)</label><input id="b_lightLux" type="number" step="0.1" min="0">
+    <button class="b sec" type="button" data-take="b_lightLux">Jetzt-Wert übernehmen (−20 %)</button>
+    <p class="hint">Der Abstand zwischen „aus“ und „wieder an“ ist die Hysterese: Sie verhindert ständiges Ein/Aus in der Dämmerung. „Wieder an“ wird nie kleiner als „aus“ gespeichert.</p>
+    <label>… und das so lange (Sekunden)</label><input id="b_lightDelayS" type="number" min="0">
+    <label>Nach Tastendruck im Dunkeln an für (Sekunden)</label><input id="b_wakeS" type="number" min="5">
+    <label>… mit Helligkeit (%)</label><input id="b_wakePct" type="number" min="1" max="100">
+    <label class="chk"><input type="checkbox" id="b_nightEnabled">Zusätzlich Nachtzeit nach Uhr (Anzeige aus)</label>
     <label>Nacht von (hh:mm)</label><input id="b_nightStart" type="time">
     <label>Nacht bis (hh:mm)</label><input id="b_nightEnd" type="time">
+    <h3>Helligkeit, wenn an</h3>
+    <label>Mindesthelligkeit (%)</label><input id="b_minPct" type="number" min="1" max="100">
+    <label>Höchsthelligkeit (%)</label><input id="b_maxPct" type="number" min="1" max="100">
+    <label>Mindesthelligkeit bis (Lux)</label><input id="b_luxLow" type="number" step="0.1">
+    <button class="b sec" type="button" data-take="b_luxLow">Jetzt-Wert übernehmen</button>
+    <label>Höchsthelligkeit ab (Lux)</label><input id="b_luxHigh" type="number">
+    <button class="b sec" type="button" data-take="b_luxHigh">Jetzt-Wert übernehmen</button>
+    <label>Helligkeit bei Sensorstörung (%)</label><input id="b_fallbackPct" type="number">
+    <details><summary>Feineinstellung (für Fachleute)</summary>
+    <label>Glättung des Sensorwerts (Sekunden, 0 = aus)</label><input id="b_filterS" type="number" step="0.5" min="0">
+    <label>Übergangsgeschwindigkeit (% pro Sekunde)</label><input id="b_rampPctS" type="number" min="1" max="100">
+    <label>Helligkeit erst ändern ab Unterschied (%)</label><input id="b_stepPct" type="number" min="0" max="30">
+    <label>Sensor: Widerstand des Fotowiderstands bei 10 Lux (Ω)</label><input id="b_ldrR10" type="number">
+    <label>Sensor: Steilheit (Gamma, GL5528 ≈ 0,7)</label><input id="b_ldrGamma" type="number" step="0.05">
+    <label>Sensor: Festwiderstand im Modul (Ω)</label><input id="b_fixedR" type="number">
+    <p class="hint">Diese drei Werte rechnen die Spannung in Lux um. Sie verschieben nur die Lux-Skala – die Schwellen oben danach neu übernehmen.</p>
+    </details>
     <button class="b" data-save="bright">Speichern</button><div class="m"></div></div>
   <div class="card"><h2>Berechnung</h2>
     <label>Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
@@ -211,18 +237,19 @@ function efFormHtml(p){return `
   <select id="${p}mode"><option value="1">EcoFlow-Login (E-Mail und Passwort wie in der App) – Standard</option><option value="2">Offizielle Open API (Access-/Secret-Key aus dem Entwicklerportal)</option><option value="0">aus</option></select>
   <div id="${p}oa"><p class="hint">Schlüssel erstellen: developer-eu.ecoflow.com → Anmelden mit dem EcoFlow-Konto → „Access Key“ (Freischaltung kann einige Tage dauern). Vorteil: Das Kontopasswort liegt dann nicht auf dem Gerät.</p>
    <label>Access Key</label><input id="${p}ak" autocomplete="off" placeholder="unverändert">
-   <label>Secret Key</label><input id="${p}sk" type="password" autocomplete="off" placeholder="unverändert"></div>
+   <label>Secret Key</label><input id="${p}sk" type="password" autocomplete="off" placeholder="unverändert">
+   <label>Abfrage alle (Sekunden)</label><input id="${p}poll" type="number" min="5" max="300"></div>
   <div id="${p}app"><p class="hint">Dieselben Zugangsdaten wie in der EcoFlow-App. Sofort nutzbar, kein Antrag nötig. Das Gerät liest nur, es verstellt nichts.</p><label>E-Mail des EcoFlow-Kontos</label><input id="${p}mail" type="email" autocomplete="off" placeholder="unverändert">
    <label>EcoFlow-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
    <label class="chk"><input type="checkbox" id="${p}consent">Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu, dass das EcoFlow-Passwort verschlüsselt auf diesem Gerät gespeichert wird.</label></div>
   <label>Seriennummer der Stream (Hauptgerät)</label><input id="${p}sn" autocomplete="off" placeholder="z. B. BK11Z…">
-  <label>Server</label><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select>`}
+  <label>Server</label><p class="hint">EcoFlow-Server, bei dem das Konto geführt wird. Für Deutschland/Europa „api-e“ lassen. Nur ändern, wenn die Anmeldung scheitert und das Konto z. B. in Amerika angelegt wurde („api-a“).</p><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select>`}
 function efFormBind(p){const f=()=>{const m=$('#'+p+'mode').value;$('#'+p+'oa').classList.toggle('hidden',m!=='2');$('#'+p+'app').classList.toggle('hidden',m!=='1')};$('#'+p+'mode').onchange=f;
-  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||1);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;
+  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||1);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;$('#'+p+'poll').value=e.pollS;
   $('#'+p+'ak').placeholder=e.accessKeySet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'sk').placeholder=e.secretKeySet?'gespeichert – leer lassen = unverändert':'';
   $('#'+p+'mail').placeholder=e.emailSet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'pw').placeholder=e.passwordSet?'gespeichert – leer lassen = unverändert':'';f()}
 function efFormRead(p){return {mode:+$('#'+p+'mode').value,sn:$('#'+p+'sn').value.trim(),host:$('#'+p+'host').value,consent:$('#'+p+'consent').checked,
-  accessKey:$('#'+p+'ak').value.trim(),secretKey:$('#'+p+'sk').value.trim(),email:$('#'+p+'mail').value.trim(),password:$('#'+p+'pw').value}}
+  accessKey:$('#'+p+'ak').value.trim(),secretKey:$('#'+p+'sk').value.trim(),pollS:+$('#'+p+'poll').value||15,email:$('#'+p+'mail').value.trim(),password:$('#'+p+'pw').value}}
 function shFormHtml(p){return `
   <label class="chk"><input type="checkbox" id="${p}en">Shelly benutzen</label>
   <button class="b sec" id="${p}find">Im Netz suchen</button><div id="${p}list"></div>
@@ -230,15 +257,16 @@ function shFormHtml(p){return `
   <p class="hint">Tipp: Im Router eine feste IP für den Shelly vergeben.</p>
   <label>Benutzer (nur Gen1)</label><input id="${p}user">
   <label>Shelly-Passwort (falls gesetzt)</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+  <label>Abfrage alle (Sekunden)</label><input id="${p}poll" type="number" min="1" max="10" step="0.5">
   <button class="b sec" id="${p}test">Testen</button><div id="${p}res"></div>`}
-function shFormBind(p){const s=CFG.shelly;$('#'+p+'en').checked=s.enabled;$('#'+p+'host').value=s.host;$('#'+p+'user').value=s.user;
+function shFormBind(p){const s=CFG.shelly;$('#'+p+'poll').value=s.pollMs/1000;$('#'+p+'en').checked=s.enabled;$('#'+p+'host').value=s.host;$('#'+p+'user').value=s.user;
   $('#'+p+'pw').placeholder=s.passwordSet?'gespeichert – leer lassen = unverändert':'';
   $('#'+p+'find').onclick=async()=>{$('#'+p+'list').textContent='Suche …';try{const r=await fetch('/api/shelly/discover',{credentials:'same-origin'}).then(r=>r.json());
     $('#'+p+'list').innerHTML=r.length?r.map(x=>`<div class="net" data-ip="${esc(x.ip)}"><span>${esc(x.name)}</span><span>${esc(x.ip)}</span></div>`).join(''):'<p class="hint">Keinen Shelly gefunden. Adresse von Hand eintragen.</p>';
     $$('#'+p+'list .net').forEach(n=>n.onclick=()=>{$('#'+p+'host').value=n.dataset.ip;$('#'+p+'en').checked=true})}catch(e){$('#'+p+'list').textContent=e.message}};
   $('#'+p+'test').onclick=async()=>{msg('#'+p+'res','Teste …',true);try{const r=await api('/api/shelly/test',{method:'POST',body:{host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value,password:$('#'+p+'pw').value}});
     msg('#'+p+'res',r.message+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst unter „Berechnung“ umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
-function shFormRead(p){return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value}}
+function shFormRead(p){return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value,pollMs:Math.round(+$('#'+p+'poll').value*1000)||3000}}
 const PAGES=[['Standardseite (immer an)',0],['Heute (kWh)',1],['Großanzeige',2],['Tipp bei viel Sonne',3],['Info (Uhrzeit, IP, Fehler)',4]];
 function dispFormHtml(p){return PAGES.map(([n,i])=>`<label class="chk"><input type="checkbox" id="${p}pg${i}" ${i==0?'disabled':''}>${n}</label>`).join('')+`
   <label>Automatisch weiterblättern alle … Sekunden (0 = nein)</label><input id="${p}rot" type="number" min="0" max="600">
@@ -246,12 +274,17 @@ function dispFormHtml(p){return PAGES.map(([n,i])=>`<label class="chk"><input ty
   <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Standardseite (wenn Platz)</label>
   <label>Tipp ab Überschuss (W)</label><input id="${p}tw" type="number">
   <label>Tipp nach … Minuten Überschuss</label><input id="${p}tm" type="number">
+  <details><summary>Zeiten (Feineinstellung)</summary>
+  <label>Meldung zeigen für (Sekunden)</label><input id="${p}mon" type="number" min="1">
+  <label>… danach Werte zeigen für (Sekunden, 0 = nur Meldung)</label><input id="${p}moff" type="number" min="0">
+  <label>Tipp im Wechsel mit der Standardseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3">
+  <label>Nach Tastendruck zurück zur Standardseite nach (Sekunden)</label><input id="${p}mret" type="number" min="10"></details>
   <label>Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
   <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>`}
 function dispFormBind(p){const d=CFG.display;PAGES.forEach(([n,i])=>$('#'+p+'pg'+i).checked=!!(d.pagesMask&(1<<i))||i==0);
-  $('#'+p+'rot').value=d.rotateS;$('#'+p+'big').value=d.bigField;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom}
+  $('#'+p+'rot').value=d.rotateS;$('#'+p+'big').value=d.bigField;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;$('#'+p+'mret').value=d.manualReturnS}
 function dispFormRead(p){let m=1;PAGES.forEach(([n,i])=>{if($('#'+p+'pg'+i).checked)m|=1<<i});
-  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigField:+$('#'+p+'big').value,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value}}
+  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigField:+$('#'+p+'big').value,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value}}
 
 // ---------- Ablauf
 async function boot(){
@@ -311,7 +344,7 @@ async function refresh(){
       <tr><td>Netz laut Shelly (roh)</td><td>${f(c.gridShelly)}</td></tr><tr><td>Netz laut EcoFlow (roh)</td><td>${f(c.gridEcoflow)}</td></tr>
       <tr><td>Stream ans Haus</td><td>${f(v.stream.w)}</td></tr>`+(c.efSlave?'<tr><td colspan=2 style="color:var(--err)">Eingetragene Seriennummer ist ein Nebengerät – bitte die des Hauptgeräts eintragen.</td></tr>':'');
   }
-  if(view==='set'){$('#luxnow').textContent=ST.system.lux<0?(ST.system.ldrFault?'Sensor gestört':'–'):ST.system.lux;$('#blnow').textContent=ST.system.backlight+' %'}
+  if(view==='set'){$('#luxnow').textContent=ST.system.lux<0?(ST.system.ldrFault?'Sensor gestört':'–'):ST.system.lux+' Lux';$('#mvnow').textContent=ST.system.ldrMv<0?'–':ST.system.ldrMv+' mV';$('#blnow').textContent=ST.system.backlight+' %'}
   if(view==='today'){const t=ST.today;$('#tdy').innerHTML=`<tr><td>Sonnenertrag</td><td>${fmtKwh(t.sunWh)}</td></tr><tr><td>Verbrauch</td><td>${fmtKwh(t.houseWh)}</td></tr>
     <tr><td>Netzbezug</td><td>${fmtKwh(t.importWh)}</td></tr><tr><td>Einspeisung</td><td>${fmtKwh(t.exportWh)}</td></tr>`+(t.gap?'<tr><td colspan=2 class="hint">Heute mit Datenlücke (Neustart oder fehlende Werte).</td></tr>':'')}
 }
@@ -323,8 +356,8 @@ async function loadHist(){try{const h=await api('/api/history');const d=x=>Strin
 async function fillSettings(){CFG=await api('/api/config');
   $('#s_ssid').value=CFG.wifi.ssid;$('#efform2').innerHTML=efFormHtml('e2');efFormBind('e2');$('#shform2').innerHTML=shFormHtml('s2');shFormBind('s2');
   $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
-  const L=CFG.led;$('#l_mode').value=L.mode;$('#l_faultBlink').checked=L.faultBlink;$('#l_maxPct').value=L.maxPct;$('#l_followDisplay').checked=L.followDisplay;
-  const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct'].forEach(k=>$('#b_'+k).value=b[k]);
+  const L=CFG.led;$('#l_mode').value=L.mode;$('#l_faultBlink').checked=L.faultBlink;$('#l_maxPct').value=L.maxPct;$('#l_followDisplay').checked=L.followDisplay;$('#l_importOnW').value=L.importOnW;$('#l_importOffW').value=L.importOffW;
+  const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR'].forEach(k=>$('#b_'+k).value=b[k]);
   ['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>$('#b_'+k).checked=b[k]);
   const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
   const c=CFG.calc;$('#c_gridSource').value=c.gridSource;$('#c_houseMode').value=c.houseMode;['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>$('#c_'+k).checked=c[k]);
@@ -334,11 +367,13 @@ async function fillSettings(){CFG=await api('/api/config');
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
-  led:()=>({led:{mode:+$('#l_mode').value,faultBlink:$('#l_faultBlink').checked,maxPct:+$('#l_maxPct').value,followDisplay:$('#l_followDisplay').checked}}),
-  bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
+  led:()=>({led:{mode:+$('#l_mode').value,faultBlink:$('#l_faultBlink').checked,maxPct:+$('#l_maxPct').value,followDisplay:$('#l_followDisplay').checked,importOnW:+$('#l_importOnW').value,importOffW:+$('#l_importOffW').value}}),
+  bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
   calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
   system:()=>({system:{demo:$('#y_demo').checked,demoScenario:+$('#y_demoScenario').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
 async function save(body){return api('/api/config',{method:'POST',body})}
+$$('[data-take]').forEach(b=>b.onclick=()=>{const L=ST&&ST.system?ST.system.lux:-1;const m=b.parentNode.querySelector('.m');if(L<0){msg(m,'Kein Sensorwert vorhanden.');return}
+  const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1;$('#'+b.dataset.take).value=Math.round(L*f*10)/10;msg(m,'Übernommen – bitte noch „Speichern“ drücken.',true)});
 $$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);fillSettings()}catch(e){msg(m,e.message)}});
 $('#ltest').onclick=async()=>{const m=$('#ltest').parentNode.querySelector('.m');try{const r=await api('/api/led/test',{method:'POST'});msg(m,r.message,true)}catch(e){msg(m,e.message)}};
 $('#pwchg').onclick=async()=>{try{const r=await api('/api/password',{method:'POST',body:{old:$('#op').value,new:$('#np3').value}});msg('#pwm',r.message,true);setTimeout(()=>location.reload(),1500)}catch(e){msg('#pwm',e.message)}};

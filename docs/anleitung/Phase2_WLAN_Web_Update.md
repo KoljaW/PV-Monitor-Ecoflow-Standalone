@@ -136,7 +136,8 @@ Ergebnis (A00 oder A02) in die Protokollvorlage.
 
 ### C2. Lichtsensor-Richtung prüfen
 
-1. **Einstellungen → Helligkeit**. Oben steht „Aktuell: **xx** (ca. Lux …)“. Der Wert aktualisiert sich etwa jede Sekunde.
+1. **Einstellungen → Helligkeit und Lichtsensor**. Oben steht „Jetzt gemessen: **xx Lux** · Sensorspannung **yyyy mV**“.
+   Der Wert aktualisiert sich alle paar Sekunden und ist um ca. 2 s geglättet – nach jeder Änderung kurz warten.
 2. Hand über den Sensor halten.
 
 | Wert | Aktion |
@@ -145,8 +146,40 @@ Ergebnis (A00 oder A02) in die Protokollvorlage.
 | **steigt** | Haken **„Sensor umgekehrt angeschlossen“** setzen → Speichern → erneut prüfen |
 | bleibt stehen / „–“ | Verkabelung GPIO3 prüfen (Phase 1, Stufe 4) |
 
-> Der Lux-Wert ist eine **Schätzung**, keine Messung. Wichtig ist nur die Richtung. Die Schwellen (Lux-Felder)
-> passen Sie in Phase 6 an den Aufstellort an.
+> Der Lux-Wert ist eine **Schätzung**, keine Messung. Wichtig ist nur die Richtung. Die Schwellen stellen Sie
+> am einfachsten mit den Knöpfen **„Jetzt-Wert übernehmen“** ein (siehe C3).
+
+### C3. Ein-/Ausschalten nach Licht einstellen (Kalibrieren)
+
+Ein Fotowiderstand (LDR) misst keine echten Lux, und das eigene Display leuchtet den Sensor im Dunkeln etwas an.
+Deshalb stellt man die Schwellen am besten **am Aufstellort** ein – ohne zu rechnen:
+
+1. Raum so dunkel machen, wie die Anzeige **ausgehen** soll (Display läuft dabei noch mit Mindesthelligkeit).
+   10 Sekunden warten.
+2. Bei **„Aus, wenn dunkler als“** auf **„Jetzt-Wert übernehmen (+20 %)“** drücken.
+3. Licht so weit einschalten, wie die Anzeige **wieder angehen** soll. 10 Sekunden warten.
+4. Bei **„Wieder an, wenn heller als“** auf **„Jetzt-Wert übernehmen (−20 %)“** drücken.
+5. **Speichern**.
+
+> Beispiel aus dem Testaufbau: völlig dunkel ≈ 1 Lux (2920 mV), schummriges Abendlicht ≈ 6 Lux (2228 mV).
+> Gut passt dann „aus unter **1,5**“ und „wieder an über **4**“. Der Abstand dazwischen (Hysterese) verhindert
+> ständiges Ein/Aus in der Dämmerung.
+
+Weitere Einstellungen in dieser Karte:
+
+| Feld | Bedeutung | Standard |
+|---|---|---|
+| … und das so lange (bei „aus“) | so lange muss es dunkel sein, bevor die Anzeige ausgeht | 120 s |
+| … und das so lange (bei „wieder an“) | so lange muss es hell sein, bevor sie wieder angeht | 2 s |
+| Nach Tastendruck im Dunkeln an für / mit Helligkeit | Aufwecken per Taste | 30 s / 20 % |
+| Mindest-/Höchsthelligkeit, „bis/ab (Lux)“ | Helligkeitskurve, wenn die Anzeige an ist (auch mit „Jetzt-Wert übernehmen“) | 8–100 %, 5–300 Lux |
+| Feineinstellung: Glättung, Übergangsgeschwindigkeit, Änderung ab … % | Ruhe gegen Flackern bzw. wie schnell geregelt wird | 2 s, 40 %/s, 4 % |
+| Feineinstellung: Sensor-Kennlinie (Widerstand bei 10 Lux, Gamma, Festwiderstand) | Umrechnung mV → Lux; verschiebt nur die Skala | 15 kΩ, 0,7, 10 kΩ |
+
+> **Tipp:** Ändert sich der Wert bei Licht kaum (z. B. Taschenlampe und Abendlicht ergeben dieselbe Spannung),
+> zuerst prüfen, ob die Anzeige schon nachgezogen hat (ein paar Sekunden warten, Seite neu laden). Bleibt es gleich:
+> Spannung an GPIO3 mit dem Multimeter messen (Phase 1, Stufe 4) – vermutlich wird dann gar nicht der
+> Fotowiderstand beleuchtet (Sensor im Gehäuse abgedeckt?) oder ein Anschluss am Modul ist vertauscht.
 
 ---
 
@@ -215,11 +248,29 @@ Ein Update geht ohne USB, also auch später beim Nutzer. Das Gerät hat zwei Spe
 Die neue Version kommt in den freien Platz. Erst wenn sie **60 Sekunden stabil** läuft, wird sie als gut markiert.
 Stürzt sie vorher ab, startet automatisch wieder die alte Version.
 
-### G1. Update-Datei bauen
+### G1. Update-Datei besorgen
 
-1. VS Code → PlatformIO → **esp32c3 → General → Build** → `[SUCCESS]`.
-2. Die Datei liegt jetzt unter `C:\PV-Monitor\.pio\build\esp32c3\firmware.bin`.
+**Weg A – selbst bauen (empfohlen, immer der neueste Stand):**
+
+1. In VS Code den neuesten Stand holen: links **Quellcodeverwaltung** (Verzweigungs-Symbol) → **…** → **Pull**
+   (oder im Terminal `git pull`).
+2. VS Code → PlatformIO → **esp32c3 → General → Build** → `[SUCCESS]`.
+   Wichtig: **esp32c3**, nicht `esp32c3_demo`.
+3. Die Datei liegt jetzt unter `C:\PV-Monitor\.pio\build\esp32c3\firmware.bin`.
    (Im Explorer: Ordner `.pio` ist evtl. versteckt → im Explorer **Ansicht → Einblenden → Ausgeblendete Elemente**.)
+
+**Weg B – fertig von GitHub (ohne PlatformIO):**
+
+1. Im Browser beim GitHub-Projekt anmelden → Reiter **Actions** → oben den neuesten grünen Lauf „CI“ auf `main`
+   anklicken.
+2. Ganz unten unter **Artifacts** auf **firmware** klicken → `firmware.zip` wird heruntergeladen.
+3. ZIP entpacken. Darin: `esp32c3/firmware.bin` (normale Firmware) und `esp32c3_demo/firmware.bin`.
+   Für das Update **`esp32c3/firmware.bin`** nehmen. (GitHub hält diese Dateien 90 Tage bereit.)
+
+> **Demo → normale Firmware:** Ein Update behält alle Einstellungen (WLAN, Zugangsdaten, Helligkeit …). Auch der
+> Haken **Diagnose → System → Demo-Modus** bleibt, wie er ist. Wenn Sie bisher die Demo-Firmware hatten und echte
+> Werte sehen wollen: nach dem Update prüfen, dass der Haken **aus** ist. Der einzige Unterschied der beiden
+> Firmware-Dateien ist dieser Haken bei einem fabrikneuen Gerät.
 
 ### G2. Normales Update
 

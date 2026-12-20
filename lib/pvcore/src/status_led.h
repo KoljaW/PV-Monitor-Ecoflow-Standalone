@@ -21,6 +21,8 @@ struct LedSettings {
   bool faultBlink = true;     // bei Störung (Vollbildmeldung) kurz aufblitzen
   uint8_t maxPct = 60;        // Helligkeit, wenn hell im Raum
   bool followDisplay = true;  // mit der LCD-Beleuchtung mitdimmen; aus, wenn das Display aus ist (Nacht)
+  uint16_t importOnW = 50;    // Modus Netzbezug: an ab ... W
+  uint16_t importOffW = 20;   // ... aus unter ... W (Hysterese)
 };
 
 struct LedInput {

@@ -33,6 +33,12 @@ void Settings::clampAll() {
   clampv<uint16_t>(tipMinMinutes, 1, 120);
   if (static_cast<uint8_t>(led.mode) > 4) led.mode = LedMode::Surplus;
   clampv<uint8_t>(led.maxPct, 1, 100);
+  clampv<uint16_t>(led.importOnW, 1, 5000);
+  if (led.importOffW > led.importOnW) led.importOffW = led.importOnW;
+  clampv<uint16_t>(pageTiming.msgOnS, 1, 120);
+  clampv<uint16_t>(pageTiming.msgOffS, 0, 120);
+  clampv<uint16_t>(pageTiming.tipAltS, 3, 600);
+  clampv<uint16_t>(pageTiming.manualReturnS, 10, 3600);
   clampv<uint8_t>(bright.minPct, 1, 100);
   clampv<uint8_t>(bright.maxPct, 1, 100);
   if (bright.maxPct < bright.minPct) bright.maxPct = bright.minPct;
@@ -41,6 +47,17 @@ void Settings::clampAll() {
   clampv<float>(bright.luxHigh, 1.0f, 50000.0f);
   clampv<float>(bright.darkLux, 0.0f, 100.0f);
   clampv<uint16_t>(bright.darkDelayS, 5, 3600);
+  clampv<float>(bright.lightLux, 0.0f, 200.0f);
+  if (bright.lightLux < bright.darkLux) bright.lightLux = bright.darkLux;
+  clampv<uint16_t>(bright.lightDelayS, 0, 600);
+  clampv<float>(bright.filterS, 0.0f, 60.0f);
+  clampv<uint8_t>(bright.rampPctS, 1, 100);
+  clampv<uint8_t>(bright.stepPct, 0, 30);
+  clampv<uint8_t>(bright.wakePct, 1, 100);
+  clampv<uint16_t>(bright.wakeS, 5, 600);
+  clampv<float>(bright.ldrR10, 1000.0f, 200000.0f);
+  clampv<float>(bright.ldrGamma, 0.3f, 1.5f);
+  clampv<float>(bright.fixedR, 1000.0f, 100000.0f);
   clampv<uint16_t>(nightStartMin, 0, 1439);
   clampv<uint16_t>(nightEndMin, 0, 1439);
   if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
@@ -107,12 +124,18 @@ void settingsToJson(const Settings& s, JsonObject o) {
   d["bigField"] = static_cast<int>(s.bigField);
   d["tipThresholdW"] = s.tipThresholdW;
   d["tipMinMinutes"] = s.tipMinMinutes;
+  d["msgOnS"] = s.pageTiming.msgOnS;
+  d["msgOffS"] = s.pageTiming.msgOffS;
+  d["tipAltS"] = s.pageTiming.tipAltS;
+  d["manualReturnS"] = s.pageTiming.manualReturnS;
 
   JsonObject l = o["led"].to<JsonObject>();
   l["mode"] = static_cast<int>(s.led.mode);
   l["faultBlink"] = s.led.faultBlink;
   l["maxPct"] = s.led.maxPct;
   l["followDisplay"] = s.led.followDisplay;
+  l["importOnW"] = s.led.importOnW;
+  l["importOffW"] = s.led.importOffW;
 
   JsonObject b = o["bright"].to<JsonObject>();
   b["minPct"] = s.bright.minPct;
@@ -124,6 +147,16 @@ void settingsToJson(const Settings& s, JsonObject o) {
   b["fallbackPct"] = s.bright.fallbackPct;
   b["sensorInverted"] = s.bright.sensorInverted;
   b["sensorEnabled"] = s.bright.sensorEnabled;
+  b["lightLux"] = s.bright.lightLux;
+  b["lightDelayS"] = s.bright.lightDelayS;
+  b["filterS"] = s.bright.filterS;
+  b["rampPctS"] = s.bright.rampPctS;
+  b["stepPct"] = s.bright.stepPct;
+  b["wakePct"] = s.bright.wakePct;
+  b["wakeS"] = s.bright.wakeS;
+  b["ldrR10"] = s.bright.ldrR10;
+  b["ldrGamma"] = s.bright.ldrGamma;
+  b["fixedR"] = s.bright.fixedR;
   b["nightEnabled"] = s.nightEnabled;
   b["nightStartMin"] = s.nightStartMin;
   b["nightEndMin"] = s.nightEndMin;
@@ -233,6 +266,10 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setEnum(d["bigField"], s.bigField);
     setNum(d["tipThresholdW"], s.tipThresholdW);
     setNum(d["tipMinMinutes"], s.tipMinMinutes);
+    setNum(d["msgOnS"], s.pageTiming.msgOnS);
+    setNum(d["msgOffS"], s.pageTiming.msgOffS);
+    setNum(d["tipAltS"], s.pageTiming.tipAltS);
+    setNum(d["manualReturnS"], s.pageTiming.manualReturnS);
   }
   JsonObjectConst l = o["led"];
   if (!l.isNull()) {
@@ -240,6 +277,8 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setBool(l["faultBlink"], s.led.faultBlink);
     setNum(l["maxPct"], s.led.maxPct);
     setBool(l["followDisplay"], s.led.followDisplay);
+    setNum(l["importOnW"], s.led.importOnW);
+    setNum(l["importOffW"], s.led.importOffW);
   }
   JsonObjectConst b = o["bright"];
   if (!b.isNull()) {
@@ -252,6 +291,16 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setNum(b["fallbackPct"], s.bright.fallbackPct);
     setBool(b["sensorInverted"], s.bright.sensorInverted);
     setBool(b["sensorEnabled"], s.bright.sensorEnabled);
+    setNum(b["lightLux"], s.bright.lightLux);
+    setNum(b["lightDelayS"], s.bright.lightDelayS);
+    setNum(b["filterS"], s.bright.filterS);
+    setNum(b["rampPctS"], s.bright.rampPctS);
+    setNum(b["stepPct"], s.bright.stepPct);
+    setNum(b["wakePct"], s.bright.wakePct);
+    setNum(b["wakeS"], s.bright.wakeS);
+    setNum(b["ldrR10"], s.bright.ldrR10);
+    setNum(b["ldrGamma"], s.bright.ldrGamma);
+    setNum(b["fixedR"], s.bright.fixedR);
     setBool(b["nightEnabled"], s.nightEnabled);
     setNum(b["nightStartMin"], s.nightStartMin);
     setNum(b["nightEndMin"], s.nightEndMin);

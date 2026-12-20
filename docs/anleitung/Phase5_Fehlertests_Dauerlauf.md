@@ -151,17 +151,20 @@ Das Gerät steht dafür am besten schon am späteren Aufstellort (oder in einem 
 | Raum dunkel | nach ca. 2 min aus | |
 | Licht wird eingeschaltet | geht nach kurzer Zeit (wenige Sekunden) wieder an | |
 | Licht schwankt (Person läuft vorbei, Wolken) | **kein Flackern**, kein ständiges Hoch/Runter | |
-| Im Dunkeln Taster kurz drücken | 30 s gedämpft an | |
+| Im Dunkeln Taster kurz drücken | 30 s gedämpft an (einstellbar) | |
 
-Passt etwas nicht, **Einstellungen → Helligkeit** anpassen:
+Passt etwas nicht, **Einstellungen → Helligkeit und Lichtsensor** anpassen:
 
 | Problem | Einstellung |
 |---|---|
-| tagsüber zu dunkel | „Höchsthelligkeit“ ↑ oder „Ab dieser Helligkeit Maximum (Lux)“ ↓ |
-| abends zu hell/blendend | „Mindesthelligkeit“ ↓ oder „Ab dieser Helligkeit Minimum (Lux)“ ↑ |
-| geht zu früh aus | „Dunkel unter (Lux)“ ↓ oder „Wartezeit vor dem Abschalten“ ↑ |
-| geht nachts nicht aus | „Dunkel unter (Lux)“ ↑ (aktuellen Lux-Wert im dunklen Raum oben ablesen und etwas darüber eintragen) |
-| soll nachts unabhängig vom Licht aus sein | „Nachtzeit nach Uhr“ anhaken und Zeiten eintragen |
+| tagsüber zu dunkel | „Höchsthelligkeit“ ↑ oder „Höchsthelligkeit ab (Lux)“ ↓ |
+| abends zu hell/blendend | „Mindesthelligkeit“ ↓ oder „Mindesthelligkeit bis (Lux)“ ↑ |
+| geht zu früh aus | „Aus, wenn dunkler als“ ↓ oder dessen Wartezeit ↑ |
+| geht nachts nicht aus | im dunklen Raum bei „Aus, wenn dunkler als“ **„Jetzt-Wert übernehmen“** drücken, Speichern |
+| geht morgens zu spät / zu früh wieder an | „Wieder an, wenn heller als“ (ebenfalls per „Jetzt-Wert übernehmen“) |
+| geht in der Dämmerung ständig an und aus | Abstand zwischen „aus“ und „wieder an“ vergrößern, Wartezeiten ↑ |
+| Helligkeit „pumpt“ | Feineinstellung: Glättung ↑, „Helligkeit erst ändern ab“ ↑ |
+| soll nachts unabhängig vom Licht aus sein | „Zusätzlich Nachtzeit nach Uhr“ anhaken und Zeiten eintragen |
 
 ---
 

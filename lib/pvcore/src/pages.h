@@ -81,8 +81,16 @@ void renderPage(PageId id, const UiContext& ctx, LcdScreen& out);
 ErrorCode primaryMessage(uint32_t errorMask);
 
 // Seitenfolge ---------------------------------------------------------------
+struct PageTiming {
+  uint16_t msgOnS = 5;          // Vollbildmeldung so lange zeigen ...
+  uint16_t msgOffS = 5;         // ... dann so lange die Werte
+  uint16_t tipAltS = 10;        // ohne Durchblättern: Tipp/Standardseite im Wechsel je ... s
+  uint16_t manualReturnS = 120; // nach Tastendruck so lange auf der Seite bleiben
+};
+
 class PageRotator {
  public:
+  void setTiming(const PageTiming& t) { tm_ = t; }
   // enabledMask: Bit je PageId (Main immer an); autoRotateS = 0 -> kein Durchblättern
   void configure(uint8_t enabledMask, uint16_t autoRotateS);
   // Ein Takt; liefert die aktuelle Seite. msgActive: Meldung gerade nötig
@@ -93,6 +101,7 @@ class PageRotator {
 
  private:
   bool enabled(PageId p, bool tipActive) const;
+  PageTiming tm_;
   uint8_t mask_ = 1;
   uint16_t rotS_ = 0;
   PageId cur_ = PageId::Main;

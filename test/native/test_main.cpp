@@ -657,6 +657,96 @@ TEST(brightness_no_flicker_on_small_changes) {
   CHECK(std::abs(static_cast<int>(o.pwmPct) - base) <= 4);
 }
 
+TEST(brightness_user_thresholds_hysteresis_real_values) {
+  // Echte Werte vom Aufbau (KY-018 umgekehrt): dunkel 2920 mV ~ 1 Lux, Abendlicht 2228 mV ~ 6 Lux
+  BrightnessSettings s;
+  s.sensorInverted = true;
+  CHECK(std::fabs(ldrMillivoltsToLux(2920, s) - 1.0f) < 0.15f);
+  CHECK(std::fabs(ldrMillivoltsToLux(2228, s) - 6.1f) < 0.3f);
+  s.darkLux = 1.5f;
+  s.lightLux = 4.0f;
+  s.darkDelayS = 5;
+  s.lightDelayS = 3;
+  s.filterS = 0;  // ohne Glättung: Zeiten exakt prüfbar
+  BrightnessController b;
+  BrightnessOut o;
+  for (int i = 0; i < 50; ++i) o = b.update(2228, 0.1f, s, false, false);
+  CHECK(o.displayOn);
+  for (int i = 0; i < 40; ++i) o = b.update(2920, 0.1f, s, false, false);
+  CHECK(o.displayOn);  // 4 s dunkel: noch an
+  for (int i = 0; i < 30; ++i) o = b.update(2920, 0.1f, s, false, false);
+  CHECK(!o.displayOn);  // > 5 s: aus
+  // ca. 2,5 Lux liegt zwischen "aus" und "wieder an": bleibt aus
+  float mvMid = 2635;
+  CHECK(ldrMillivoltsToLux(mvMid, s) > 1.5f && ldrMillivoltsToLux(mvMid, s) < 4.0f);
+  for (int i = 0; i < 200; ++i) o = b.update(mvMid, 0.1f, s, false, false);
+  CHECK(!o.displayOn);
+  for (int i = 0; i < 25; ++i) o = b.update(2228, 0.1f, s, false, false);
+  CHECK(!o.displayOn);  // 2,5 s hell: noch aus
+  for (int i = 0; i < 20; ++i) o = b.update(2228, 0.1f, s, false, false);
+  CHECK(o.displayOn);
+  // geweckt im Dunkeln: wakePct
+  s.wakePct = 35;
+  s.rampPctS = 100;
+  for (int i = 0; i < 100; ++i) o = b.update(2920, 0.1f, s, false, false);
+  CHECK(!o.displayOn);
+  for (int i = 0; i < 20; ++i) o = b.update(2920, 0.1f, s, true, false);
+  CHECK(o.pwmPct == 35);
+}
+
+TEST(page_timing_configurable) {
+  PageRotator r;
+  r.configure(1, 0);
+  PageTiming t;
+  t.msgOnS = 3;
+  t.msgOffS = 0;  // nur Meldung
+  r.setTiming(t);
+  for (int i = 0; i < 20; ++i) CHECK(r.tick(1, false, E_WIFI) == PageId::Message);
+  t.msgOffS = 2;
+  r.setTiming(t);
+  int msgs = 0;
+  for (int i = 0; i < 50; ++i) msgs += r.tick(1, false, E_WIFI) == PageId::Message;
+  CHECK(msgs >= 28 && msgs <= 32);  // 3 von 5 s
+  t.manualReturnS = 20;
+  r.setTiming(t);
+  r.configure((1 << 0) | (1 << 1), 0);
+  r.next(false);
+  CHECK(r.current() == PageId::Today);
+  for (int i = 0; i < 21; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() == PageId::Main);
+}
+
+TEST(settings_new_fields_roundtrip_and_clamp) {
+  Settings s;
+  s.bright.lightLux = 7.5f;
+  s.bright.lightDelayS = 9;
+  s.bright.wakeS = 45;
+  s.bright.ldrR10 = 22000;
+  s.pageTiming.msgOnS = 8;
+  s.led.importOnW = 120;
+  s.led.importOffW = 60;
+  s.shellyPollMs = 2000;
+  JsonDocument d;
+  settingsToJson(s, d.to<JsonObject>());
+  Settings t;
+  settingsFromJson(d.as<JsonObjectConst>(), t, false);
+  CHECK(std::fabs(t.bright.lightLux - 7.5f) < 0.01f);
+  CHECK(t.bright.lightDelayS == 9);
+  CHECK(t.bright.wakeS == 45);
+  CHECK(std::fabs(t.bright.ldrR10 - 22000) < 1);
+  CHECK(t.pageTiming.msgOnS == 8);
+  CHECK(t.led.importOnW == 120 && t.led.importOffW == 60);
+  CHECK(t.shellyPollMs == 2000);
+  t.bright.darkLux = 5;
+  t.bright.lightLux = 2;  // kleiner als "aus": wird angehoben
+  t.led.importOffW = 500;
+  t.bright.wakeS = 1;
+  t.clampAll();
+  CHECK(t.bright.lightLux >= t.bright.darkLux);
+  CHECK(t.led.importOffW <= t.led.importOnW);
+  CHECK(t.bright.wakeS == 5);
+}
+
 // ----------------------------------------------------------------- Taster
 TEST(button_short_hold_factory) {
   Button b;

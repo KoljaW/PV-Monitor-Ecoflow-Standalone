@@ -411,7 +411,7 @@ PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   if (!enabled(cur_, tipActive)) cur_ = PageId::Main;
   if (manualHoldS_) {
     manualT_ += dtS;
-    if (manualT_ > 120) {  // 2 min nach dem letzten Tastendruck zurück zur Standardseite
+    if (manualT_ > tm_.manualReturnS) {  // nach dem letzten Tastendruck zurück zur Standardseite
       manualHoldS_ = 0;
       if (rotS_ == 0) cur_ = PageId::Main;
       t_ = 0;
@@ -419,15 +419,16 @@ PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   } else if (rotS_ > 0 && t_ >= rotS_) {
     next(tipActive);
     manualHoldS_ = 0;
-  } else if (rotS_ == 0 && enabled(PageId::Tip, tipActive) && t_ >= 10) {
-    // Ohne Durchblättern erscheint der Tipp trotzdem von selbst: je 10 s im Wechsel mit der Standardseite
+  } else if (rotS_ == 0 && enabled(PageId::Tip, tipActive) && t_ >= tm_.tipAltS) {
+    // Ohne Durchblättern erscheint der Tipp trotzdem von selbst: im Wechsel mit der Standardseite
     cur_ = cur_ == PageId::Tip ? PageId::Main : PageId::Tip;
     t_ = 0;
   }
   if (msg != E_NONE) {
     msgT_ += dtS;
-    if (msgT_ >= 10) msgT_ = 0;
-    if (msgT_ < 5) return PageId::Message;  // 5 s Meldung, 5 s Werte
+    float on = tm_.msgOnS ? tm_.msgOnS : 1;
+    if (msgT_ >= on + tm_.msgOffS) msgT_ = 0;
+    if (msgT_ < on) return PageId::Message;  // Meldung, dann Werte (msgOffS = 0: nur Meldung)
   } else {
     msgT_ = 0;
   }

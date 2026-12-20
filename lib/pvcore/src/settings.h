@@ -57,6 +57,7 @@ struct Settings {
   BigField bigField = BigField::Sun;
   uint16_t tipThresholdW = 400;
   uint16_t tipMinMinutes = 10;
+  PageTiming pageTiming;
 
   // Weiße Status-LED (GPIO0)
   LedSettings led;

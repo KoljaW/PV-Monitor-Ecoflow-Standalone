@@ -25,6 +25,7 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 | Demo-Build ohne WLAN | – | Hotspot-Daten in der ersten Minute (oder nach 5 s Halten), danach Demo-Werte | Phase 1 ohne WLAN-Einrichtung testbar |
 | Rückfall-Test | „defektes Update einspielen“ | eigener Build `esp32c3_absturztest` (stürzt 10 s nach dem Start ab), nur per Webinterface | Abnahmetest T7 reproduzierbar |
 | Weiße Status-LED (GPIO0) | – | nachgerüstete LED; Bedeutung wählbar (Standard: viel Sonne wie Tipp-Seite; sonst Netzbezug, Akku lädt, nur Störung, aus), kurzes Aufblitzen bei Meldungen, dimmt mit der Beleuchtung und ist bei Dunkelheit aus, „LED testen“ im Webinterface | Wunsch des Auftraggebers; von Weitem sichtbar, nachts nicht störend |
+| Einstellbarkeit | – | im Webinterface zusätzlich einstellbar: Ein-/Ausschaltschwelle des Lichtsensors getrennt (Hysterese) mit eigenen Wartezeiten, „Jetzt-Wert übernehmen“, Aufweckdauer/-helligkeit, Glättung, Regelgeschwindigkeit, Sensor-Kennlinie; Meldungs-/Tipp-/Rückkehrzeiten der Seiten; LED-Schwellen; Abfrageintervalle Shelly und Open API | Wunsch des Auftraggebers („so viel wie möglich einstellbar“); Grenzen werden beim Speichern geprüft |
 | Version 2 (Tageskurve) | später | Summen 7/30 Tage + CSV schon da; **Tageskurve fehlt** noch | |
 
 ## Anforderungen
