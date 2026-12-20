@@ -108,6 +108,7 @@ struct AppState {
 
   // Betrieb
   bool safeMode = false;
+  volatile bool efTlsBusy = false;  // EcoFlow baut gerade TLS auf: Shelly-Abfragen kurz pausieren (Speicher)
   bool setupMode = false;  // Hotspot bewusst geöffnet (Taster oder Ersteinrichtung)
   uint32_t bootCount = 0;
   int resetReason = 0;

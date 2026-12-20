@@ -584,6 +584,20 @@ TEST(main_page_matches_spec_layout) {
   CHECK_STR(row(s, 2).c_str(), "Akku: 87% ladt 200W ");
 }
 
+TEST(safe_mode_lcd_explains_itself) {
+  UiContext c;
+  c.message = E_SAFE;
+  LcdScreen s;
+  renderPage(PageId::Message, c, s);
+  CHECK(row(s, 0).find("in Folge") != std::string::npos);
+  CHECK(row(s, 1).find("Webinterface") != std::string::npos);
+  CHECK(row(s, 3).find("E10") != std::string::npos);
+  std::strcpy(c.ip, "192.168.178.40");
+  renderPage(PageId::SafeMode, c, s);
+  CHECK(row(s, 2).find("192.168.178.40") != std::string::npos);
+  CHECK(row(s, 3).find("3x") == 0);
+}
+
 TEST(main_page_old_and_missing_values) {
   UiContext c;
   c.model.sun = {642, Fresh::Old, Origin::Ecoflow, 0};
@@ -889,6 +903,20 @@ TEST(settings_new_fields_roundtrip_and_clamp) {
   CHECK(t.bright.lightLux >= t.bright.darkLux);
   CHECK(t.led.importOffW <= t.led.importOnW);
   CHECK(t.bright.wakeS == 5);
+}
+
+TEST(ecoflow_host_only_ecoflow_domains) {
+  pv::Settings t;
+  std::strcpy(t.efApiHost, "api-a.ecoflow.com");
+  t.clampAll();
+  CHECK(std::strcmp(t.efApiHost, "api-a.ecoflow.com") == 0);
+  const char* bad[] = {"", "ecoflow.com", "evil.example.com", "api-e.ecoflow.com.evil.de", "API-E.ECOFLOW.COM",
+                       "api e.ecoflow.com", "x/.ecoflow.com"};
+  for (const char* b : bad) {
+    std::strcpy(t.efApiHost, b);
+    t.clampAll();
+    CHECK(std::strcmp(t.efApiHost, "api-e.ecoflow.com") == 0);
+  }
 }
 
 // ----------------------------------------------------------------- Datenarchiv

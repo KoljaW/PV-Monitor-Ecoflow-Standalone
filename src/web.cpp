@@ -18,12 +18,14 @@
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "app_state.h"
 #include "config_store.h"
 #include "datalog_store.h"
+#include "diag.h"
 #include "generated/web_index.h"
 #include "logger.h"
 #include "net.h"
@@ -507,7 +509,7 @@ void srcJson(JsonObject o, const SourceStatus& s, uint64_t now) {
 
 // Letzte Störung: selten geändert, nicht bei jeder Statusabfrage aus dem Flash lesen
 const char* lastErrorCached() {
-  static char buf[96] = "";
+  static char buf[240] = "";  // Absturzbericht kann länger sein
   static uint64_t readMs = 0;
   uint64_t now = nowMs();
   if (!readMs || now - readMs > 30000) {
@@ -613,6 +615,22 @@ void handleStatus() {
   s["resetReason"] = resetReasonText(g.resetReason);
   s["boots"] = g.bootCount;
   s["safeMode"] = g.safeMode;
+  if (g.safeMode) {
+    long left = static_cast<long>(safeModeRetryMinutes()) - static_cast<long>(now / 60000);
+    s["safeRetryMin"] = left > 0 ? left : 0;
+  }
+  s["crash"] = diag::lastCrash();  // leer, wenn der letzte Start kein Absturz war
+  {
+    JsonArray sa = s["stacks"].to<JsonArray>();  // freier Stapel je Aufgabe (Experte)
+    diag::StackInfo st[8];
+    int n = diag::stacks(st, 8);
+    for (int i = 0; i < n; ++i) {
+      JsonArray e = sa.add<JsonArray>();
+      e.add(st[i].name);
+      e.add(st[i].freeBytes);
+      e.add(st[i].sizeBytes);
+    }
+  }
   s["partition"] = runningPartitionLabel();
   s["validated"] = firmwareValidated();
   s["lux"] = g.lux < 0 ? -1 : (g.lux < 10 ? roundf(g.lux * 100) / 100 : roundf(g.lux * 10) / 10);
@@ -1018,14 +1036,17 @@ void handleLogCurves() {
 
 void handleLogCurve() {
   if (!guard(false)) return;
-  static pv::CurveSample buf[pv::kCurveSlots];  // nur die Server-Aufgabe benutzt ihn
+  // Puffer nur während der Anfrage (früher 2,9 KB fest belegt)
+  std::unique_ptr<pv::CurveSample[]> hold(new (std::nothrow) pv::CurveSample[pv::kCurveSlots]);
+  if (!hold) return sendMsg(503, "Gerät ist beschäftigt (zu wenig freier Speicher) – bitte gleich noch einmal");
+  pv::CurveSample* buf = hold.get();
   uint32_t date = argU("d", 0);
   int n = 0;
   {
     StateLock l;
     if (!date) date = g.curveDate;
     if (date && date == g.curveDate) {
-      memcpy(buf, g.curveToday, sizeof buf);
+      memcpy(buf, g.curveToday, sizeof(pv::CurveSample) * pv::kCurveSlots);
       n = g.curveLast + 1;
     }
   }
@@ -1164,6 +1185,14 @@ void handleLogPeriods() {
   chunk.end();
 }
 
+// Abgesicherten Modus beenden: Fehlstartzähler löschen, normal neu starten
+void handleSafeExit() {
+  if (!guard(true)) return;
+  LOGW("sys", "Abgesicherter Modus: normaler Neustart auf Wunsch");
+  sendMsg(200, "Neustart im Normalbetrieb ...");
+  safeModeExit();
+}
+
 void handleReboot() {
   if (!guard(true)) return;
   sendMsg(200, "Neustart ...");
@@ -1273,12 +1302,19 @@ void handleUpdate() {
     snprintf(m, sizeof m, "Update nicht möglich: %s", Update.errorString());
     return sendMsg(400, m);
   }
-  static uint8_t buf[2048];
+  constexpr size_t kBuf = 2048;  // nur während des Updates belegt
+  std::unique_ptr<uint8_t[]> hold(new (std::nothrow) uint8_t[kBuf]);
+  if (!hold) {
+    Update.abort();
+    closeAfter = true;
+    return sendMsg(503, "Zu wenig freier Speicher für das Update – bitte neu starten und noch einmal versuchen");
+  }
+  uint8_t* buf = hold.get();
   size_t left = total;
   int timeouts = 0;
   const char* err = nullptr;
   while (left) {
-    int r = httpd_req_recv(R, reinterpret_cast<char*>(buf), left < sizeof buf ? left : sizeof buf);
+    int r = httpd_req_recv(R, reinterpret_cast<char*>(buf), left < kBuf ? left : kBuf);
     if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
     if (r <= 0) {
       err = "Übertragung abgebrochen";
@@ -1341,7 +1377,9 @@ void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
 #define H(fn)                          \
   [](httpd_req_t* r) -> esp_err_t {    \
     Scope sc(r);                       \
+    diag::mark(diag::kWeb, r->uri);    \
     fn();                              \
+    diag::mark(diag::kWeb, "frei");    \
     return closeAfter ? ESP_FAIL : ESP_OK; \
   }
 
@@ -1406,6 +1444,7 @@ void webBegin() {
   on("/api/log/days", HTTP_GET, H(handleLogDays));
   on("/api/log/periods", HTTP_GET, H(handleLogPeriods));
   on("/api/reboot", HTTP_POST, H(handleReboot));
+  on("/api/safe/exit", HTTP_POST, H(handleSafeExit));
   on("/api/led/test", HTTP_POST, H(handleLedTest));
   on("/api/page", HTTP_POST, H(handlePage));
   on("/api/factory", HTTP_POST, H(handleFactory));

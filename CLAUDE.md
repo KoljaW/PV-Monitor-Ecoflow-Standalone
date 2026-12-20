@@ -20,6 +20,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - TLS-Prüfung nie abschalten (kein `setInsecure`).
 - Zugangsdaten nie in Protokollen, Sicherungen oder Webantworten. Geheimnisse verschlüsselt im NVS.
 - Webinterface nur mit Passwort, keine Portfreigabe. Zustimmung der Person zur Passwortspeicherung.
+- EcoFlow-Server nur unter `ecoflow.com` (`clampAll`), damit Zugangsdaten nie an fremde Server gehen.
 - Fremden Code oder Protobuf-Definitionen nur nach Lizenzprüfung übernehmen (`NOTICE.md`). Bibliotheken auf feste
   Versionen.
 - Jede ändernde Web-Adresse mit `guard(true)` (Anmeldung, `X-PV`-Kopfzeile, Host-Prüfung). Texte vom Gerät im Browser
@@ -47,6 +48,15 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Firmware höchstens 90 % eines Firmware-Platzes (`python tools/check_size.py`, CI bricht ab 95 % ab).
 - `partitions.csv`: `nvs` (0x9000) und `otadata` (0x19000) nie verschieben. `board_upload.arduino.boot_app0` muss
   0x19000 sein. Eine neue Tabelle braucht einmal USB-Flashen; das in Anleitung und Antwort sagen.
+
+## Arbeitsspeicher und Stapel (ab 0.9.8, nach Ausfall in 0.9.5–0.9.7)
+- Keine großen festen Puffer (`static` > 1 KB) für seltene Vorgänge: bei Bedarf mit `new (std::nothrow)` belegen,
+  Fehlschlag sauber behandeln. TLS braucht ca. 40 KB frei, ca. 17 KB am Stück (`diag::tlsHeapOk`). Vor jedem neuen
+  TLS-Aufbau prüfen. Statischen RAM nach dem Build mit dem Vorgänger vergleichen (`pio run` zeigt „RAM: … bytes“).
+- Stapelgrößen nie ohne Messung verkleinern. Freier Stapel je Aufgabe: Diagnose (Experte) und stündlich im Protokoll.
+  Neue Aufgabe: auch in `kTasks` in `src/diag.cpp` eintragen.
+- Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
+- Fehlermeldungen nennen die Ursache (`diag::httpsFailText`), nie nur „nicht erreichbar“.
 
 ## Webinterface
 - **Handy zuerst:** Jede Seite ab 360 px Breite voll bedienbar. Navigation auf dem Handy unten; lange Seiten

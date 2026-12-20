@@ -25,6 +25,18 @@ void Settings::clampAll() {
     if (!found) wifiTxQdBm = 0;
   }
   clampv<uint16_t>(openApiPollS, 5, 300);
+  // EcoFlow-Server: nur ein Name unter ecoflow.com (Zugangsdaten gehen nie an fremde Server);
+  // leer oder ungültig (z. B. aus einer alten Sicherung) -> Standard, sonst scheitert jede Anmeldung
+  {
+    static const char kDom[] = ".ecoflow.com";
+    size_t n = std::strlen(efApiHost), d = sizeof kDom - 1;
+    bool ok = n > d && n < sizeof efApiHost && std::strcmp(efApiHost + n - d, kDom) == 0;
+    for (size_t i = 0; ok && i < n; ++i) {
+      char c = efApiHost[i];
+      ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+    }
+    if (!ok) std::strcpy(efApiHost, "api-e.ecoflow.com");
+  }
   clampv<uint16_t>(shellyPollMs, 1000, 10000);
   shellyMask &= 7;
   if (!shellyMask) shellyMask = 7;

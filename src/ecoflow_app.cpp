@@ -14,6 +14,7 @@
 #include "api_parsers.h"
 #include "config_store.h"
 #include "control.h"
+#include "diag.h"
 #include "ecoflow_source.h"
 #include "logger.h"
 #include "tls_bundle.h"
@@ -35,6 +36,31 @@ uint32_t hashStr(const char* a, const char* b) {
 }
 
 float rnd01() { return (esp_random() & 0xFFFF) / 65536.0f; }
+
+// Solange eine TLS-Verbindung aufgebaut wird: Shelly-Abfragen pausieren (Speicherspitze klein halten)
+struct TlsBusy {
+  explicit TlsBusy(const char* what) {
+    g.efTlsBusy = true;
+    diag::mark(diag::kEf, what);
+  }
+  ~TlsBusy() { g.efTlsBusy = false; }
+};
+
+// Vor jedem TLS-Aufbau: genug zusammenhängender Arbeitsspeicher? Sonst gar nicht erst versuchen
+// (ein Aufbau mit zu wenig Speicher scheitert sicher und belastet das Gerät unnötig).
+bool tlsMemoryOk(const char* step) {
+  uint32_t f, b;
+  if (diag::tlsHeapOk(&f, &b)) return true;
+  static uint32_t n = 0;
+  if ((n++ % 10) == 0)
+    LOGW("ecoflw", "%s verschoben: zu wenig freier Speicher (frei %u, Block %u)", step, static_cast<unsigned>(f),
+         static_cast<unsigned>(b));
+  char d[72];
+  snprintf(d, sizeof d, "Warte auf freien Speicher (frei %u KB, Block %u KB)", static_cast<unsigned>(f / 1024),
+           static_cast<unsigned>(b / 1024));
+  efSetState(SrcState::Error, d);
+  return false;
+}
 
 class AppSource : public EcoflowSource {
  public:
@@ -96,6 +122,10 @@ class AppSource : public EcoflowSource {
     if (mqtt_.connected()) mqtt_.disconnect();
     tls_.stop();  // Speicher für die HTTPS-Verbindung freigeben
     uint64_t now = nowMs();
+    if (!tlsMemoryOk("Anmeldung")) {
+      nextLoginMs_ = now + 30000;
+      return;
+    }
     {
       StateLock l;
       g.ef.logins++;
@@ -105,8 +135,13 @@ class AppSource : public EcoflowSource {
       nextLoginMs_ = now + 30000;
       return;
     }
-    int http = 0;
-    String body = httpsLogin(cfg, http);
+    int http = 0, tlsErr = 0;
+    String body;
+    {
+      TlsBusy busy("Anmeldung (HTTPS)");
+      body = httpsLogin(cfg, http, tlsErr);
+    }
+    diag::mark(diag::kEf, "Anmeldung auswerten");
     {
       StateLock l;
       g.ef.lastHttp = http;
@@ -128,8 +163,18 @@ class AppSource : public EcoflowSource {
     }
     if (http != 200 || lr->status != pv::ApiStatus::Ok) {
       uint32_t wait = loginBackoff_.next(rnd01());
-      LOGW("ecoflw", "Login fehlgeschlagen (HTTP %d), neuer Versuch in %us", http, static_cast<unsigned>(wait / 1000));
-      efSetState(SrcState::Error, http <= 0 ? "EcoFlow-Server nicht erreichbar" : "EcoFlow-Server antwortet fehlerhaft");
+      char why[56], d[72];
+      if (http <= 0) {
+        diag::httpsFailText(http, tlsErr, why, sizeof why);
+        snprintf(d, sizeof d, "Nicht erreichbar: %s", why);
+      } else {
+        snprintf(why, sizeof why, "HTTP %d", http);
+        snprintf(d, sizeof d, "EcoFlow-Server antwortet fehlerhaft (HTTP %d)", http);
+      }
+      LOGW("ecoflw", "Login fehlgeschlagen: %s (HTTP %d, TLS %d), frei %u, Block %u, neu in %us", why, http, tlsErr,
+           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()),
+           static_cast<unsigned>(wait / 1000));
+      efSetState(SrcState::Error, d);
       nextLoginMs_ = now + wait;
       delete lr;
       return;
@@ -137,15 +182,24 @@ class AppSource : public EcoflowSource {
     logAddSecret(lr->token);
     strncpy(userId_, lr->userId, sizeof userId_ - 1);
     // MQTT-Zugang holen
-    String cert = httpsGetCert(cfg, lr->token, http);
+    String cert;
+    {
+      TlsBusy busy("MQTT-Zugang holen (HTTPS)");
+      cert = httpsGetCert(cfg, lr->token, http, tlsErr);
+    }
+    diag::mark(diag::kEf, "MQTT-Zugang auswerten");
     memset(lr->token, 0, sizeof lr->token);
     delete lr;
     pv::ApiStatus st = http == 200 ? pv::parseMqttCertification(cert.c_str(), cert.length(), cred_) : pv::ApiStatus::Error;
     cert = String();
     if (st != pv::ApiStatus::Ok) {
       uint32_t wait = loginBackoff_.next(rnd01());
-      LOGW("ecoflw", "MQTT-Zugang nicht erhalten (HTTP %d)", http);
-      efSetState(SrcState::Error, "MQTT-Zugang nicht erhalten");
+      char why[56], d[72];
+      if (http <= 0) diag::httpsFailText(http, tlsErr, why, sizeof why);
+      else snprintf(why, sizeof why, "HTTP %d", http);
+      LOGW("ecoflw", "MQTT-Zugang nicht erhalten: %s (TLS %d)", why, tlsErr);
+      snprintf(d, sizeof d, "MQTT-Zugang nicht erhalten: %s", why);
+      efSetState(SrcState::Error, d);
       nextLoginMs_ = now + wait;
       return;
     }
@@ -161,7 +215,7 @@ class AppSource : public EcoflowSource {
     LOGI("ecoflw", "Angemeldet, MQTT-Server %s:%u", cred_.host, cred_.port);
   }
 
-  String httpsLogin(const pv::Settings& cfg, int& http) {
+  String httpsLogin(const pv::Settings& cfg, int& http, int& tlsErr) {
     NetworkClientSecure c;
     tls::attachBundle(c);
     c.setTimeout(10);
@@ -172,6 +226,7 @@ class AppSource : public EcoflowSource {
     snprintf(url, sizeof url, "https://%s/auth/login", cfg.efApiHost);
     if (!h.begin(c, url)) {
       http = -1;
+      tlsErr = -1;
       return String();
     }
     h.addHeader("Content-Type", "application/json");
@@ -195,10 +250,12 @@ class AppSource : public EcoflowSource {
     for (size_t i = 0; i < body.length(); ++i) body.setCharAt(i, ' ');
     String resp = http > 0 ? h.getString() : String();
     h.end();
+    char e[4];
+    tlsErr = c.lastError(e, sizeof e);  // Fehlercode des Verbindungsaufbaus (0 = Name nicht aufgelöst)
     return resp;
   }
 
-  String httpsGetCert(const pv::Settings& cfg, const char* token, int& http) {
+  String httpsGetCert(const pv::Settings& cfg, const char* token, int& http, int& tlsErr) {
     NetworkClientSecure c;
     tls::attachBundle(c);
     c.setTimeout(10);
@@ -209,6 +266,7 @@ class AppSource : public EcoflowSource {
     snprintf(url, sizeof url, "https://%s/iot-auth/app/certification?userId=%s", cfg.efApiHost, userId_);
     if (!h.begin(c, url)) {
       http = -1;
+      tlsErr = -1;
       return String();
     }
     String auth = String("Bearer ") + token;
@@ -217,6 +275,8 @@ class AppSource : public EcoflowSource {
     http = h.GET();
     String resp = http > 0 ? h.getString() : String();
     h.end();
+    char e[4];
+    tlsErr = c.lastError(e, sizeof e);
     return resp;
   }
 
@@ -245,6 +305,10 @@ class AppSource : public EcoflowSource {
   }
 
   void doConnect(const pv::Settings& cfg) {
+    if (!tlsMemoryOk("MQTT-Verbindung")) {
+      nextMqttMs_ = nowMs() + 30000;
+      return;
+    }
     efSetState(SrcState::Connecting, "Verbinde mit EcoFlow-MQTT");
     ensureClientId();
     tls::attachBundle(tls_);
@@ -259,26 +323,40 @@ class AppSource : public EcoflowSource {
       g.ef.reconnects++;
     }
     uint64_t now = nowMs();
-    if (!mqtt_.connect(clientId_, cred_.user, cred_.pass)) {
+    bool ok;
+    {
+      TlsBusy busy("MQTT verbinden (TLS)");
+      ok = mqtt_.connect(clientId_, cred_.user, cred_.pass);
+    }
+    if (!ok) {
       int rc = mqtt_.state();
+      char e[4];
+      int tlsErr = tls_.lastError(e, sizeof e);
       uint32_t wait = mqttBackoff_.next(rnd01());
-      LOGW("ecoflw", "MQTT-Verbindung fehlgeschlagen (rc=%d), neuer Versuch in %us", rc,
+      LOGW("ecoflw", "MQTT-Verbindung fehlgeschlagen (rc=%d, TLS %d), frei %u, Block %u, neu in %us", rc, tlsErr,
+           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()),
            static_cast<unsigned>(wait / 1000));
+      diag::mark(diag::kEf, "MQTT wartet auf neuen Versuch");
       tls_.stop();
       nextMqttMs_ = now + wait;
       if (rc == MQTT_CONNECT_BAD_CREDENTIALS || rc == MQTT_CONNECT_UNAUTHORIZED) {
         loggedIn_ = false;  // Zugang evtl. abgelaufen -> neu anmelden (mit Login-Backoff)
         nextLoginMs_ = now + wait;
       }
-      efSetState(SrcState::Error, "MQTT-Verbindung fehlgeschlagen");
+      char why[56] = "", d[72];
+      if (rc == MQTT_CONNECT_FAILED) diag::httpsFailText(HTTPC_ERROR_CONNECTION_REFUSED, tlsErr, why, sizeof why);
+      else snprintf(why, sizeof why, "Server lehnt ab (rc=%d)", rc);
+      snprintf(d, sizeof d, "MQTT-Verbindung fehlgeschlagen: %s", why);
+      efSetState(SrcState::Error, d);
       return;
     }
+    diag::mark(diag::kEf, "MQTT verbunden");
     mqttBackoff_.reset();
     snprintf(dataTopic_, sizeof dataTopic_, "/app/device/property/%s", cfg.efSn);
     snprintf(getTopic_, sizeof getTopic_, "/app/%s/%s/thing/property/get", userId_, cfg.efSn);
     snprintf(getReplyTopic_, sizeof getReplyTopic_, "/app/%s/%s/thing/property/get_reply", userId_, cfg.efSn);
-    bool ok = mqtt_.subscribe(dataTopic_, 0) && mqtt_.subscribe(getReplyTopic_, 0);
-    LOGI("ecoflw", "MQTT verbunden, Abo %s", ok ? "ok" : "FEHLER");
+    bool subOk = mqtt_.subscribe(dataTopic_, 0) && mqtt_.subscribe(getReplyTopic_, 0);
+    LOGI("ecoflw", "MQTT verbunden, Abo %s", subOk ? "ok" : "FEHLER");
     connectedAt_ = now;
     {
       StateLock l;
@@ -300,6 +378,7 @@ class AppSource : public EcoflowSource {
   }
 
   void onMessage(char* topic, uint8_t* payload, unsigned int len) {
+    diag::mark(diag::kEf, "Nachricht auswerten");
     pv::EcoflowParseResult* r = new (std::nothrow) pv::EcoflowParseResult();
     if (!r) return;
     // get_reply kann JSON sein (andere Geräte) -> nur Protobuf auswerten
@@ -318,6 +397,7 @@ class AppSource : public EcoflowSource {
     if (r->count > 0) policy_.dataReceived();
     if (r->offlineHint) LOGI("ecoflw", "Stream meldet sich offline");
     delete r;
+    diag::mark(diag::kEf, "MQTT verbunden");
   }
 
   void supervise(const pv::Settings& cfg, uint64_t now) {

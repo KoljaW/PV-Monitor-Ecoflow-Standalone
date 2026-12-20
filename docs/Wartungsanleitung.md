@@ -18,7 +18,7 @@ Version, Fehlercodes.
 | Code | Anzeige | Bedeutung | Was tun |
 |---|---|---|---|
 | E01 | Kein WLAN, bitte Router prüfen | WLAN seit > 30 s weg | Router prüfen. Gerät versucht endlos neu (Pausen 5 s … 60 s). Nach 5 min öffnet es zusätzlich den Hotspot `PV-Monitor-XXXX` (z. B. nach Routertausch: dort neues WLAN eintragen). |
-| E02 | Keine Verbindung zu EcoFlow | WLAN da, EcoFlow-Server nicht erreichbar, Werte veraltet | Internet prüfen. Shelly-Wert läuft lokal weiter. Neue Versuche mit wachsenden Pausen. |
+| E02 | Keine Verbindung zu EcoFlow | WLAN da, EcoFlow-Server nicht erreichbar, Werte veraltet | Internet prüfen. Shelly-Wert läuft lokal weiter. Neue Versuche mit wachsenden Pausen. Die genaue Ursache steht unter Diagnose → EcoFlow (siehe [EcoFlow nicht erreichbar](#ecoflow-nicht-erreichbar)). |
 | E03 | EcoFlow-Zugang abgelehnt | Login (Passwort) bzw. Open-API-Schlüssel abgelehnt | Zugangsdaten im Webinterface neu eingeben. Nach **3 Ablehnungen** wartet das Gerät 6 h (keine Login-Schleife, kein Konto-Sperren). Neue Zugangsdaten heben die Sperre sofort auf. |
 | E04 | Akku meldet sich nicht | Stream ist offline (Cloud meldet offline bzw. keine Daten mehr) | Stream eingeschaltet? Stream-WLAN ok (EcoFlow-App)? **Kein** Neustart des Monitors deswegen. |
 | E05 | (kleiner Hinweis) | Shelly antwortet nicht | IP geändert? Im Router feste IP vergeben. Rest läuft weiter. |
@@ -26,7 +26,7 @@ Version, Fehlercodes.
 | E07 | Keine Daten vom Akku – Seriennummer prüfen | Verbunden, aber seit 5 min keine Daten zu dieser Seriennummer | Seriennummer (Hauptgerät!) prüfen, Groß-/Kleinschreibung egal. |
 | E08 | (Info-Seite) | Uhrzeit nicht per NTP gestellt | Internet/Firewall (UDP 123). Tageswerte zählen erst mit gültiger Uhr; Open API braucht die Uhr. |
 | E09 | (Info-Seite) | Lichtsensor gestört (verrauscht/offen oder > 20 h am Anschlag) | Verkabelung GPIO3 prüfen. Bis dahin feste mittlere Helligkeit. |
-| E10 | Abgesicherter Modus | 3 Abstürze in Folge vor 60 s Laufzeit | Nur WLAN + Webinterface laufen. Protokoll holen, ggf. andere Firmware einspielen oder Werkseinstellungen. Ein Neustart per Stromstecker beendet den Modus. |
+| E10 | 3 Abstürze in Folge – nur Webinterface läuft | 3 Abstürze in Folge, jeweils in der ersten Minute nach dem Start | Ausführlich im Abschnitt [Abgesicherter Modus (E10)](#abgesicherter-modus-e10). Kurz: Protokoll holen, „Normal neu starten“ drücken. Nach 1 h versucht das Gerät es von selbst wieder. |
 | E11 | Bitte einrichten | Kein WLAN eingerichtet | Hotspot `PV-Monitor-XXXX` (Passwort steht auf dem LCD) → Einrichtung. |
 | E12 | Nebengerät gewählt: Seriennummer des Hauptgeräts nehmen | Seriennummer gehört zu einem Nebengerät (`distributedDeviceStatus = 2`) | Bei mehreren Geräten im EcoFlow-System die SN des **Hauptgeräts** eintragen. Bis dahin zeigt das Gerät nur den eigenen Akkustand, Sonne/Haus/Akkuleistung als „--“ (ein Nebengerät sendet dort 0). |
 | E13 | (Info-Seite) | Mehr als die Hälfte der EcoFlow-Nachrichten unlesbar | Protokoll hat sich evtl. geändert → Phase-0-Skript laufen lassen, Mitschnitt an Entwickler; Umstieg auf Open API prüfen. |
@@ -115,6 +115,53 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |
+| 3 Abstürze in Folge | Abgesicherter Modus (E10), nach 1 h (dann 2, 4 … 24 h) selbst Versuch im Normalbetrieb |
+| Zu wenig Arbeitsspeicher für TLS | EcoFlow-Verbindung wird verschoben (alle 30 s neu geprüft) statt mit sicherem Fehlschlag versucht |
+| EcoFlow baut TLS auf | Shelly-Abfragen pausieren für diese Sekunden (Speicherspitze) |
+
+## Abgesicherter Modus (E10)
+
+**Was passiert ist:** Das Gerät ist dreimal hintereinander abgestürzt, jedes Mal in der ersten Minute nach dem Start
+(Programmfehler, Watchdog). Damit es nicht endlos neu startet, schaltet es in den abgesicherten Modus.
+
+**Was dann läuft:** WLAN, LCD, Taster, Status-LED und das Webinterface. **EcoFlow und Shelly werden nicht abgefragt**,
+deshalb zeigt das LCD keine Werte, sondern „3 Abstürze in Folge / Nur Webinterface läuft“ und die Adresse.
+Einstellungen, Tageswerte und Archiv bleiben unverändert.
+
+**Was es von selbst tut:** Nach **1 Stunde** startet es selbst im Normalbetrieb neu. Ist die Ursache vorbei (z. B. ein
+kurzer Server- oder Netzfehler), läuft es danach normal. Kommt der Fehler wieder, folgen drei kurze Abstürze und erneut der
+abgesicherte Modus. Die Wartezeit verdoppelt sich dann (2 h, 4 h, … höchstens 24 h). Nach 6 h stabilem Normalbetrieb
+oder einem Stromausfall beginnt sie wieder bei 1 h.
+
+**Was Sie tun können (Webinterface, Übersicht – oben steht eine rote Karte mit dieser Erklärung):**
+
+1. **Protokoll herunterladen** und dem Entwickler schicken. In der roten Karte und unter Diagnose → „Letzter Absturz“
+   steht ein **Absturzbericht**: wie lange das Gerät lief, wie viel Arbeitsspeicher frei war und was jede Aufgabe gerade
+   tat, z. B. `EcoFlow: Anmeldung (HTTPS) (2 s); Web: /api/status (0 s)`. Daran erkennt man die Ursache.
+2. **„Normal neu starten“** drücken. Das löscht den Absturzzähler und startet normal.
+3. Stecker ziehen und wieder einstecken wirkt genauso.
+4. Hilft das nicht: neuere Firmware einspielen (Einstellungen → Update) oder Werkseinstellungen.
+
+Die Spuren für den Absturzbericht liegen im RTC-Speicher, nicht im Flash (kein Verschleiß). Dieser Speicher übersteht
+einen Absturz, aber keinen Stromausfall. Nach einem Absturz wird der Bericht einmal als „Letzte Störung“ in den Flash
+geschrieben (über die Schreibbremse) und steht im Protokoll.
+
+## EcoFlow nicht erreichbar
+
+Ab 0.9.8 nennt die Diagnose die **genaue Ursache** statt nur „nicht erreichbar“:
+
+| Meldung | Bedeutung | Was tun |
+|---|---|---|
+| Servername nicht auflösbar (DNS) | Der Router kann `api-e.ecoflow.com` nicht auflösen | Internet am Router prüfen, Router neu starten |
+| keine Verbindung zum Server (Port 443) | Name bekannt, aber keine Verbindung | Internet, Firewall/Kindersicherung im Router |
+| Server-Zertifikat nicht bestätigt | TLS-Prüfung schlägt fehl | Firmware aktuell halten (Zertifikatsliste); Protokoll schicken |
+| zu wenig freier Speicher für TLS / Warte auf freien Speicher | Für die verschlüsselte Verbindung fehlt zusammenhängender Arbeitsspeicher (ca. 17 KB am Stück, 40 KB frei) | Protokoll schicken (Diagnose → Freier Arbeitsspeicher). Das Gerät versucht es alle 30 s neu |
+| TLS-Fehler -0x…. | anderer TLS-Fehler (Code aus mbedTLS) | Protokoll schicken |
+| Server antwortet nicht (Zeitüberschreitung) | Verbindung steht, Antwort bleibt aus | meist vorübergehend; wartet von selbst |
+| EcoFlow-Server antwortet fehlerhaft (HTTP …) | Server erreichbar, lehnt aber ab | ggf. Server-Einstellung (Experte) prüfen |
+
+Der EcoFlow-Server (Experte) kann nur ein Name unter `ecoflow.com` sein. Ein leerer oder fremder Eintrag, z. B. aus einer
+alten Sicherung, wird automatisch auf `api-e.ecoflow.com` zurückgesetzt.
 
 ## Werkseinstellungen
 

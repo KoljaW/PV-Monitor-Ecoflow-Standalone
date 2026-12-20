@@ -111,6 +111,8 @@ body:not(.expert) .x{display:none!important}
 header .pill.warn{background:#b25e00;color:#fff}
 header{flex-wrap:wrap}
 #simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:14px}
+#safecard{border:2px solid var(--err)}#safecard h2{color:var(--err)}#safecard ol{margin:6px 0 10px;padding-left:22px}#safecard li{margin:4px 0}
+.crash{font-size:13px;background:color-mix(in srgb,var(--err) 8%,var(--card));border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
 #simbar.hidden{display:none}#simbar button{background:#fff;color:#6b3fa0;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;flex:none}
 .simst{font-size:14px;margin:8px 0}
 .shv td,.shv th{padding:6px 4px;font-size:14px;text-align:right}.shv td:first-child{text-align:left}
@@ -203,6 +205,19 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 
 <!-- Übersicht -->
 <section id="v-ov" class="hidden">
+  <div class="card hidden" id="safecard"><h2>Abgesicherter Modus (E10)</h2>
+    <p>Das Gerät ist <b>dreimal kurz hintereinander abgestürzt</b>, jeweils in der ersten Minute nach dem Start. Damit es nicht
+      endlos neu startet, laufen jetzt nur noch WLAN, Anzeige und dieses Webinterface. <b>EcoFlow und Shelly werden nicht
+      abgefragt</b> – deshalb fehlen Werte. Einstellungen und gespeicherte Daten sind nicht betroffen.</p>
+    <p id="safewhen" class="hint"></p>
+    <div id="safecrash" class="crash hidden"></div>
+    <p style="margin-top:10px"><b>Was Sie tun können:</b></p>
+    <ol><li><b>Protokoll herunterladen</b> und dem Entwickler schicken – darin steht, wobei der Absturz passierte.</li>
+      <li><b>Normal neu starten.</b> War die Ursache vorübergehend (z. B. ein Server- oder Netzfehler), läuft das Gerät danach
+        normal. Stürzt es wieder ab, kommt nach drei Abstürzen erneut dieser Modus.</li>
+      <li>Stecker ziehen und wieder einstecken wirkt genauso wie „Normal neu starten“.</li>
+      <li>Hilft das nicht: eine neuere Firmware einspielen (Einstellungen → Update).</li></ol>
+    <button class="b" id="safeexit">Normal neu starten</button><button class="b sec" onclick="location.href='/api/log'">Protokoll herunterladen</button><div id="safem"></div></div>
   <div class="big">
     <div class="tile" id="t-sun"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span>Sonne</span></div><div class="v">–</div><div class="s"></div></div>
     <div class="tile" id="t-house"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Haus</span></div><div class="v">–</div><div class="s"></div></div>
@@ -613,10 +628,14 @@ function shellyTable(){const s=ST.shelly;if(!s.phases||!s.phases.length)return '
     (s.freq?`<tr><td>Frequenz</td><td colspan=4>${String(s.freq).replace('.',',')} Hz</td></tr>`:'')+
     (s.importKwh!==undefined?`<tr><td>Zähler</td><td colspan=4>Bezug ${String(s.importKwh).replace('.',',')} kWh · Einspeisung ${String(s.exportKwh).replace('.',',')} kWh</td></tr>`:'')+
     (s.note?`<tr><td>Hinweis</td><td colspan=4>${esc(s.note)}</td></tr>`:'')}
+function safeUi(){const y=ST.system;$('#safecard').classList.toggle('hidden',!y.safeMode);if(!y.safeMode)return;
+  $('#safewhen').textContent=y.safeRetryMin>0?'Das Gerät versucht es in etwa '+y.safeRetryMin+' Minuten von selbst wieder im Normalbetrieb.':'Das Gerät startet gleich von selbst im Normalbetrieb neu.';
+  $('#safecrash').classList.toggle('hidden',!y.crash);$('#safecrash').textContent=y.crash?'Letzter Absturz '+y.crash:''}
 function render(){
   simUi();
   const v=ST.values;
   if(view==='ov'){
+    safeUi();
     tile('sun','Sonne',v.sun.fresh==2?'--':fmtW(v.sun.w),staleSub(v.sun),v.sun.fresh);
     tile('house','Haus',v.house.fresh==2?'--':fmtW(v.house.w),staleSub(v.house)||v.house.origin,v.house.fresh);
     const dir=v.battDir==1?'lädt':v.battDir==-1?'liefert':'ruht';
@@ -638,10 +657,12 @@ function render(){
     const s=ST.system;const up=s.uptimeS;const upt=Math.floor(up/86400)+' T '+Math.floor(up%86400/3600)+' h '+Math.floor(up%3600/60)+' min';
     const rows=[['Version',s.version+(EXPERT?' ('+s.partition+(s.validated?'':', auf Probe')+')':'')],['Läuft seit',upt],['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],
       ['WLAN',ST.wifi.connected?rssiWord(ST.wifi.rssiAvg)+(EXPERT?' · '+ST.wifi.rssi+' dBm (Mittel '+ST.wifi.rssiAvg+' dBm), Sendeleistung '+(ST.wifi.txQdBm/4).toString().replace('.',',')+' dBm':'')+' · IP '+ST.wifi.ip:'getrennt'],
-      ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')+(ST.shelly.detail?' · '+ST.shelly.detail:'')],
+      ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.detail?' · '+ST.ecoflow.detail:'')+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')+(ST.shelly.detail?' · '+ST.shelly.detail:'')],
       ['Shelly-Verbindung',(ST.shelly.ip?'IP '+ST.shelly.ip:'–')+(ST.shelly.mode?' · '+ST.shelly.mode:'')+' · Antwort '+ST.shelly.rttMs+' ms · Fehlschläge in Folge '+ST.shelly.fails+' · Wiederholungen '+ST.shelly.retries+' · HTTP '+ST.shelly.http,1],
       ['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
       ['Letzter Neustart',s.resetReason,1],['Starts gesamt',s.boots,1],['Freier Arbeitsspeicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')',1],
+      ['Stapel frei',(s.stacks||[]).map(t=>t[0]+' '+(t[1]<0?'–':t[1])+'/'+t[2]).join(' · '),1],
+      ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus'],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)'],
       ['EcoFlow-Zähler',ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http,1],
       ['Shelly-Zähler',(ST.shelly.model?'Gen'+ST.shelly.gen+' · ':'')+ST.shelly.messages+' Abfragen',1],
       ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux · '+s.ldrMv+' mV'+(s.ldrMvAssist>=0?' / mit Hilfswiderstand '+s.ldrMvAssist+' mV':'')+(s.ldrAssistUsed?' (erweitert)':'')),1],
@@ -745,6 +766,7 @@ $('#ab').onclick=async()=>{const f=$('#af').files[0];if(!f)return msg('#am','Bit
   try{const r=await api('/api/archive/restore',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:120000});msg('#am',r.message,true)}catch(e){msg('#am',e.message)}};
 $('#ub').onclick=async()=>{const f=$('#uf').files[0];if(!f)return msg('#um','Bitte firmware.bin wählen');if(!/\.bin$/i.test(f.name))return msg('#um','Das ist keine .bin-Datei');msg('#um','Wird übertragen … bitte warten, nicht ausstecken (ca. 30 s).',true);stopPoll();
   try{const r=await api('/api/update',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:300000});msg('#um',r.message,true);setTimeout(()=>location.reload(),25000)}catch(e){msg('#um',e.message);startPoll(3000)}};
+$('#safeexit').onclick=async()=>{if(!confirm('Im Normalbetrieb neu starten?'))return;try{await api('/api/safe/exit',{method:'POST'});msg('#safem','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#safem',e.message)}};
 $('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});msg('#sm','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#sm',e.message)}};
 async function simSet(on){try{const r=await api('/api/sim',{method:'POST',body:on?{on:true,scenario:+$('#sim_sc').value,speed:+$('#sim_sp').value,startMin:+$('#sim_st').value,autoOffMin:+$('#sim_off').value}:{on:false}});msg('#simm',r.message,true);refresh()}catch(e){msg('#simm',e.message)}}
 $('#simon').onclick=()=>simSet(true);$('#simoff').onclick=()=>simSet(false);$('#simoff2').onclick=()=>simSet(false);

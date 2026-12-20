@@ -534,6 +534,7 @@ void renderMessage(const UiContext& c, LcdScreen& s) {
     case E_SN: l0 = "Keine Daten vom"; l1 = "Akku. Seriennummer"; l2 = "prüfen"; break;
     case E_SLAVE: l0 = "Nebengerät gewählt:"; l1 = "Seriennummer des"; l2 = "Hauptgeräts nehmen"; break;
     case E_NOCONFIG: l0 = "Bitte einrichten:"; l1 = "Taste 5 s halten"; l2 = ""; break;
+    case E_SAFE: l0 = "3 Abstürze in Folge"; l1 = "Nur Webinterface"; l2 = "läuft - dort Hilfe"; break;
     default: l0 = errorShortText(c.message); break;
   }
   s.field(0, 0, 20, l0, Align::Center);
@@ -609,6 +610,7 @@ void renderPage(PageId id, const UiContext& c, LcdScreen& s) {
       s.field(0, 0, 20, "Abgesicherter Modus", Align::Center);
       s.field(1, 0, 20, "Webseite öffnen:", Align::Center);
       s.field(2, 0, 20, c.ip[0] ? c.ip : c.apIp, Align::Center);
+      s.field(3, 0, 16, "3x abgestürzt", Align::Left);
       s.field(3, 17, 3, "E10", Align::Right);
       break;
     default: break;

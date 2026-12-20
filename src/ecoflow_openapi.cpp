@@ -10,6 +10,7 @@
 
 #include "api_parsers.h"
 #include "control.h"
+#include "diag.h"
 #include "ecoflow_source.h"
 #include "logger.h"
 #include "tls_bundle.h"
@@ -70,6 +71,10 @@ class OpenApiSource : public EcoflowSource {
     pv::openApiSign(cfg.efAccessKey, cfg.efSecretKey, nonce, ts, params, sign);
     char url[160];
     snprintf(url, sizeof url, "https://%s/iot-open/sign%s%s%s", cfg.efApiHost, path, params[0] ? "?" : "", params);
+    if (!tls_.connected() && !diag::tlsHeapOk()) {  // neuer TLS-Aufbau nur mit genug Speicher
+      http = kNoMemory;
+      return false;
+    }
     tls::attachBundle(tls_);
     tls_.setTimeout(10);
     HTTPClient c;
@@ -84,9 +89,18 @@ class OpenApiSource : public EcoflowSource {
     c.addHeader("nonce", nonce);
     c.addHeader("timestamp", ts);
     c.addHeader("sign", sign);
+    bool fresh = !tls_.connected();
+    if (fresh) {
+      g.efTlsBusy = true;  // Shelly kurz pausieren, solange der TLS-Aufbau Speicher braucht
+      diag::mark(diag::kEf, "Open API: TLS-Aufbau");
+    }
     http = c.GET();
+    g.efTlsBusy = false;
+    diag::mark(diag::kEf, "Open API: Abfrage");
     if (http == 200) out = c.getString();
     c.end();
+    char e[4];
+    lastTlsErr_ = fresh ? tls_.lastError(e, sizeof e) : 0;
     {
       StateLock l;
       g.ef.lastHttp = http;
@@ -97,9 +111,26 @@ class OpenApiSource : public EcoflowSource {
 
   void failed(int http, const char* what) {
     uint32_t wait = backoff_.next((esp_random() & 0xFFFF) / 65536.0f);
+    char why[56], d[72];
+    if (http == kNoMemory) {
+      uint32_t f, b;
+      diag::tlsHeapOk(&f, &b);
+      wait = 30000;
+      snprintf(why, sizeof why, "zu wenig freier Speicher (frei %u KB, Block %u KB)", static_cast<unsigned>(f / 1024),
+               static_cast<unsigned>(b / 1024));
+      snprintf(d, sizeof d, "Warte auf freien Speicher (frei %u KB, Block %u KB)", static_cast<unsigned>(f / 1024),
+               static_cast<unsigned>(b / 1024));
+    } else if (http <= 0) {
+      diag::httpsFailText(http, lastTlsErr_, why, sizeof why);
+      snprintf(d, sizeof d, "Nicht erreichbar: %s", why);
+    } else {
+      snprintf(why, sizeof why, "HTTP %d", http);
+      snprintf(d, sizeof d, "EcoFlow-Server antwortet fehlerhaft (HTTP %d)", http);
+    }
     nextQuotaMs_ = nowMs() + wait;
-    LOGW("ecoflw", "%s fehlgeschlagen (HTTP %d), neuer Versuch in %us", what, http, static_cast<unsigned>(wait / 1000));
-    efSetState(SrcState::Error, http <= 0 ? "EcoFlow-Server nicht erreichbar" : "EcoFlow-Server antwortet fehlerhaft");
+    LOGW("ecoflw", "%s fehlgeschlagen: %s (HTTP %d, TLS %d), neu in %us", what, why, http, lastTlsErr_,
+         static_cast<unsigned>(wait / 1000));
+    efSetState(SrcState::Error, d);
     tls_.stop();
   }
 
@@ -169,6 +200,8 @@ class OpenApiSource : public EcoflowSource {
     }
   }
 
+  static constexpr int kNoMemory = -1000;  // eigener Code: Aufbau wegen Speichermangel gar nicht versucht
+  int lastTlsErr_ = 0;
   NetworkClientSecure tls_;
   pv::Backoff backoff_;
   uint64_t nextQuotaMs_ = 0, nextListMs_ = 0;

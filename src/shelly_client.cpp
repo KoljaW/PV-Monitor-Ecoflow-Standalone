@@ -21,6 +21,7 @@
 #include "api_parsers.h"
 #include "app_state.h"
 #include "control.h"
+#include "diag.h"
 #include "ecoflow_source.h"
 #include "logger.h"
 
@@ -255,10 +256,14 @@ void shellyTask(void*) {
       continue;
     }
     uint64_t now = nowMs();
-    if (!wifiUp() || now < nextMs) {
+    // Während EcoFlow eine TLS-Verbindung aufbaut, kurz warten: der Aufbau braucht viel
+    // zusammenhängenden Arbeitsspeicher (efTlsBusy ist höchstens die Dauer eines Verbindungsaufbaus gesetzt)
+    if (!wifiUp() || now < nextMs || g.efTlsBusy) {
+      diag::mark(diag::kShelly, "wartet");
       vTaskDelay(pdMS_TO_TICKS(100));
       continue;
     }
+    diag::mark(diag::kShelly, p.gen ? "Abfrage" : "Suche/Erkennung");
     auto fail = [&](int http) {
       {
         StateLock l;

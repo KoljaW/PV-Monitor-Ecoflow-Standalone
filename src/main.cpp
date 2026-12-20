@@ -17,6 +17,7 @@
 #include "config_store.h"
 #include "control.h"
 #include "datalog_store.h"
+#include "diag.h"
 #include "ecoflow_source.h"
 #include "lcd_driver.h"
 #include "logger.h"
@@ -108,7 +109,23 @@ static void validateFirmware() {
 // Fehlstartzähler im RTC-Speicher (übersteht Abstürze/Watchdog, nicht Stromausfall)
 RTC_NOINIT_ATTR static uint32_t rtcMagic;
 RTC_NOINIT_ATTR static uint32_t rtcBootFails;
+RTC_NOINIT_ATTR static uint32_t rtcSafeRounds;  // wie oft der abgesicherte Modus schon kam (für die Wartezeit)
 constexpr uint32_t kRtcMagic = 0x50564D31;  // "PVM1"
+
+// Abgesicherter Modus (E10): Wartezeit bis zum selbsttätigen normalen Neustart.
+// 1 h, dann 2, 4, 8, 16, höchstens 24 h. Kommt der Fehler wieder, folgen nur 3 kurze Abstürze.
+static uint32_t safeRetryMinutes() {
+  uint32_t r = rtcSafeRounds ? rtcSafeRounds - 1 : 0;
+  uint32_t m = 60u << (r < 5 ? r : 5);
+  return m > 24 * 60 ? 24 * 60 : m;
+}
+uint32_t safeModeRetryMinutes() { return safeRetryMinutes(); }
+
+void safeModeExit() {
+  rtcBootFails = 0;  // nächster Start normal
+  StateLock l;
+  g.reqReboot = true;
+}
 
 // ------------------------------------------------------------ Einstellungen
 static void updateLogSecrets(const pv::Settings& s) {
@@ -229,17 +246,30 @@ static void saveEnergy() {
 
 // Tageskurve bis zum letzten fertigen Abschnitt sichern (auch vor Neustart/Update)
 static void flushCurve() {
-  static pv::CurveSample buf[pv::kCurveSlots];
+  // Puffer nur bei Bedarf (früher 2,9 KB fest belegt; der Speicher fehlte dem TLS-Aufbau)
+  pv::CurveSample* buf = new (std::nothrow) pv::CurveSample[pv::kCurveSlots];
+  if (!buf) return;
   uint32_t date;
   int last;
   {
     StateLock l;
-    if (g.curveSim) return;  // simulierte Kurve nie in den Flash
-    date = g.curveDate;
+    date = g.curveSim ? 0 : g.curveDate;  // simulierte Kurve nie in den Flash
     last = g.curveLast;
-    if (date && last >= 0) memcpy(buf, g.curveToday, sizeof buf);
+    if (date && last >= 0) memcpy(buf, g.curveToday, sizeof(pv::CurveSample) * pv::kCurveSlots);
   }
   if (date && last >= 0) dlog::appendCurve(date, buf, last);
+  delete[] buf;
+}
+
+// Freier Stapel je Aufgabe ins Protokoll (stündlich): zeigt rechtzeitig, wenn ein Stapel knapp wird
+static void logStacks() {
+  diag::StackInfo st[8];
+  int n = diag::stacks(st, 8);
+  char line[100];
+  size_t k = snprintf(line, sizeof line, "Stapel frei:");
+  for (int i = 0; i < n && k < sizeof line; ++i)
+    k += snprintf(line + k, sizeof line - k, " %s %d", st[i].name, st[i].freeBytes);
+  LOGI("sys", "%s", line);
 }
 
 static void restartNow(const char* why) {
@@ -264,13 +294,16 @@ static void publishCurve(const pv::CurveRecorder& r, bool sim) {
 
 static void logTask(void*) {
   static pv::CurveRecorder rec;
-  static pv::CurveRecorder simRec;  // Simulation: nur im Arbeitsspeicher, wird nie gesichert
+  // Simulation: eigene Kurve nur im Arbeitsspeicher, nie gesichert; nur angelegt, solange sie läuft
+  pv::CurveRecorder* simRec = nullptr;
   uint64_t last = nowMs(), lastFlush = last;
   uint32_t seenDaySeq = 0;
   int flushed = -1;
   bool wasSim = false;
   for (;;) {
+    diag::mark(diag::kLog, "wartet");
     vTaskDelay(pdMS_TO_TICKS(1000));
+    diag::mark(diag::kLog, "Kurve/Archiv");
     uint64_t now = nowMs();
     float dt = (now - last) / 1000.0f;
     last = now;
@@ -307,16 +340,18 @@ static void logTask(void*) {
       daySeq = g.pendingDaySeq;
     }
     if (sim) {
-      if (simDate && simMin >= 0) {
-        if (simRec.date() != simDate || !wasSim) simRec.begin(simDate);
+      if (!simRec) simRec = new (std::nothrow) pv::CurveRecorder();
+      if (simRec && simDate && simMin >= 0) {
+        if (simRec->date() != simDate || !wasSim) simRec->begin(simDate);
         int done = -1;
         // Zeitraffer: Abschnitte füllen sich schneller; dt bleibt echte Zeit (Mittelwert je Abschnitt)
-        if (simRec.tick(m, static_cast<int>(simMin), dt, &done) || !wasSim) publishCurve(simRec, true);
+        if (simRec->tick(m, static_cast<int>(simMin), dt, &done) || !wasSim) publishCurve(*simRec, true);
         wasSim = true;
       }
     } else if (wasSim) {
       wasSim = false;
-      simRec.begin(0);  // simulierte Kurve verwerfen
+      delete simRec;  // simulierte Kurve verwerfen, Speicher zurückgeben
+      simRec = nullptr;
       if (rec.date()) publishCurve(rec, false);
       else {
         StateLock l;
@@ -580,6 +615,7 @@ static void uiTask(void*) {
         g.errorMask = computeErrors(now);
         uint32_t fh = ESP.getFreeHeap();
         if (fh < g.minFreeHeap) g.minFreeHeap = fh;
+        diag::sample(now);
         ctx.today = g.today;
         ctx.tipActive = g.tipActive;
         ctx.errorMask = g.errorMask;
@@ -695,6 +731,7 @@ static void uiTask(void*) {
       LOGI("sys", "Laufzeit %llu h, freier Speicher %u (min %u, Block %u)", static_cast<unsigned long long>(now / 3600000),
            static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(g.minFreeHeap),
            static_cast<unsigned>(ESP.getMaxAllocHeap()));
+      logStacks();
     }
     bool reboot = false, factory = false;
     {
@@ -712,6 +749,17 @@ static void uiTask(void*) {
       esp_restart();
     }
     if (reboot) restartNow("auf Anforderung");
+    // Abgesicherter Modus: nach der Wartezeit selbst normal neu starten (Gerät heilt sich, wenn die
+    // Ursache vorbei ist, z. B. ein vorübergehender Server- oder Netzfehler)
+    if (g.safeMode && now > static_cast<uint64_t>(safeRetryMinutes()) * 60000ULL) {
+      rtcBootFails = 0;
+      LOGW("sys", "Abgesicherter Modus: Wartezeit vorbei, Neustart im Normalbetrieb");
+      saveEnergy();  // letzte Störung (Absturzbericht) bleibt stehen
+      flushCurve();
+      delay(300);
+      esp_restart();
+    }
+    if (!g.safeMode && rtcSafeRounds && now > 6 * 3600 * 1000ULL) rtcSafeRounds = 0;  // lange stabil
     if (now > 3600 * 1000ULL) {  // Neustart wegen Hängern höchstens 1x pro Stunde
       if (now - g.hbNet > 120000) restartNow("Netz-Aufgabe hängt");
       if (now - g.hbEf > 10 * 60 * 1000UL) restartNow("EcoFlow-Aufgabe hängt");
@@ -733,9 +781,13 @@ void setup() {
   if (rtcMagic != kRtcMagic || rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT) {
     rtcMagic = kRtcMagic;
     rtcBootFails = 0;
+    rtcSafeRounds = 0;
   }
-  if (rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT) rtcBootFails++;
+  bool crashed = rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT;
+  if (crashed) rtcBootFails++;
+  diag::bootCheck(crashed);  // Absturzbericht aus den Spuren der Aufgaben
   g.safeMode = rtcBootFails >= 3;
+  if (g.safeMode && rtcBootFails == 3) rtcSafeRounds++;
   g.resetReason = static_cast<int>(rr);
 
   // Hardware zuerst, damit sofort etwas zu sehen ist
@@ -776,9 +828,25 @@ void setup() {
   if (!had) LOGI("cfg", "Keine Einstellungen gefunden - Einrichtung nötig");
   if (!lcd.present()) LOGW("lcd", "Kein LCD am I2C-Bus gefunden");
   else LOGI("lcd", "LCD an Adresse 0x%02X", lcd.address());
-  if (rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_BROWNOUT) {
-    char e[64];
-    snprintf(e, sizeof e, "Letzter Neustart: %s", resetReasonText(g.resetReason));
+  if (crashed && diag::lastCrash()[0]) {
+    // Bericht stückweise (Protokollzeilen sind kurz)
+    const char* p = diag::lastCrash();
+    LOGW("sys", "Absturz (%s), Bericht:", resetReasonText(g.resetReason));
+    for (size_t len = strlen(p); len;) {
+      size_t k = len > 90 ? 90 : len;
+      LOGW("sys", "  %.*s", static_cast<int>(k), p);
+      p += k;
+      len -= k;
+    }
+  }
+  if (g.safeMode)
+    LOGW("sys", "Abgesicherter Modus (E10): %u Abstürze in Folge; normaler Neustart in %u min", 
+         static_cast<unsigned>(rtcBootFails), static_cast<unsigned>(safeRetryMinutes()));
+  if (crashed || rr == ESP_RST_BROWNOUT) {
+    char e[240];
+    if (crashed && diag::lastCrash()[0])
+      snprintf(e, sizeof e, "Absturz (%s) %s", resetReasonText(g.resetReason), diag::lastCrash());
+    else snprintf(e, sizeof e, "Letzter Neustart: %s", resetReasonText(g.resetReason));
     store::saveLastError(e);
   }
 

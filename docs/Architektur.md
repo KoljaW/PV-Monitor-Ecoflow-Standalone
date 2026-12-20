@@ -26,7 +26,7 @@ Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
 | Aufgabe | Prio | Takt | Inhalt |
 |---|---|---|---|
 | ui | 3 | 25 Hz / 1 Hz | Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
-| net | 2 | 100 Hz | WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP; startet den Webserver |
+| net | 2 | 100 Hz | (Stapel 8 KB) WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP; startet den Webserver |
 | httpd | 2 | bei Anfrage | Webserver (`esp_http_server` aus dem ESP-IDF): bis 6 Verbindungen gleichzeitig, Keep-Alive, älteste wird bei Bedarf geschlossen, Zeitlimits 5 s |
 | webjob | 1 | bei Auftrag | langsame Web-Aufträge (Shelly suchen/testen), damit keine Anfrage andere blockiert; die Seite fragt nach dem Ergebnis |
 | ecoflow | 1 | ständig | gewählte Quelle; darf bei TLS-Aufbau blockieren |
@@ -38,6 +38,13 @@ Aufgabe `ecoflow` statt der echten Quelle `SimSource` auf; diese schreibt EcoFlo
 `DataStore`, die Aufgabe `shelly` ruht. `ui` zählt dann in einem eigenen `EnergyCounter` (`simEnergy`), `log` in einer
 eigenen Tageskurve (`simRec`) nach simulierter Uhrzeit – beides wird nie gespeichert und beim Beenden verworfen.
 
+**Absturzbericht und Speicher** (ab 0.9.8, `src/diag.*`): Jede Aufgabe trägt mit `diag::mark()` ein, was sie gerade
+tut (RTC-Speicher, übersteht einen Absturz). `ui` nimmt jede Sekunde eine Speicher-Stichprobe (`diag::sample`). Nach
+einem Panic-/Watchdog-Neustart baut `diag::bootCheck()` daraus den Bericht (Protokoll, „Letzte Störung“,
+`/api/status` → `system.crash`). Vor jedem TLS-Aufbau prüft `diag::tlsHeapOk()` den Speicher (40 KB frei, 17 KB am
+Stück); währenddessen ist `g.efTlsBusy` gesetzt und `shelly` pausiert. Große Puffer (Protokoll-Ausgabe, Kurven,
+Update, Simulationskurve) werden nur bei Bedarf belegt. Freier Stapel je Aufgabe: `diag::stacks()`.
+
 Gemeinsamer Zustand `AppState g` wird nur mit `StateLock` (rekursiver Mutex) gelesen/geschrieben.
 Einstellungsänderungen erhöhen `g.cfgGen`; jede Aufgabe lädt dann ihre Kopie neu. Die EcoFlow-Quelle wird nur neu
 aufgebaut, wenn sich EcoFlow-relevante Einstellungen ändern (Client-ID-Limit, Login-Zähler).
@@ -46,7 +53,7 @@ aufgebaut, wenn sich EcoFlow-relevante Einstellungen ändern (Client-ID-Limit, L
 
 * Einstellungen: NVS, Schlüssel `cfg` (JSON ohne Geheimnisse) + je Geheimnis ein AES-256-GCM-Blob.
 * Tageswerte: `today` (alle 15 min), `hist` (31 Tage, bei Tageswechsel), MQTT-Client-ID `mqcid`.
-* Fehlstartzähler: RTC-Speicher (übersteht Absturz, nicht Stromausfall). Startzähler im NVS, erst nach 60 s stabilem Lauf gespeichert.
+* Fehlstartzähler, Runden des abgesicherten Modus und Absturzspuren: RTC-Speicher (übersteht Absturz, nicht Stromausfall). Startzähler im NVS, erst nach 60 s stabilem Lauf gespeichert.
 * Archiv: LittleFS im Bereich `log` (`src/datalog_store.*`): `/d/JJJJ.bin` Tageswerte, `/m.bin` Monatssummen,
   `/c/JJJJMMTT.bin` Tageskurven. Formate und Rechenlogik in `lib/pvcore/src/datalog.*` (PC-getestet).
 * Jeder automatische Schreibvorgang läuft über eine Schreibbremse (`WriteBudget`, Stunden- und Tagesgrenze). Das Archiv hält 24 KB Reserve frei und räumt selbst auf.

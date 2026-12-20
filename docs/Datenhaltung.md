@@ -47,7 +47,7 @@ Diagnose und Verlauf zeigen dann „Datenbereich fehlt – einmal per USB flashe
 | heutige Tageswerte | NVS | alle 15 min, nur bei Änderung | 44 Byte |
 | 31-Tage-Liste | NVS | 1× pro Tag (Mitternacht) | 1,4 KB |
 | Startzähler | NVS | 1× pro Start, **erst nach 60 s stabilem Lauf** | 4 Byte |
-| letzte Störung, MQTT-Client-ID | NVS | selten, nur bei Änderung | klein |
+| letzte Störung, MQTT-Client-ID | NVS | selten, nur bei Änderung (Störung ab 0.9.8 mit Absturzbericht, bis 240 Zeichen, nur nach Absturz; Schreibbremse) | klein |
 | Tageskurve (5-min-Mittelwerte) | Archiv | **alle 30 min** angehängt, dazu am Tagesende und vor Neustart/Update | 10 Byte je Punkt, 2,9 KB je Tag |
 | Tageswerte | Archiv `/d/JJJJ.bin` | 1× pro Tag | 44 Byte |
 | Monatssumme | Archiv `/m.bin` | 1× pro Monat | 36 Byte |

@@ -15,7 +15,9 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 | Taster 5 s / 15 s | wie Lastenheft | Ab 5 s Countdown sichtbar; Loslassen zwischen 5 und 15 s öffnet Hotspot, bei 15 s Werkseinstellungen | |
 | Lux-Wert | „aktueller Lux-Wert“ | **ca.**-Lux aus LDR-Kennlinie | ein LDR misst keine echten Lux; Schwellen werden relativ eingestellt |
 | Neustart als letzte Rettung (S6) | – | nur wenn WLAN da, aber 60 min kein Verbindungsaufbau **und** Heimnetz (Shelly) antwortet nicht; bzw. Aufgabe hängt | reiner Internetausfall löst keinen Neustart aus |
-| Fehlstarts (S10) | 3 Fehlstarts → abgesicherter Modus | Zähler im RTC-Speicher (Panic/Watchdog), + Bootloader-Rollback | Stromausfälle zählen nicht als Fehlstart |
+| Fehlstarts (S10) | 3 Fehlstarts → abgesicherter Modus | Zähler im RTC-Speicher (Panic/Watchdog), + Bootloader-Rollback. Ab 0.9.8: Erklärkarte im Webinterface, Absturzbericht (`diag::mark`), Knopf „Normal neu starten“ (`/api/safe/exit`), selbsttätiger Versuch nach 1 h (wachsend bis 24 h) | Stromausfälle zählen nicht als Fehlstart. Ein unbeaufsichtigtes Gerät soll sich nach vorübergehenden Fehlern selbst erholen |
+| EcoFlow-Fehlertexte | „nicht erreichbar“ | Ab 0.9.8 mit Ursache (DNS, keine Verbindung, Zertifikat, Speicher, Zeitüberschreitung, HTTP-Code) | Fernhilfe ohne Rätselraten |
+| Arbeitsspeicher (0.9.8) | – | 0.9.5–0.9.7 hatten ca. 7,5 KB mehr feste Puffer und ca. 10 KB mehr Aufgabenstapel als 0.9.4; Verdacht: TLS-Aufbau scheitert an Speicher („EcoFlow-Server nicht erreichbar“), Abstürze (E10). 0.9.8: feste Puffer bei Bedarf (−23,5 KB statisch, jetzt 77,9 KB statt 101,5 KB, 0.9.4: 94,0 KB), Netz-Stapel 8 KB, Speicherprüfung vor TLS, Shelly pausiert während TLS-Aufbau | **Ursache nicht am Gerät bestätigt** – Absturzbericht und Diagnose zeigen es nach dem Update |
 | Sicherung | ohne Passwörter | zusätzlich ohne E-Mail; WLAN wird beim Wiederherstellen nie geändert | Aussperren vermeiden |
 | BOOT-Taste | – | dient nach dem Start als Ersatz-Taster | Bedienung auch bei defektem Taster |
 | Nebengerät (echter Mitschnitt) | – | SN eines Nebengeräts: eigener Akkustand (242) statt System-0 %, Systemwerte als „--“, Vollbildhinweis E12 | Nebengeräte senden Systemwerte als 0,0 – sonst stünde „0 W“ da |
@@ -71,7 +73,9 @@ Legende: **umgesetzt** = Code geschrieben und kompiliert · **PC-getestet** = au
 | S7 Client-ID speichern | umgesetzt |
 | S8 Flash schonen | nur bei Änderung schreiben, Tageswerte alle 15 min |
 | S9 Stromausfall beim Speichern | NVS schreibt atomar je Schlüssel – **offen: Abnahmetest** |
-| S10 zwei Firmware-Plätze, Rückfall, abgesicherter Modus | umgesetzt (Bootloader mit Rollback im Core aktiv) – **offen: Test mit defektem Update** |
+| S10 zwei Firmware-Plätze, Rückfall, abgesicherter Modus | umgesetzt (Bootloader mit Rollback im Core aktiv), Erklärung/Absturzbericht/Knopf ab 0.9.8 – **offen: Test mit defektem Update** |
+| S19 Speicherreserve für TLS | umgesetzt 0.9.8 (`diag::tlsHeapOk`, Puffer bei Bedarf) – **offen: am Gerät messen (Diagnose → Freier Arbeitsspeicher, Stapel frei)** |
+| S20 Fehlermeldungen mit Ursache | umgesetzt 0.9.8 (`diag::httpsFailText`) – **offen: am Gerät** |
 | S11 TLS mit Zertifikatsbündel | umgesetzt (eingebautes Mozilla-Bündel), nie `setInsecure` |
 | S12 NTP + Sommerzeit, kein 49-Tage-Überlauf | umgesetzt (64-Bit-Zeitbasis `esp_timer`) |
 | S13 kaputte Daten verwerfen | umgesetzt, Fuzz-getestet (20 000 Zufallsnachrichten, ASan/UBSan) |

@@ -181,7 +181,7 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 | S7 | Eine einmal erzeugte MQTT-Client-ID speichern und wiederverwenden |
 | S8 | Flash schonen: nur bei Änderungen schreiben, Verläufe gebündelt. **Lebensdauer 10 Jahre Dauerbetrieb**, auch im schlimmsten Fall (Dauerfehler). Nachgewiesen per Rechnung in [Datenhaltung.md](Datenhaltung.md) |
 | S9 | Stromausfall beim Speichern darf keine Einstellungen zerstören |
-| S10 | Update mit zwei Firmware-Plätzen und automatischem Rückfall; nach 3 Fehlstarts abgesicherter Modus mit Webinterface |
+| S10 | Update mit zwei Firmware-Plätzen und automatischem Rückfall; nach 3 Fehlstarts abgesicherter Modus mit Webinterface. Der Modus erklärt sich selbst (LCD und Webinterface: was passiert ist, was läuft, was zu tun ist), zeigt einen Absturzbericht (welche Aufgabe was tat, freier Speicher), lässt sich per Knopf beenden und versucht es nach 1 h (wachsend bis 24 h) selbst wieder normal |
 | S11 | TLS-Zertifikate prüfen (Zertifikatsbündel), Prüfung nie abschalten |
 | S12 | Zeit per NTP inklusive Sommerzeit; Laufzeit über 49 Tage ohne Überlauffehler |
 | S13 | Fehlerhafte oder unbekannte Daten werden verworfen und protokolliert, nie ein Absturz |
@@ -190,6 +190,8 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 | S17 | Speicher wird nie voll: Archiv hält eine feste Reserve frei und räumt selbst auf (älteste Kurven, dann älteste Tageswerte; Monats-/Jahressummen bleiben). Ein volles oder defektes Archiv hält das Gerät nie an |
 | S18 | Webinterface: mehrere Geräte gleichzeitig (z. B. Handy und PC), keine Anfrage darf die anderen blockieren; langsame Vorgänge laufen im Hintergrund. Kein Neustart nötig, wenn ein Browser hängt |
 | S16 | Firmware belegt höchstens 90 % eines Firmware-Platzes, damit Updates und spätere Funktionen Platz haben (automatische Prüfung) |
+| S19 | Arbeitsspeicher-Reserve für TLS: Eine EcoFlow-Verbindung braucht ca. 40 KB freien Speicher, davon ca. 17 KB am Stück. Große Puffer nur bei Bedarf belegen, nicht fest. Vor jedem TLS-Aufbau prüfen; reicht der Speicher nicht, verschieben und das melden. Freier Stapel je Aufgabe ist in der Diagnose sichtbar |
+| S20 | Fehlermeldungen nennen die Ursache (DNS, keine Verbindung, Zertifikat, Speicher, Zeitüberschreitung, HTTP-Code), nicht nur „nicht erreichbar“ |
 
 ## 9. Wartung, Sicherheit, Datenschutz
 

@@ -90,15 +90,23 @@ void logf(LogLevel lvl, const char* tag, const char* fmt, ...) {
 
 void logDump(void (*out)(const char*, void*), void* ctx) {
   if (!logMtx) return;
-  // Kopie unter Sperre, Ausgabe ohne Sperre (Netzwerk kann langsam sein)
-  static char copy[kLines][kLineLen];
-  int n, start;
+  // Zeile für Zeile unter Sperre kopieren, Ausgabe ohne Sperre (Netzwerk kann langsam sein).
+  // Früher eine Kopie des ganzen Rings (13 KB fest belegt) – der Speicher fehlte dem TLS-Aufbau.
+  uint32_t first, last;
   xSemaphoreTake(logMtx, portMAX_DELAY);
-  memcpy(copy, ring, sizeof ring);
-  n = total < static_cast<uint32_t>(kLines) ? static_cast<int>(total) : kLines;
-  start = total < static_cast<uint32_t>(kLines) ? 0 : head;
+  last = total;
+  first = total > static_cast<uint32_t>(kLines) ? total - kLines : 0;
   xSemaphoreGive(logMtx);
-  for (int i = 0; i < n; ++i) out(copy[(start + i) % kLines], ctx);
+  char line[kLineLen];
+  for (uint32_t i = first; i < last; ++i) {
+    bool ok;
+    xSemaphoreTake(logMtx, portMAX_DELAY);
+    ok = total - i <= static_cast<uint32_t>(kLines);  // inzwischen überschrieben?
+    // Zeile i liegt bei (head - (total - i)) im Ring
+    if (ok) memcpy(line, ring[(head + kLines - (total - i) % kLines) % kLines], kLineLen);
+    xSemaphoreGive(logMtx);
+    if (ok) out(line, ctx);
+  }
 }
 
 uint32_t logCount() { return total; }

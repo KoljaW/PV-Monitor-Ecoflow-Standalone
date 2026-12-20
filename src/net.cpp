@@ -197,7 +197,7 @@ void netTask(void*) {
 
 }  // namespace
 
-void startNetTask() { xTaskCreate(netTask, "net", 6144, nullptr, 2, nullptr); }
+void startNetTask() { xTaskCreate(netTask, "net", 8192, nullptr, 2, nullptr); }
 
 void netRequestAp() {
   StateLock l;
