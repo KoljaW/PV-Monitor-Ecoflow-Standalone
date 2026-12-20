@@ -22,6 +22,7 @@ struct Settings {
   // WLAN
   char wifiSsid[33] = "";
   char wifiPass[65] = "";  // geheim
+  uint8_t wifiTxQdBm = 0;  // Sendeleistung in 0,25 dBm (0 = Standard/Maximum); hilft bei schwachen C3-Boards
 
   // Webinterface (Hash + Salz, PBKDF2-HMAC-SHA256)
   char webPassHash[65] = "";  // geheim

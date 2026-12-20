@@ -18,6 +18,12 @@ static void clampv(T& v, T lo, T hi) {
 }
 
 void Settings::clampAll() {
+  {
+    const uint8_t ok[] = {0, 78, 76, 74, 68, 60, 52, 44, 34, 28, 20, 8};
+    bool found = false;
+    for (uint8_t v : ok) found |= v == wifiTxQdBm;
+    if (!found) wifiTxQdBm = 0;
+  }
   clampv<uint16_t>(openApiPollS, 5, 300);
   clampv<uint16_t>(shellyPollMs, 1000, 10000);
   clampv<uint16_t>(calc.efOldS, 30, 600);
@@ -91,6 +97,7 @@ void settingsToJson(const Settings& s, JsonObject o) {
   o["version"] = s.version;
   JsonObject w = o["wifi"].to<JsonObject>();
   w["ssid"] = s.wifiSsid;
+  w["txQdBm"] = s.wifiTxQdBm;
   w["passwordSet"] = s.wifiPass[0] != 0;
 
   o["webPasswordSet"] = s.hasWebPassword();
@@ -236,6 +243,7 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
   JsonObjectConst w = o["wifi"];
   if (!w.isNull()) {
     setStr(w["ssid"], s.wifiSsid, sizeof s.wifiSsid);
+    setNum(w["txQdBm"], s.wifiTxQdBm);
     if (allowSecrets) setSecret(w["password"], s.wifiPass, sizeof s.wifiPass);
   }
   JsonObjectConst e = o["ecoflow"];

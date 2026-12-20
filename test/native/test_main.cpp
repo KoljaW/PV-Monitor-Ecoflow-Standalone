@@ -859,6 +859,7 @@ TEST(settings_new_fields_roundtrip_and_clamp) {
   s.led.importOnW = 120;
   s.led.importOffW = 60;
   s.shellyPollMs = 2000;
+  s.wifiTxQdBm = 34;
   JsonDocument d;
   settingsToJson(s, d.to<JsonObject>());
   Settings t;
@@ -870,6 +871,10 @@ TEST(settings_new_fields_roundtrip_and_clamp) {
   CHECK(t.pageTiming.msgOnS == 8);
   CHECK(t.led.importOnW == 120 && t.led.importOffW == 60);
   CHECK(t.shellyPollMs == 2000);
+  CHECK(t.wifiTxQdBm == 34);
+  t.wifiTxQdBm = 33;  // keine gültige Stufe
+  t.clampAll();
+  CHECK(t.wifiTxQdBm == 0);
   t.bright.darkLux = 5;
   t.bright.lightLux = 2;  // kleiner als "aus": wird angehoben
   t.led.importOffW = 500;

@@ -35,6 +35,31 @@ Version, Fehlercodes.
 Vollbildmeldungen (abwechselnd 5 s mit den Werten): E11, E01, E03, E02, E04, E07, E12 – in dieser Rangfolge.
 Alle anderen nur auf der Info-Seite und im Webinterface.
 
+## Schwaches WLAN (Signalstärke)
+
+Die Signalstärke (Übersicht → Verbindungen, Diagnose → WLAN) kommt direkt aus dem Funkchip – sie ist kein
+Anzeigefehler. Einzelwerte springen um mehrere dB; aussagekräftiger ist der **Mittelwert** (ca. 30 s).
+
+| Mittelwert | Bewertung |
+|---|---|
+| besser als −60 dBm | sehr gut |
+| −60 … −70 dBm | gut |
+| −70 … −78 dBm | ausreichend |
+| −78 … −85 dBm | schwach (Aussetzer möglich) |
+| schlechter als −85 dBm | sehr schwach |
+
+Was hilft (der ESP32-C3 Super Mini ist für seine schwache Antenne bekannt):
+
+1. **Antenne frei:** nicht hinter/unter dem LCD-Blech, nicht auf Metall, Kabel und Litzen von der Antenne
+   wegführen. Schon Drehen des Geräts ändert oft 10 dB.
+2. **Externe Antenne:** Bei Boards mit Antennenbuchse wählt bei manchen Varianten ein winziger 0-Ω-Widerstand bzw.
+   eine Lötbrücke zwischen eingebauter Antenne und Buchse. Steht er auf „eingebaut“, bringt die externe Antenne
+   nichts – Datenblatt/Produktbild des eigenen Boards prüfen. Nur 2,4-GHz-Antennen verwenden.
+3. **Sendeleistung:** Einstellungen → WLAN → **Sendeleistung 8,5 dBm** probieren, wenn die Verbindung abbricht.
+   Viele Super-Mini-Boards senden bei voller Leistung unsauber. Die angezeigte Stärke (Empfang) ändert sich dadurch
+   kaum, die Verbindung wird aber oft stabiler.
+4. **Router:** 2,4-GHz-Kanal fest einstellen (1, 6 oder 11), kein reiner WPA3-Modus.
+
 ## Weiße Status-LED
 
 Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED** als **Matrix**: jede Zeile eine Bedingung,

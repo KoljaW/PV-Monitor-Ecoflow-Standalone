@@ -77,6 +77,16 @@ void startNtp(const pv::Settings& cfg) {
   ntpUp = true;
 }
 
+// Sendeleistung anwenden (nach jedem WiFi.begin und bei Änderung)
+static uint8_t txApplied = 255;
+static void applyTxPower(uint8_t q) {
+  wifi_power_t p = q ? static_cast<wifi_power_t>(q) : WIFI_POWER_19_5dBm;
+  if (WiFi.setTxPower(p)) {
+    if (txApplied != q) LOGI("wifi", "Sendeleistung %.1f dBm%s", static_cast<int>(p) / 4.0, q ? "" : " (Standard)");
+    txApplied = q;
+  }
+}
+
 void netLoop() {
   pv::Settings cfg;
   bool wantAp, setupMode;
@@ -111,6 +121,8 @@ void netLoop() {
       strcpy(curSsid, cfg.wifiSsid);
       WiFi.setHostname(cfg.hostname);
       WiFi.begin(cfg.wifiSsid, cfg.wifiPass);
+      txApplied = 255;
+      applyTxPower(cfg.wifiTxQdBm);
       lastBeginMs = now;
       nextBeginDelay = wifiBackoff.next((esp_random() & 0xFFFF) / 65536.0f);
     }
@@ -126,16 +138,20 @@ void netLoop() {
     if (connected) {
       strncpy(g.ip, WiFi.localIP().toString().c_str(), sizeof g.ip - 1);
       g.rssi = WiFi.RSSI();
+      // gleitender Mittelwert (~30 s), die Einzelwerte springen um mehrere dB
+      g.rssiAvg = g.rssiAvg == 0 ? g.rssi : g.rssiAvg * 0.97f + g.rssi * 0.03f;
       g.wifiLostSinceMs = 0;
     } else {
       g.ip[0] = 0;
       g.rssi = 0;
+      g.rssiAvg = 0;
       if (!g.wifiLostSinceMs && configured) g.wifiLostSinceMs = now ? now : 1;
     }
     if (connected && !was) LOGI("wifi", "Verbunden mit %s, IP %s, %d dBm", cfg.wifiSsid, g.ip, g.rssi);
     if (!connected && was) LOGW("wifi", "WLAN-Verbindung verloren");
   }
 
+  if (cfg.wifiTxQdBm != txApplied) applyTxPower(cfg.wifiTxQdBm);  // geändert im Webinterface
   if (connected) {
     staLostMs = 0;
     wifiBackoff.reset();

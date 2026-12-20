@@ -289,6 +289,8 @@ void handleStatus() {
   w["ssid"] = g.cfg.wifiSsid;
   w["ip"] = g.ip;
   w["rssi"] = g.rssi;
+  w["rssiAvg"] = lroundf(g.rssiAvg);
+  w["txQdBm"] = static_cast<int>(WiFi.getTxPower());
   w["ap"] = g.apActive;
   w["apSsid"] = g.apSsid;
   JsonArray errs = d["errors"].to<JsonArray>();

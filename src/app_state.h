@@ -63,6 +63,7 @@ struct AppState {
   uint8_t lcdGlyphs[8][8] = {};
   uint8_t lcdGlyphCount = 0;
   uint8_t lcdRom = 0;
+  float rssiAvg = 0;           // gemittelte WLAN-Stärke
   uint32_t ledStates = 0;      // erfüllte Bedingungen (Bit je LedCond)
   int8_t ledCond = -1;         // aktive Bedingung der LED-Matrix (-1 = keine)
 
