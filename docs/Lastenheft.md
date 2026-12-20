@@ -84,7 +84,7 @@ Bei mehreren verbundenen Stream-Geräten die Systemwerte des Hauptgeräts verwen
 
 ## 5. Anzeige
 
-### 5.1 Standardseite (MUSS)
+### 5.1 Hauptwerte (MUSS; bis 0.9.12 „Standardseite“)
 
 ```
 Sonne:        642 W
@@ -94,6 +94,8 @@ Netzbezug:      0 W
 ```
 
 Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder „liefert“. Werksseitig bleibt diese eine Seite stehen, ohne Durchblättern.
+
+**Seitenfolge (MUSS, ab 0.9.13):** Welche Seiten erscheinen und in welcher Reihenfolge, legt die Person im Webinterface fest (Liste mit Ziehen am Griff und Pfeilen, auch auf dem Handy). Jeder Wert der Großanzeige ist auch als eigene Seite wählbar. Die erste Seite ist die **Startseite** (frei wählbar, nicht der Tipp); dorthin kehrt das Display ohne Durchblättern zurück. Die Seiten sind im Webinterface nummeriert, auf dem LCD nicht. Das Live-Bild nennt Nummer und Namen der gezeigten Seite. Alte Einstellungen (angehakte Seiten) werden übernommen.
 
 ### 5.2 Weitere Seiten, einzeln zuschaltbar
 

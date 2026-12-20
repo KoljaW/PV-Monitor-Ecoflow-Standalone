@@ -72,6 +72,25 @@ neu. Die Selbstabschaltung zählt ab der letzten Änderung.
    (`esp32c3_demo`) startet sie bei jedem Einschalten (ohne Selbstabschaltung), damit Phase 1 ohne Konto Werte zeigt.
 7. Die Simulation sendet **nichts** an EcoFlow oder den Shelly.
 
+## Verlauf während der Simulation
+
+Die Simulation zeichnet eine **eigene Tageskurve** auf (nur im Arbeitsspeicher, ca. 3 KB, nur solange sie läuft). Unter
+**Verlauf → Heute** sehen Sie während der Simulation diese Kurve mit dem Hinweis „Simulierte Kurve“ (ab 0.9.13) und können
+sie auch als CSV laden (Dateiname endet auf `-simuliert`). Beim Beenden wird sie verworfen, und „Heute“ zeigt wieder die
+echte Aufzeichnung (mit einer Lücke für die Zeit der Simulation). Frühere Tage, Monate und Jahre bleiben immer echt.
+
+## Was die Simulation an Speicher kostet (gemessen 0.9.13)
+
+| Speicher | Kosten | Bemerkung |
+|---|---|---|
+| Programmspeicher (Flash) | ca. 8 KB | 0,5 % der Firmware (Rechenmodell ca. 5,2 KB, Quelle ca. 2,8 KB) |
+| Arbeitsspeicher, Simulation aus | unter 0,1 KB | nur Zustandsfelder |
+| Arbeitsspeicher, Simulation läuft | ca. 4 KB Stapel der Aufgabe `sim` + ca. 3 KB Kurve | wird beim Beenden zurückgegeben |
+| Rechenzeit | ein kurzer Rechenschritt je Sekunde | nur solange sie läuft |
+
+Eine eigene Firmware ohne Simulation würde nur ca. 8 KB Programmspeicher sparen und im Normalbetrieb keinen
+Arbeitsspeicher. Das lohnt den Aufwand (zweite Firmware, zweite Prüfung) nicht – die Simulation bleibt drin.
+
 ## Technik
 
 | Teil | Datei |

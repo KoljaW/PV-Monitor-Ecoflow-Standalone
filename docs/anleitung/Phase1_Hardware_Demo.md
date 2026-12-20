@@ -276,7 +276,7 @@ in die [Protokollvorlage](Protokollvorlage.md).
 
 | Aktion | Erwartet |
 |---|---|
-| Taster **kurz** drücken | Die Anzeige springt zur nächsten Seite. Werksseitig ist nur die Standardseite eingeschaltet – dann bleibt sie einfach stehen (weitere Seiten schalten Sie in Phase 6 zu). Ist die Anzeige dunkel/aus, weckt der kurze Druck sie nur für 30 s auf. |
+| Taster **kurz** drücken | Die Anzeige springt zur nächsten Seite. Werksseitig ist nur die Seite „Hauptwerte“ eingestellt – dann bleibt sie einfach stehen (weitere Seiten schalten Sie in Phase 6 zu). Ist die Anzeige dunkel/aus, weckt der kurze Druck sie nur für 30 s auf. |
 | Taster **5 s halten** | Ab 5 s erscheint: „Jetzt loslassen: Einrichtung öffnen / Weiter halten: Werkseinst. in 10“ mit Countdown. |
 | … dann **loslassen** (vor 15 s) | Die Hotspot-Daten erscheinen für 10 Minuten (kurzer Druck kehrt zurück). Im Monitor: `Taster 5 s: Einrichtungs-Hotspot geöffnet`. |
 | Taster **15 s halten** | „Werkseinstellungen werden geladen“ → Neustart. Im Demo-Build danach wieder simulierte Werte. *(Nur einmal testen.)* |

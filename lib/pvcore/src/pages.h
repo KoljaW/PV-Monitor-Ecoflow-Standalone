@@ -103,6 +103,16 @@ class BigCycler {
 };
 
 // Seitenfolge ---------------------------------------------------------------
+// Eine Seite in der Folge ist ein „Platz-Code“: 0–4 = PageId Main … Info (2 = Großanzeige im Wechsel),
+// 16 + BigField = Großanzeige mit genau einem Wert. Die erste Seite der Folge ist die Startseite.
+constexpr uint8_t kSlotBig0 = 16;
+constexpr int kPageSlots = 5 + kBigFields;  // jede Seite höchstens einmal
+inline bool slotValid(uint8_t c) { return c < 5 || (c >= kSlotBig0 && c < kSlotBig0 + kBigFields); }
+inline PageId slotPage(uint8_t c) { return c >= kSlotBig0 ? PageId::Big : static_cast<PageId>(c); }
+inline int slotBig(uint8_t c) { return c >= kSlotBig0 ? c - kSlotBig0 : -1; }
+constexpr uint8_t kSlotTip = static_cast<uint8_t>(PageId::Tip);
+// Folge bereinigen: ungültige und doppelte raus, nie leer, Tipp nie Startseite. Gibt die neue Länge zurück.
+int normalizePageOrder(uint8_t* order, int n);
 struct PageTiming {
   uint16_t msgOnS = 5;          // Vollbildmeldung so lange zeigen ...
   uint16_t msgOffS = 5;         // ... dann so lange die Werte
@@ -113,26 +123,34 @@ struct PageTiming {
 class PageRotator {
  public:
   void setTiming(const PageTiming& t) { tm_ = t; }
-  // enabledMask: Bit je PageId (Main immer an); autoRotateS = 0 -> kein Durchblättern
-  void configure(uint8_t enabledMask, uint16_t autoRotateS);
+  // order: Seitenfolge (Platz-Codes, erste = Startseite); autoRotateS = 0 -> kein Durchblättern
+  void configure(const uint8_t* order, int n, uint16_t autoRotateS);
+  // Seiten, die gerade nichts zu sagen haben (Bit je Platz-Code, z. B. „Sonne groß“ nachts): beim Blättern überspringen
+  void setIdle(uint32_t idleMask) { idle_ = idleMask; }
   // Ein Takt; liefert die aktuelle Seite. msgActive: Meldung gerade nötig
   PageId tick(float dtS, bool tipActive, ErrorCode msg);
   void next(bool tipActive);  // kurzer Tastendruck
   // Blättern aus dem Webinterface: dir = +1/-1; all = auch ausgeschaltete Seiten (Vorschau)
   void step(int dir, bool tipActive, bool all);
-  PageId current() const { return cur_; }
+  uint8_t current() const { return cur_; }  // Platz-Code
+  PageId currentPage() const { return slotPage(cur_); }
+  int position() const { return indexOf(cur_); }  // 0-basiert, -1 = Vorschau (nicht in der Folge)
   // Automatik nach manuellem Blättern wieder aufnehmen (Knopf „Weiter“ im Webinterface)
   void resume();
   // Pause nach manuellem Blättern: -1 = keine, -2 = angehalten bis resume(), sonst Restsekunden
   int holdLeftS() const;
-  void toMain() { cur_ = PageId::Main; t_ = 0; }
 
  private:
-  bool enabled(PageId p, bool tipActive) const;
+  int indexOf(uint8_t c) const;
+  bool usable(uint8_t c, bool tipActive) const;  // in der Folge und gerade sinnvoll
+  void go(int dir, bool tipActive, bool all);
   PageTiming tm_;
-  uint8_t mask_ = 1;
+  uint8_t order_[kPageSlots] = {0};
+  int n_ = 1;
+  uint32_t idle_ = 0;
   uint16_t rotS_ = 0;
-  PageId cur_ = PageId::Main;
+  uint8_t cur_ = 0;
+  bool configured_ = false;
   float t_ = 0, msgT_ = 0;
   uint32_t manualHoldS_ = 0;
   float manualT_ = 0;

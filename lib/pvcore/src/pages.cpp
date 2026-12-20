@@ -618,29 +618,77 @@ void renderPage(PageId id, const UiContext& c, LcdScreen& s) {
 }
 
 // --- Seitenfolge -------------------------------------------------------------
-void PageRotator::configure(uint8_t mask, uint16_t rotS) {
-  mask_ = static_cast<uint8_t>(mask | 1);
-  rotS_ = rotS;
-  if (!enabled(cur_, true)) cur_ = PageId::Main;
+int normalizePageOrder(uint8_t* order, int n) {
+  uint8_t out[kPageSlots];
+  int m = 0;
+  for (int i = 0; i < n && m < kPageSlots; ++i) {
+    uint8_t c = order[i];
+    if (!slotValid(c)) continue;
+    bool dup = false;
+    for (int j = 0; j < m; ++j) dup = dup || out[j] == c;
+    if (!dup) out[m++] = c;
+  }
+  if (m == 0) out[m++] = 0;
+  if (out[0] == kSlotTip) {  // Tipp erscheint nur bei Überschuss: nie Startseite
+    if (m == 1) {
+      out[1] = kSlotTip;
+      out[0] = 0;
+      m = 2;
+    } else {
+      out[0] = out[1];
+      out[1] = kSlotTip;
+    }
+  }
+  for (int i = 0; i < m; ++i) order[i] = out[i];
+  return m;
 }
 
-bool PageRotator::enabled(PageId p, bool tipActive) const {
-  int i = static_cast<int>(p);
-  if (i >= static_cast<int>(PageId::Message)) return false;
-  if (!(mask_ & (1u << i))) return false;
-  if (p == PageId::Tip && !tipActive) return false;
+void PageRotator::configure(const uint8_t* order, int n, uint16_t rotS) {
+  uint8_t tmp[kPageSlots];
+  if (n > kPageSlots) n = kPageSlots;
+  if (n < 0) n = 0;
+  for (int i = 0; i < n; ++i) tmp[i] = order[i];
+  n_ = normalizePageOrder(tmp, n);
+  for (int i = 0; i < n_; ++i) order_[i] = tmp[i];
+  rotS_ = rotS;
+  if (!configured_ || (indexOf(cur_) < 0 && !preview_)) cur_ = order_[0];  // beim Start: Startseite
+  configured_ = true;
+}
+
+int PageRotator::indexOf(uint8_t c) const {
+  for (int i = 0; i < n_; ++i)
+    if (order_[i] == c) return i;
+  return -1;
+}
+
+bool PageRotator::usable(uint8_t c, bool tipActive) const {
+  if (indexOf(c) < 0) return false;
+  if (c == kSlotTip && !tipActive) return false;
+  if (c != order_[0] && c < 32 && (idle_ & (1u << c))) return false;  // Startseite nie überspringen
   return true;
 }
 
-void PageRotator::step(int dir, bool tipActive, bool all) {
-  int n = static_cast<int>(PageId::Message);
-  for (int k = 1; k <= n; ++k) {
-    int i = ((static_cast<int>(cur_) + (dir < 0 ? -k : k)) % n + n) % n;
-    PageId p = static_cast<PageId>(i);
-    bool ok = enabled(p, tipActive) || (all && (p != PageId::Tip || tipActive));
+void PageRotator::go(int dir, bool tipActive, bool all) {
+  // Katalog: erst die Folge, bei „all“ danach alle übrigen Seiten (Vorschau)
+  uint8_t cat[kPageSlots];
+  int m = 0;
+  for (int i = 0; i < n_; ++i) cat[m++] = order_[i];
+  if (all) {
+    for (int c = 0; c < kSlotBig0 + kBigFields && m < kPageSlots; ++c)
+      if (slotValid(static_cast<uint8_t>(c)) && indexOf(static_cast<uint8_t>(c)) < 0) cat[m++] = static_cast<uint8_t>(c);
+  }
+  int at = -1;
+  for (int i = 0; i < m; ++i)
+    if (cat[i] == cur_) at = i;
+  if (at < 0) at = 0;
+  for (int k = 1; k <= m; ++k) {
+    int i = ((at + (dir < 0 ? -k : k)) % m + m) % m;
+    uint8_t c = cat[i];
+    bool inOrder = indexOf(c) >= 0;
+    bool ok = inOrder ? usable(c, tipActive) : (c != kSlotTip || tipActive);
     if (ok) {
-      preview_ = !enabled(p, tipActive);
-      cur_ = p;
+      preview_ = !inOrder;
+      cur_ = c;
       break;
     }
   }
@@ -649,24 +697,14 @@ void PageRotator::step(int dir, bool tipActive, bool all) {
   manualHoldS_ = 1;
 }
 
-void PageRotator::next(bool tipActive) {
-  preview_ = false;
-  for (int k = 1; k <= 5; ++k) {
-    PageId p = static_cast<PageId>((static_cast<int>(cur_) + k) % 5);
-    if (enabled(p, tipActive)) {
-      cur_ = p;
-      break;
-    }
-  }
-  t_ = 0;
-  manualT_ = 0;
-  manualHoldS_ = 1;
-}
+void PageRotator::step(int dir, bool tipActive, bool all) { go(dir, tipActive, all); }
+
+void PageRotator::next(bool tipActive) { go(+1, tipActive, false); }
 
 void PageRotator::resume() {
   if (!manualHoldS_) return;
   manualHoldS_ = 0;
-  if (preview_ || rotS_ == 0) cur_ = PageId::Main;
+  if (preview_ || rotS_ == 0) cur_ = order_[0];
   preview_ = false;
   t_ = 0;
 }
@@ -680,7 +718,10 @@ int PageRotator::holdLeftS() const {
 
 PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   t_ += dtS;
-  if (!enabled(cur_, tipActive) && !(preview_ && manualHoldS_)) cur_ = PageId::Main;
+  if (!usable(cur_, tipActive) && !(preview_ && manualHoldS_)) {
+    cur_ = order_[0];
+    preview_ = false;
+  }
   if (manualHoldS_) {
     manualT_ += dtS;
     // nach dem letzten Blättern: Automatik wieder aufnehmen (0 = angehalten, bis resume())
@@ -688,9 +729,9 @@ PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   } else if (rotS_ > 0 && t_ >= rotS_) {
     next(tipActive);
     manualHoldS_ = 0;
-  } else if (rotS_ == 0 && enabled(PageId::Tip, tipActive) && t_ >= tm_.tipAltS) {
-    // Ohne Durchblättern erscheint der Tipp trotzdem von selbst: im Wechsel mit der Standardseite
-    cur_ = cur_ == PageId::Tip ? PageId::Main : PageId::Tip;
+  } else if (rotS_ == 0 && usable(kSlotTip, tipActive) && t_ >= tm_.tipAltS) {
+    // Ohne Durchblättern erscheint der Tipp trotzdem von selbst: im Wechsel mit der Startseite
+    cur_ = cur_ == kSlotTip ? order_[0] : kSlotTip;
     t_ = 0;
   }
   if (msg != E_NONE) {
@@ -701,7 +742,7 @@ PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   } else {
     msgT_ = 0;
   }
-  return cur_;
+  return slotPage(cur_);
 }
 
 }  // namespace pv

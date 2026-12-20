@@ -32,6 +32,15 @@ static std::string row(const LcdScreen& s, int r) {
 }
 
 // ----------------------------------------------------------------- Protobuf
+// alte Seitenwahl (Bit je Seite, feste Reihenfolge) als Seitenfolge
+static void configureMask(PageRotator& r, int mask, uint16_t rotS) {
+  uint8_t o[kPageSlots];
+  int n = 0;
+  for (int i = 0; i < 5; ++i)
+    if ((mask | 1) & (1 << i)) o[n++] = static_cast<uint8_t>(i);
+  r.configure(o, n, rotS);
+}
+
 TEST(pb_reader_varint_and_truncation) {
   const uint8_t ok[] = {0x08, 0x96, 0x01, 0x12, 0x02, 'h', 'i'};
   PbReader r(ok, sizeof ok);
@@ -589,28 +598,28 @@ TEST(page_rotator_resumes_after_manual_or_holds) {
   PageTiming t;
   t.manualReturnS = 20;
   r.setTiming(t);
-  r.configure((1 << 0) | (1 << 1) | (1 << 4), 5);
+  configureMask(r, (1 << 0) | (1 << 1) | (1 << 4), 5);
   CHECK(r.holdLeftS() == -1);
   r.step(1, false, false);
-  PageId held = r.current();
+  PageId held = r.currentPage();
   CHECK(r.holdLeftS() == 20);
   for (int i = 0; i < 15; ++i) CHECK(r.tick(1, false, E_NONE) == held);  // pausiert
   CHECK(r.holdLeftS() == 5);
   for (int i = 0; i < 30; ++i) r.tick(1, false, E_NONE);
   CHECK(r.holdLeftS() == -1);  // Automatik läuft wieder
-  PageId a = r.current();
+  PageId a = r.currentPage();
   for (int i = 0; i < 6; ++i) r.tick(1, false, E_NONE);
-  CHECK(r.current() != a);  // blättert wieder
+  CHECK(r.currentPage() != a);  // blättert wieder
   t.manualReturnS = 0;  // anhalten
   r.setTiming(t);
   r.step(1, false, false);
-  held = r.current();
+  held = r.currentPage();
   for (int i = 0; i < 500; ++i) CHECK(r.tick(1, false, E_NONE) == held);
   CHECK(r.holdLeftS() == -2);
   r.resume();
   CHECK(r.holdLeftS() == -1);
   for (int i = 0; i < 6; ++i) r.tick(1, false, E_NONE);
-  CHECK(r.current() != held);
+  CHECK(r.currentPage() != held);
 }
 
 TEST(safe_mode_lcd_explains_itself) {
@@ -761,23 +770,23 @@ TEST(message_priority_and_rotation) {
   CHECK(primaryMessage((1u << E_SHELLY) | (1u << E_CLOUD)) == E_CLOUD);
   CHECK(primaryMessage((1u << E_CLOUD) | (1u << E_WIFI)) == E_WIFI);
   PageRotator r;
-  r.configure(1, 0);  // nur Standardseite
+  configureMask(r, 1, 0);  // nur Standardseite
   CHECK(r.tick(1, false, E_NONE) == PageId::Main);
   r.next(false);
-  CHECK(r.current() == PageId::Main);
-  r.configure((1 << 0) | (1 << 1) | (1 << 4), 0);
+  CHECK(r.currentPage() == PageId::Main);
+  configureMask(r, (1 << 0) | (1 << 1) | (1 << 4), 0);
   r.next(false);
-  CHECK(r.current() == PageId::Today);
+  CHECK(r.currentPage() == PageId::Today);
   r.next(false);
-  CHECK(r.current() == PageId::Info);  // Tipp ohne Überschuss übersprungen
+  CHECK(r.currentPage() == PageId::Info);  // Tipp ohne Überschuss übersprungen
   for (int i = 0; i < 121; ++i) r.tick(1, false, E_NONE);
-  CHECK(r.current() == PageId::Main);  // nach 2 min zurück
+  CHECK(r.currentPage() == PageId::Main);  // nach 2 min zurück
   CHECK(r.tick(1, false, E_WIFI) == PageId::Message);
 }
 
 TEST(page_rotator_tip_shows_without_rotation) {
   PageRotator r;
-  r.configure((1 << 0) | (1 << 3), 0);  // Standardseite + Tipp, kein Durchblättern
+  configureMask(r, (1 << 0) | (1 << 3), 0);  // Standardseite + Tipp, kein Durchblättern
   for (int i = 0; i < 30; ++i) CHECK(r.tick(1, false, E_NONE) == PageId::Main);  // kein Überschuss: nie Tipp
   bool sawTip = false, sawMain = false;
   for (int i = 0; i < 30; ++i) {
@@ -789,7 +798,7 @@ TEST(page_rotator_tip_shows_without_rotation) {
   CHECK(sawMain);  // im Wechsel, nicht dauerhaft
   r.tick(1, true, E_NONE);
   CHECK(r.tick(1, false, E_NONE) == PageId::Main);  // Überschuss vorbei: sofort Standardseite
-  r.configure(1, 0);  // Tipp-Seite nicht eingeschaltet
+  configureMask(r, 1, 0);  // Tipp-Seite nicht eingeschaltet
   for (int i = 0; i < 30; ++i) CHECK(r.tick(1, true, E_NONE) == PageId::Main);
 }
 
@@ -878,7 +887,7 @@ TEST(brightness_user_thresholds_hysteresis_real_values) {
 
 TEST(page_timing_configurable) {
   PageRotator r;
-  r.configure(1, 0);
+  configureMask(r, 1, 0);
   PageTiming t;
   t.msgOnS = 3;
   t.msgOffS = 0;  // nur Meldung
@@ -891,11 +900,11 @@ TEST(page_timing_configurable) {
   CHECK(msgs >= 28 && msgs <= 32);  // 3 von 5 s
   t.manualReturnS = 20;
   r.setTiming(t);
-  r.configure((1 << 0) | (1 << 1), 0);
+  configureMask(r, (1 << 0) | (1 << 1), 0);
   r.next(false);
-  CHECK(r.current() == PageId::Today);
+  CHECK(r.currentPage() == PageId::Today);
   for (int i = 0; i < 21; ++i) r.tick(1, false, E_NONE);
-  CHECK(r.current() == PageId::Main);
+  CHECK(r.currentPage() == PageId::Main);
 }
 
 TEST(settings_new_fields_roundtrip_and_clamp) {
@@ -1368,26 +1377,72 @@ TEST(ldr_assist_extends_dark_range_and_calibrates_pull) {
 
 TEST(page_rotator_web_step_and_preview) {
   PageRotator p;
-  p.configure((1 << 0) | (1 << 1) | (1 << 4), 0);  // Standard, Heute, Info
+  configureMask(p, (1 << 0) | (1 << 1) | (1 << 4), 0);  // Standard, Heute, Info
   p.step(+1, false, false);
-  CHECK(p.current() == PageId::Today);
+  CHECK(p.currentPage() == PageId::Today);
   p.step(-1, false, false);
-  CHECK(p.current() == PageId::Main);
+  CHECK(p.currentPage() == PageId::Main);
   p.step(-1, false, false);
-  CHECK(p.current() == PageId::Info);
-  // Vorschau ausgeschalteter Seiten: Großanzeige ist aus, wird aber gezeigt und bleibt stehen
-  p.step(-1, false, true);  // Info -> (Tipp übersprungen) -> Großanzeige
-  CHECK(p.current() == PageId::Big);
+  CHECK(p.currentPage() == PageId::Info);
+  // Vorschau ausgeschalteter Seiten: nach der Folge kommen alle übrigen (Großanzeige, einzelne Großwerte …)
+  p.step(+1, false, true);  // Info (letzte der Folge) -> Großanzeige im Wechsel (Tipp ohne Überschuss übersprungen)
+  CHECK(p.currentPage() == PageId::Big && p.current() == 2 && p.position() == -1);
   p.tick(1, false, E_NONE);
-  CHECK(p.current() == PageId::Big);
-  // Tipp ohne Überschuss wird auch in der Vorschau übersprungen
+  CHECK(p.current() == 2);  // Vorschau bleibt stehen
   p.step(+1, false, true);
-  CHECK(p.current() == PageId::Info);
-  // nach der Rückkehrzeit wieder Standardseite
+  CHECK(p.current() == kSlotBig0 + 0 && p.currentPage() == PageId::Big);  // Sonne groß
   p.step(-1, false, true);
-  CHECK(p.current() == PageId::Big);
+  p.step(-1, false, true);
+  CHECK(p.currentPage() == PageId::Info);
+  // nach der Rückkehrzeit wieder Startseite
+  p.step(+1, false, true);
   for (int i = 0; i < 130; ++i) p.tick(1, false, E_NONE);
-  CHECK(p.current() == PageId::Main);
+  CHECK(p.currentPage() == PageId::Main);
+}
+
+TEST(page_order_free_with_single_big_values) {
+  // Startseite frei wählbar, einzelne Großwerte als eigene Seiten, Reihenfolge wie gewählt
+  uint8_t o[] = {static_cast<uint8_t>(kSlotBig0 + 3), 1, static_cast<uint8_t>(kSlotBig0 + 0), 0};  // Akku groß, Heute, Sonne groß, Hauptwerte
+  PageRotator r;
+  r.configure(o, 4, 10);
+  r.tick(0.1f, false, E_NONE);
+  CHECK(r.current() == kSlotBig0 + 3 && r.position() == 0);
+  for (int i = 0; i < 10; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() == 1);
+  // Sonne groß ohne Aussage (nachts) wird übersprungen
+  r.setIdle(1u << (kSlotBig0 + 0));
+  for (int i = 0; i < 10; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() == 0 && r.position() == 3);
+  // Startseite wird nie übersprungen, auch wenn sie „ohne Aussage“ ist
+  r.setIdle(1u << (kSlotBig0 + 3));
+  for (int i = 0; i < 10; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() == kSlotBig0 + 3);
+  // ohne Durchblättern: immer die Startseite, nach Blättern von Hand dorthin zurück
+  r.configure(o, 4, 0);
+  r.setIdle(0);
+  r.next(false);
+  CHECK(r.current() == 1);
+  r.resume();
+  CHECK(r.current() == kSlotBig0 + 3);
+  // Bereinigen: doppelte/ungültige raus, Tipp nie Startseite, nie leer
+  uint8_t bad[] = {3, 3, 99, 1, 17, 17};
+  int n = normalizePageOrder(bad, 6);
+  CHECK(n == 3 && bad[0] == 1 && bad[1] == 3 && bad[2] == 17);
+  uint8_t onlyTip[kPageSlots] = {3};
+  CHECK(normalizePageOrder(onlyTip, 1) == 2 && onlyTip[0] == 0 && onlyTip[1] == 3);
+  CHECK(normalizePageOrder(onlyTip, 0) == 1 && onlyTip[0] == 0);
+}
+
+TEST(page_order_migrates_old_pages_mask) {
+  JsonDocument d;
+  deserializeJson(d, R"({"display":{"pagesMask":22}})");  // Heute, Großanzeige, Info (Standard immer)
+  Settings s;
+  settingsFromJson(d.as<JsonObjectConst>(), s, false);
+  CHECK(s.pageCount == 4 && s.pageOrder[0] == 0 && s.pageOrder[1] == 1 && s.pageOrder[2] == 2 && s.pageOrder[3] == 4);
+  JsonDocument e;
+  deserializeJson(e, R"({"display":{"order":[3,20,20,0,250]}})");
+  settingsFromJson(e.as<JsonObjectConst>(), s, false);
+  CHECK(s.pageCount == 3 && s.pageOrder[0] == 20 && s.pageOrder[1] == 3 && s.pageOrder[2] == 0);
 }
 
 TEST(backup_roundtrip_keeps_every_setting) {
@@ -1417,7 +1472,11 @@ TEST(backup_roundtrip_keeps_every_setting) {
   a.calc.schukoInHouse = true;
   a.lcdRom = LcdRom::A02;
   a.lcdAddr = 0x3F;
-  a.pagesMask = 0x17;
+  a.pageCount = 4;
+  a.pageOrder[0] = 16 + 3;  // Akku groß als Startseite
+  a.pageOrder[1] = 0;
+  a.pageOrder[2] = 3;
+  a.pageOrder[3] = 4;
   a.rotateS = 20;
   a.showBattPower = true;
   a.bigMask = 0x1FF;

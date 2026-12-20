@@ -126,6 +126,10 @@ struct AppState {
   volatile bool reqSaveEnergy = false;
   volatile int8_t webPageCmd = 0;  // Blättern aus dem Webinterface: +1 / -1, 2 = Automatik fortsetzen
   int16_t lcdHold = -1;            // Pause nach manuellem Blättern (PageRotator::holdLeftS)
+  uint8_t lcdSlot = 0;             // Platz-Code der Seite in der Folge (pages.h)
+  int8_t lcdPos = 0;               // Nummer in der Folge, 0-basiert; -1 = Vorschau
+  uint8_t lcdPage = 0;             // tatsächlich gezeigte Seite (PageId, auch Sonderseiten)
+  uint8_t lcdBig = 0;              // gezeigter Großwert (BigField), wenn lcdPage = Big
   volatile uint8_t reqDataDelete = 0;  // Daten löschen: Bits kDelCurves | kDelDays | kDelRecent
 
   SimState sim;

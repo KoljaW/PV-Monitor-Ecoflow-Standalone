@@ -152,6 +152,21 @@ header{flex-wrap:wrap}
 @keyframes df{0%{opacity:1}4.8%{opacity:.08}12%{opacity:1}16.8%{opacity:.08}}
 @keyframes pu{0%,100%{opacity:.08}50%{opacity:1}}
 @keyframes hb{0%{opacity:1}8.6%{opacity:.08}17.9%{opacity:.65}26.4%{opacity:.08}}
+.po{list-style:none;margin:8px 0 4px;padding:0;counter-reset:none}
+.po li{display:flex;align-items:center;gap:6px;padding:7px 4px 7px 2px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--card);user-select:none;-webkit-user-select:none}
+.po li.drag{box-shadow:0 8px 24px rgba(0,0,0,.18);border-color:var(--acc);position:relative;z-index:2}
+.po .hd{touch-action:none;cursor:grab;color:var(--mut);font-size:20px;line-height:1;padding:6px 6px;border-radius:8px}
+.po .hd:active{cursor:grabbing}
+.po .no{min-width:26px;height:26px;border-radius:50%;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.po li:first-child .no{background:var(--acc);color:#fff}
+.po .nm{flex:1;min-width:0;line-height:1.25;font-size:16px}
+.po .nm small{display:block;color:var(--mut);font-size:13px}
+.po .ib{border:0;background:transparent;color:var(--mut);font-size:17px;width:30px;height:34px;border-radius:8px;cursor:pointer;flex:none}
+.po .ib:hover{background:var(--bg);color:var(--ink)}
+.po .ib:disabled{opacity:.25;cursor:default}
+.poadd{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.poadd button{font:inherit;font-size:14px;padding:5px 11px;border-radius:999px;border:1px dashed var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+.poadd button::before{content:"+ ";font-weight:700}
 .bigsel{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .bigsel .chk{margin:6px 0;font-size:15px}
 /* Handy: Navigation als Leiste unten (mit dem Daumen erreichbar, alles sichtbar) */
@@ -248,7 +263,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     </svg>
   </div>
   <div class="card"><h2>Display am Gerät</h2><div class="lcdnav"><button id="lcdp" class="hidden" aria-label="Vorige Seite">‹</button><div class="lcd"><canvas id="lcdc" width="404" height="140"></canvas></div><button id="lcdn" class="hidden" aria-label="Nächste Seite">›</button></div>
-    <p class="hint" style="text-align:center"><span id="lcdh">Live-Bild des LCD</span> <button id="lcdgo" class="mini hidden">Weiter blättern</button></p></div>
+    <p class="hint" style="text-align:center;margin-bottom:0" id="lcdpg">Live-Bild des LCD</p><p class="hint hidden" style="text-align:center;margin-top:2px" id="lcdhp"><span id="lcdh"></span> <button id="lcdgo" class="mini">Weiter blättern</button></p></div>
   <div class="card" style="margin-top:16px"><h2>Verbindungen</h2><table id="conn"></table></div>
   <div class="card"><h2>Weitere Werte</h2><table id="more"></table></div>
 </section>
@@ -259,6 +274,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
   <div class="card" id="h-today"><h2>Heute</h2><table id="tdy"></table></div>
   <div class="card" id="h-curve"><h2>Tageskurve</h2>
     <div class="grid2"><div><label for="cdate">Tag</label><select id="cdate"></select></div><div></div></div>
+    <p class="hint hidden" id="csim" style="color:#7c3aed"><b>Simulierte Kurve</b> – nur zum Ausprobieren, sie wird nicht gespeichert. Nach dem Beenden der Simulation erscheint hier wieder die echte Aufzeichnung.</p>
     <div class="chart"><svg id="chart" viewBox="0 0 720 320"></svg></div>
     <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span style="--c:var(--batt)">Akkustand (rechte Skala)</span></div>
     <p class="hint" id="chint"></p>
@@ -555,27 +571,58 @@ const LEDPRE=[['Nur Störungen melden',{0:[5,1],1:[6,2],2:[6,3],3:[6,4]}],
 function ledPreApply(i){const pre=LEDPRE[i][1];LEDC.forEach((c,r)=>{const v=pre[r]||[0,r+1];const x=document.querySelector(`input[name=lp${r}][value="${v[0]}"]`);if(x)x.checked=true;$('#lpr'+r).value=v[1]})}
 function ledPreMatch(rules){return LEDPRE.findIndex(([n,pre])=>rules.every((x,r)=>(pre[r]?pre[r][0]:0)==x[0]))}
 function ledMxRead(){return LEDC.map((c,r)=>{const x=document.querySelector(`input[name=lp${r}]:checked`);return [x?+x.value:0,+$('#lpr'+r).value||r+1]})}
-const PAGES=[['Standardseite (immer an)',0],['Heute (kWh)',1],['Großanzeige',2],['Tipp bei viel Sonne',3],['Info (Uhrzeit, IP, Fehler)',4]];
+// Seiten des Displays: Platz-Code wie in der Firmware (pages.h): 0–4 Seiten, 16+n = Großanzeige mit einem Wert
+const PGN={0:['Hauptwerte','Sonne, Haus, Akku, Netz'],1:['Heute','Tageswerte in kWh'],2:['Großanzeige im Wechsel','die unten gewählten Werte nacheinander'],3:['Tipp bei viel Sonne','erscheint nur bei Überschuss'],4:['Info','Uhrzeit, IP-Adresse, Störungen']};
+BIGF.forEach((n,i)=>PGN[16+i]=['Groß: '+n,'ein Wert in großen Ziffern']);
+const PGALL=[0,1,2,3,4,...BIGF.map((n,i)=>16+i)];
+const pgName=c=>PGN[c]?PGN[c][0]:'Seite '+c;
+const PO={};  // Seitenfolge je Formular
+function poRender(p){const o=PO[p],ul=$('#'+p+'po');if(!ul)return;
+  ul.innerHTML=o.map((c,i)=>`<li data-c="${c}"><span class="hd" aria-hidden="true" title="Ziehen zum Umsortieren">⠿</span><span class="no">${i+1}</span><span class="nm">${esc(pgName(c))}<small>${i==0?'Startseite · ':''}${esc(PGN[c]?PGN[c][1]:'')}</small></span>`+
+    `<button type="button" class="ib" data-m="-1" aria-label="${esc(pgName(c))} nach oben" ${i==0?'disabled':''}>↑</button><button type="button" class="ib" data-m="1" aria-label="${esc(pgName(c))} nach unten" ${i==o.length-1?'disabled':''}>↓</button><button type="button" class="ib" data-m="x" aria-label="${esc(pgName(c))} entfernen" ${o.length<2?'disabled':''}>✕</button></li>`).join('');
+  const add=PGALL.filter(c=>!o.includes(c)),a1=add.filter(c=>c<16),a2=add.filter(c=>c>=16);
+  $('#'+p+'poa').innerHTML=(a1.length?'<div class="hint" style="margin:6px 0 0">Seiten</div><div class="poadd">'+a1.map(c=>`<button type="button" data-c="${c}">${esc(pgName(c))}</button>`).join('')+'</div>':'')+
+    (a2.length?'<div class="hint" style="margin:6px 0 0">Großanzeige mit einem Wert</div><div class="poadd">'+a2.map(c=>`<button type="button" data-c="${c}">${esc(BIGF[c-16])}</button>`).join('')+'</div>':'');
+  $('#'+p+'bigc').classList.toggle('hidden',!o.includes(2))}
+function poBind(p){const ul=$('#'+p+'po');
+  ul.onclick=e=>{const b=e.target.closest('.ib');if(!b)return;const o=PO[p],i=[...ul.children].indexOf(b.closest('li')),m=b.dataset.m;
+    if(m==='x'){if(o.length>1)o.splice(i,1)}else{const j=i+ +m;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]]}
+    if(o[0]===3&&o.length>1){o.splice(0,1);o.splice(1,0,3)}poRender(p)};
+  $('#'+p+'poa').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;PO[p].push(+b.dataset.c);poRender(p)};
+  // Ziehen am Griff (Maus und Finger): das Element wandert mit, beim Loslassen gilt die neue Reihenfolge
+  ul.onpointerdown=e=>{const h=e.target.closest('.hd');if(!h)return;e.preventDefault();const li=h.closest('li');li.classList.add('drag');let y0=e.clientY;
+    const mv=ev=>{const dy=ev.clientY-y0;li.style.transform=`translateY(${dy}px)`;const sib=[...ul.children].filter(x=>x!==li);
+      for(const x of sib){const r=x.getBoundingClientRect(),mid=r.top+r.height/2,me=li.getBoundingClientRect(),c=me.top+me.height/2;
+        if(x.compareDocumentPosition(li)&Node.DOCUMENT_POSITION_FOLLOWING&&c<mid){const t0=li.getBoundingClientRect().top;ul.insertBefore(li,x);y0+=li.getBoundingClientRect().top-t0;li.style.transform=`translateY(${ev.clientY-y0}px)`;break}
+        if(x.compareDocumentPosition(li)&Node.DOCUMENT_POSITION_PRECEDING&&c>mid&&!sib.slice(sib.indexOf(x)+1).some(z=>{const rz=z.getBoundingClientRect();return c>rz.top+rz.height/2})){const t0=li.getBoundingClientRect().top;ul.insertBefore(li,x.nextSibling);y0+=li.getBoundingClientRect().top-t0;li.style.transform=`translateY(${ev.clientY-y0}px)`;break}}};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+      const o=[...ul.children].map(x=>+x.dataset.c);if(o[0]===3&&o.length>1){o.splice(0,1);o.splice(1,0,3)}PO[p]=o;poRender(p)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
 function selVal(el,v,txt){if(![...el.options].some(o=>o.value==v)){const o=document.createElement('option');o.value=v;o.textContent=txt(v);el.insertBefore(o,el.lastElementChild)}el.value=v}
-function dispFormHtml(p){return `<h3>Seiten</h3><p class="hint">Welche Seiten das Display nacheinander zeigt. Die Standardseite ist immer dabei.</p>`+PAGES.map(([n,i])=>`<label class="chk"><input type="checkbox" id="${p}pg${i}" ${i==0?'disabled':''}>${n}</label>`).join('')+`
+function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
+  <p class="hint">Das Display zeigt diese Seiten in dieser Reihenfolge. Nummer 1 ist die <b>Startseite</b>: Hier beginnt das Display, und hierhin kehrt es zurück, wenn nicht automatisch geblättert wird. Zum Umsortieren am Griff ⠿ ziehen oder die Pfeile benutzen. Die Nummern sehen Sie nur hier und am Live-Bild, nicht auf dem Display.</p>
+  <ol class="po" id="${p}po"></ol>
+  <div id="${p}poa"></div>
   <h3>Blättern</h3>
   <label for="${p}rot">Automatisch weiterblättern alle … Sekunden</label><input id="${p}rot" type="number" min="0" max="600">
-  <p class="hint">0 = nicht automatisch blättern, das Display bleibt auf der Standardseite.</p>
+  <p class="hint">0 = nicht automatisch blättern, das Display bleibt auf der Startseite (Nummer 1).</p>
   <label for="${p}mret">Nach dem Blättern von Hand (Taster oder Webinterface)</label><select id="${p}mret"><option value="30">nach 30 Sekunden automatisch weiter</option><option value="60">nach 1 Minute automatisch weiter</option><option value="120">nach 2 Minuten automatisch weiter</option><option value="300">nach 5 Minuten automatisch weiter</option><option value="900">nach 15 Minuten automatisch weiter</option><option value="0">auf der Seite bleiben (anhalten)</option></select>
   <p class="hint">„Anhalten“: Die gewählte Seite bleibt stehen, bis Sie in der Übersicht unter dem Display-Bild „Weiter blättern“ tippen. Kurz auf den Taster drücken blättert weiter von Hand.</p>
-  <h3>Großanzeige</h3><p class="hint">Gewählte Werte erscheinen in großen Ziffern, im Wechsel. Rechts daneben stehen Zusatzinfos (z. B. „heute 12,3 kWh“, „lädt“ oder ein Akkubalken).</p>
+  <h3>Großanzeige</h3><p class="hint">Ein Wert in großen Ziffern, rechts daneben Zusatzinfos (z. B. „heute 12,3 kWh“, „lädt“ oder ein Akkubalken). Jeden Wert können Sie oben als eigene Seite aufnehmen („Groß: …“).</p>
+  <label class="chk"><input type="checkbox" id="${p}bsk">Groß-Werte ohne Aussage überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
+  <div id="${p}bigc"><h3>Großanzeige im Wechsel</h3><p class="hint">Eine einzige Seite, die die hier gewählten Werte nacheinander zeigt – praktisch, wenn die Seitenfolge kurz bleiben soll.</p>
   <div class="bigsel">${BIGF.map((n,i)=>`<label class="chk"><input type="checkbox" id="${p}bf${i}">${n}</label>`).join('')}</div>
   <label for="${p}bcy">Wert wechseln alle … Sekunden</label><input id="${p}bcy" type="number" min="0" max="600">
-  <p class="hint">0 = immer derselbe (erste gewählte) Wert.</p>
-  <label class="chk"><input type="checkbox" id="${p}bsk">Unwichtiges überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
-  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Standardseite zeigen (wenn Platz ist)</label>
+  <p class="hint">0 = immer derselbe (erste gewählte) Wert.</p></div>
+  <h3>Hauptwerte</h3>
+  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Seite „Hauptwerte“ zeigen (wenn Platz ist)</label>
   <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne länger mehr, als im Haus verbraucht wird, zeigt das Display einen Tipp (z. B. „Jetzt Waschmaschine“).</p>
   <div class="grid2"><div><label for="${p}tw">ab Überschuss (W)</label><input id="${p}tw" type="number" min="0"></div>
   <div><label for="${p}tm">seit mindestens (Minuten)</label><input id="${p}tm" type="number" min="0"></div></div>
   <h3>Display-Spiegel in der Übersicht</h3>
   <label class="chk"><input type="checkbox" id="${p}wnav">Pfeile unter dem Display-Bild zum Blättern zeigen</label>
   <label class="chk"><input type="checkbox" id="${p}wwake">Blättern schaltet das Display im Dunkeln kurz ein</label>
-  <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch abgewählte Seiten zeigen (Vorschau)</label>
+  <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch Seiten zeigen, die nicht in der Folge sind (Vorschau)</label>
   <label for="${p}lcol">Farbe des Display-Bilds</label><select id="${p}lcol"><option value="0">Gelbgrün, dunkle Schrift</option><option value="1">Blau, helle Schrift</option><option value="2">Grün, dunkle Schrift</option><option value="3">Bernstein, dunkle Schrift</option><option value="4">Weiß, schwarze Schrift</option></select>
   <p class="hint">Nur für das Bild in der Übersicht – am besten so wählen, wie Ihr Display aussieht. Am Gerät selbst ändert sich nichts.</p>
   <h3>Zeichensatz</h3>
@@ -585,11 +632,11 @@ function dispFormHtml(p){return `<h3>Seiten</h3><p class="hint">Welche Seiten da
   <label for="${p}mon">Meldung zeigen für (Sekunden)</label><input id="${p}mon" type="number" min="1">
   <label for="${p}moff">… danach Werte zeigen für (Sekunden, 0 = nur Meldung)</label><input id="${p}moff" type="number" min="0">
   <p class="hint">Bei einer Störung wechselt das Display zwischen Meldung und Werten, damit beides lesbar bleibt.</p>
-  <label for="${p}talt">Tipp im Wechsel mit der Standardseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3"></details>`}
-function dispFormBind(p){const d=CFG.display;PAGES.forEach(([n,i])=>$('#'+p+'pg'+i).checked=!!(d.pagesMask&(1<<i))||i==0);
+  <label for="${p}talt">Tipp im Wechsel mit der Startseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3"></details>`}
+function dispFormBind(p){const d=CFG.display;PO[p]=(d.order&&d.order.length?d.order:[0]).slice();poRender(p);poBind(p);
   $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
-function dispFormRead(p){let m=1;PAGES.forEach(([n,i])=>{if($('#'+p+'pg'+i).checked)m|=1<<i});
-  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
+function dispFormRead(p){
+  return {order:PO[p].slice(),rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
 
 // ---------- Ablauf
 async function boot(){
@@ -606,7 +653,7 @@ $('#lb').onclick=async()=>{try{await api('/api/login',{method:'POST',body:{passw
 $('#lp').onkeydown=e=>{if(e.key==='Enter')$('#lb').click()};
 
 function go(v){
-  if(v==='logout'){api('/api/logout',{method:'POST'}).finally(()=>location.reload());return}
+  if(v==='logout'){if(!confirm('Wirklich abmelden? Danach ist das Webpasswort nötig, um wieder hineinzukommen.'))return;api('/api/logout',{method:'POST'}).finally(()=>location.reload());return}
   view=v;$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));show(v);scrollTo(0,0);
   stopPoll();
   if(v==='ov'||v==='diag'||v==='set')startPoll(3000);
@@ -661,8 +708,13 @@ function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows||L.rows.length<4)retur
     if(k<8&&L.glyphs[k]){const g=L.glyphs[k],pw=(cw-2)/5,ph=(ch-2)/8;x.fillStyle=fg;for(let yy=0;yy<8;yy++)for(let xx=0;xx<5;xx++)if(g[yy]>>(4-xx)&1)x.fillRect(X+1+xx*pw,Y+1+yy*ph,pw-.6,ph-.6);continue}
     if(k==32)continue;let t=k>=32&&k<127?String.fromCharCode(k):(L.rom==1?String.fromCharCode(k):(A00[k]||'?'));if(k==0x7E&&L.rom==0)t='→';x.fillStyle=fg;x.fillText(t,X+cw/2,Y+ch/2+1)}
   const h=L.hold===undefined?-1:L.hold;
-  $('#lcdh').textContent=h===-1?'Live-Bild des LCD':h===-2?'Automatisches Blättern angehalten':'Automatisches Blättern pausiert – weiter in '+Math.floor(h/60)+':'+String(h%60).padStart(2,'0');
-  $('#lcdgo').classList.toggle('hidden',h===-1)}
+  $('#lcdpg').textContent='Live-Bild des LCD'+(lcdLabel(L)?' – '+lcdLabel(L):'');
+  $('#lcdh').textContent=h===-2?'Automatisches Blättern angehalten':'Automatisches Blättern pausiert – weiter in '+Math.floor(h/60)+':'+String(h%60).padStart(2,'0');
+  $('#lcdhp').classList.toggle('hidden',h===-1)}
+// Name der gerade gezeigten Seite (Nummer wie in Einstellungen → Anzeige)
+const LCDSPEC={5:'Störungsmeldung (im Wechsel mit der Seite)',6:'Einrichtung (Hotspot-Daten)',7:'Taster wird gehalten',8:'Werkseinstellungen',9:'Startbild',10:'Abgesicherter Modus'};
+function lcdLabel(L){if(L.slot===undefined)return '';if(L.page>=5)return LCDSPEC[L.page]||'Sondereinblendung';
+  const n=pgName(L.slot)+(L.slot===2&&BIGF[L.big]?' ('+BIGF[L.big]+')':'');return L.pos>=0?'Seite '+(L.pos+1)+': '+n:'Vorschau: '+n+' (nicht in der Folge)'}
 async function refresh(){
   if(inflight)return;inflight=true;
   try{ST=await api('/api/status',{timeout:8000});connState(true)}catch(e){connState(false);return}finally{inflight=false}
@@ -773,7 +825,7 @@ async function loadDays(y){try{const d=await api('/api/log/days?y='+y);
   $('#ydays').innerHTML=d.days.length?'<tr><th>Tag</th><th>Sonne</th><th>Verbr.</th><th>Bezug</th><th>Einsp.</th><th>Akku min–max</th><th>Spitze Sonne</th></tr>'+d.days.slice().reverse().map(x=>`<tr><td>${dfmt(x.date).slice(0,6)}${x.gap?' *':''}</td><td>${kwh1(x.sunWh)}</td><td>${kwh1(x.houseWh)}</td><td>${kwh1(x.importWh)}</td><td>${kwh1(x.exportWh)}</td><td>${x.socMin<0?'–':x.socMin+'–'+x.socMax+' %'}</td><td>${x.peakSunW} W</td></tr>`).join(''):'<tr><td class="hint">Noch keine abgeschlossenen Tage in diesem Jahr.</td></tr>';
   $('#dcsv').onclick=()=>location.href='/api/log/days?csv=1&y='+y}catch(e){}}
 async function loadCurve(d){const svg=$('#chart');$('#ccsv').onclick=()=>location.href='/api/log/curve?csv=1&d='+d;
-  try{const c=await api('/api/log/curve'+(d?'?d='+d:''));drawCurve(svg,c)}catch(e){svg.innerHTML=''}}
+  try{const c=await api('/api/log/curve'+(d?'?d='+d:''));$('#csim').classList.toggle('hidden',!c.sim);drawCurve(svg,c)}catch(e){svg.innerHTML=''}}
 function drawCurve(svg,c){const W=720,H=320,L=62,R=56,T=14,B=34,pw=W-L-R,ph=H-T-B,n=288;const S=c.s||[];
   let mx=100,mn=0;S.forEach(v=>{if(v){mx=Math.max(mx,v[0],v[1],v[2]);mn=Math.min(mn,v[2])}});mx=Math.ceil(mx/500)*500;mn=mn<0?-Math.ceil(-mn/500)*500:0;
   const X=i=>L+i*pw/(n-1),Y=w=>T+(mx-w)/(mx-mn)*ph,Ys=p=>T+(100-p)/100*ph;let g='';

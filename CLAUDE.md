@@ -72,6 +72,9 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   bekommen eine Sprungleiste (`.jump`, bleibt oben stehen). Vor dem Commit mit Playwright bei 390 px ansehen.
 - Titelleiste: Verbindungs-Lämpchen `#live` (grün/gelb/grau/rot) zeigt, ob live Werte kommen. Display-Spiegel immer
   in voller Helligkeit (nicht die echte Beleuchtung). Sprungleisten nur per Skript scrollen, nie die Adresse ändern.
+- LCD-Seitenfolge (ab 0.9.13): `display.order` mit Platz-Codes aus `pages.h` (0–4 Seiten, 16+BigField einzelne
+  Großwerte), erste = Startseite, `normalizePageOrder` bereinigt. Neue LCD-Seite: Code, Name in `PGN` (`index.html`),
+  Vorschau-Katalog. Nummern nur im Webinterface, nie auf dem LCD.
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und

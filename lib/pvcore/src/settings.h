@@ -54,7 +54,9 @@ struct Settings {
   // Anzeige
   LcdRom lcdRom = LcdRom::A00;
   uint8_t lcdAddr = 0;      // 0 = automatisch suchen
-  uint8_t pagesMask = 1;    // Bit je PageId; werksseitig nur Standardseite
+  // Seitenfolge (ab 0.9.13): Platz-Codes (pages.h), erste = Startseite; werksseitig nur die Hauptwerte
+  uint8_t pageOrder[kPageSlots] = {0};
+  uint8_t pageCount = 1;
   uint16_t rotateS = 0;     // 0 = nicht durchblättern
   bool showBattPower = false;
   BigField bigField = BigField::Sun;  // alt (bis 0.9.1): nur ein Wert

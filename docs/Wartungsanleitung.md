@@ -256,6 +256,13 @@ Ab 0.9.5 bedient der Webserver mehrere Geräte gleichzeitig (Handy und PC). Lang
 3. Wenn doch: vorher Diagnose → **Protokoll herunterladen** und an den Entwickler schicken (zeigt freien Speicher
    und Neustartgründe).
 
+## Welche Seite zeigt das Display gerade?
+
+Übersicht → Display am Gerät: Über dem Bild steht z. B. „Live-Bild des LCD – Seite 3: Groß: Akkustand mit Balken“. Die
+Nummer ist die Position in **Einstellungen → Anzeige → Seiten und Reihenfolge**. „Vorschau“ heißt: eine Seite, die nicht
+in der Folge steht, wurde mit den Pfeilen zur Ansicht geholt. Bei Störungen wechselt das Display zwischen
+„Störungsmeldung“ und der Seite.
+
 ## Display blättert nicht mehr von selbst
 
 Nach dem Blättern von Hand (Taster oder Pfeile im Webinterface) hält das Display kurz an. Wie lange, steht unter

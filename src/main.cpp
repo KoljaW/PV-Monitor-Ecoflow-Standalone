@@ -435,7 +435,8 @@ static void uiTask(void*) {
   bool factoryPending = false, holding = false;
   uint32_t seenGen = UINT32_MAX;
   static pv::Settings cfg;  // 1 KB: nicht auf dem Stapel (der ui-Stapel war in 0.9.8 bis auf 0,7 KB ausgeschöpft)
-  uint8_t lastMask = 0;
+  uint8_t lastOrder[pv::kPageSlots] = {0};
+  uint8_t lastCount = 0;  // 0 = noch nie eingestellt
   uint16_t lastRot = 0;
   bool displayWasOn = true;
 
@@ -451,9 +452,10 @@ static void uiTask(void*) {
         screen.setRom(cfg.lcdRom);
       }
     }
-    if (cfg.pagesMask != lastMask || cfg.rotateS != lastRot) {
-      rotator.configure(cfg.pagesMask, cfg.rotateS);
-      lastMask = cfg.pagesMask;
+    if (cfg.pageCount != lastCount || cfg.rotateS != lastRot || memcmp(cfg.pageOrder, lastOrder, sizeof lastOrder) != 0) {
+      rotator.configure(cfg.pageOrder, cfg.pageCount, cfg.rotateS);
+      memcpy(lastOrder, cfg.pageOrder, sizeof lastOrder);
+      lastCount = cfg.pageCount;
       lastRot = cfg.rotateS;
     }
     rotator.setTiming(cfg.pageTiming);  // Zeiten können sich jederzeit ändern
@@ -665,6 +667,14 @@ static void uiTask(void*) {
       }
       ctx.showBattPower = cfg.showBattPower;
       ctx.bigField = bigCycler.tick(dt, cfg.bigMask, cfg.bigCycleS, cfg.bigSkipIdle, ctx);
+      {
+        // einzelne Großwerte ohne Aussage (z. B. Sonne nachts) beim Blättern überspringen
+        uint32_t idle = 0;
+        if (cfg.bigSkipIdle)
+          for (int f = 0; f < pv::kBigFields; ++f)
+            if (!pv::bigFieldUseful(static_cast<pv::BigField>(f), ctx, true)) idle |= 1u << (pv::kSlotBig0 + f);
+        rotator.setIdle(idle);
+      }
       ctx.shellyConfigured = cfg.shellyEnabled;
       ctx.setupStaConnected = staConnected;
       ctx.holdSeconds = button.heldSeconds(now);
@@ -672,13 +682,15 @@ static void uiTask(void*) {
       pv::ErrorCode msg = pv::primaryMessage(ctx.errorMask);
       ctx.message = msg;
       pv::PageId page = rotator.tick(dt, ctx.tipActive, msg);
+      if (page == pv::PageId::Big && pv::slotBig(rotator.current()) >= 0)
+        ctx.bigField = static_cast<pv::BigField>(pv::slotBig(rotator.current()));  // Seite mit genau einem Großwert
       if (safe) page = pv::PageId::SafeMode;
       else if (setupMode && (now < setupShowUntil || (!sim && (!cfg.wifiSsid[0] || apActive)) ||
                              (sim && !cfg.wifiSsid[0] && now < 60000)))
         // Simulation ohne WLAN (Demo-Build): Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten),
         // danach simulierte Werte
         page = pv::PageId::Setup;
-      else if (apActive && page == pv::PageId::Main && msg == pv::E_WIFI)
+      else if (apActive && page != pv::PageId::Message && msg == pv::E_WIFI)
         page = pv::PageId::Setup;  // nach Routertausch: Hotspot-Daten zeigen
       if (holding) page = pv::PageId::HoldCountdown;
       if (factoryPending) page = pv::PageId::FactoryReset;
@@ -691,6 +703,10 @@ static void uiTask(void*) {
         g.lcdGlyphCount = static_cast<uint8_t>(screen.glyphCount());
         for (int i = 0; i < screen.glyphCount(); ++i) memcpy(g.lcdGlyphs[i], screen.glyphPattern(i), 8);
         g.lcdRom = static_cast<uint8_t>(cfg.lcdRom);
+        g.lcdSlot = rotator.current();
+        g.lcdPos = static_cast<int8_t>(rotator.position());
+        g.lcdPage = static_cast<uint8_t>(page);
+        g.lcdBig = static_cast<uint8_t>(ctx.bigField);
       }
       if (!lcd.present()) {
         // Kein LCD gefunden: alle 10 s erneut suchen (z. B. erst später angesteckt), selten melden

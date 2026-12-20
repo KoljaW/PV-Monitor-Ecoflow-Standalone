@@ -93,7 +93,8 @@ void Settings::clampAll() {
   if (static_cast<uint8_t>(shellyGen) > 2) shellyGen = ShellyGenPref::Auto;
   clampv<uint8_t>(led.nightPct, 0, 30);
   if (lcdAddr && !((lcdAddr >= 0x20 && lcdAddr <= 0x27) || (lcdAddr >= 0x38 && lcdAddr <= 0x3F))) lcdAddr = 0;
-  pagesMask &= 0x1F;
+  if (pageCount > kPageSlots) pageCount = kPageSlots;
+  pageCount = static_cast<uint8_t>(normalizePageOrder(pageOrder, pageCount));
   clampv<uint16_t>(nightStartMin, 0, 1439);
   clampv<uint16_t>(nightEndMin, 0, 1439);
   if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
@@ -106,7 +107,6 @@ void Settings::clampAll() {
   if (bigCycleS > 0 && bigCycleS < 3) bigCycleS = 3;
   if (static_cast<uint8_t>(lcdRom) > 1) lcdRom = LcdRom::A00;
   if (lcdColor > 4) lcdColor = 0;
-  pagesMask |= 1;
   // Hostname: nur a-z, 0-9 und '-' (mDNS)
   for (char* p = hostname; *p; ++p) {
     if (*p >= 'A' && *p <= 'Z') *p = static_cast<char>(*p + 32);
@@ -162,7 +162,8 @@ void settingsToJson(const Settings& s, JsonObject o) {
   JsonObject d = o["display"].to<JsonObject>();
   d["rom"] = static_cast<int>(s.lcdRom);
   d["addr"] = s.lcdAddr;
-  d["pagesMask"] = s.pagesMask;
+  JsonArray po = d["order"].to<JsonArray>();
+  for (int i = 0; i < s.pageCount && i < kPageSlots; ++i) po.add(s.pageOrder[i]);
   d["rotateS"] = s.rotateS;
   d["showBattPower"] = s.showBattPower;
   d["bigField"] = static_cast<int>(s.bigField);
@@ -326,7 +327,22 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
   if (!d.isNull()) {
     setEnum(d["rom"], s.lcdRom);
     setNum(d["addr"], s.lcdAddr);
-    setNum(d["pagesMask"], s.pagesMask);
+    if (d["order"].is<JsonArrayConst>()) {
+      int n = 0;
+      for (JsonVariantConst v : d["order"].as<JsonArrayConst>()) {
+        if (n >= kPageSlots) break;
+        if (v.is<int>()) {
+          int c = v.as<int>();
+          if (c >= 0 && c < 256) s.pageOrder[n++] = static_cast<uint8_t>(c);
+        }
+      }
+      s.pageCount = static_cast<uint8_t>(n);
+    } else if (d["pagesMask"].is<int>()) {  // alte Einstellung (bis 0.9.12): Bit je Seite, Reihenfolge fest
+      int m = d["pagesMask"].as<int>() | 1, n = 0;
+      for (int i = 0; i < 5; ++i)
+        if (m & (1 << i)) s.pageOrder[n++] = static_cast<uint8_t>(i);
+      s.pageCount = static_cast<uint8_t>(n);
+    }
     setNum(d["rotateS"], s.rotateS);
     setBool(d["showBattPower"], s.showBattPower);
     setEnum(d["bigField"], s.bigField);

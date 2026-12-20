@@ -22,7 +22,7 @@ Ziel: unter 10 Minuten. Vorher zu Hause erledigen: Firmware flashen, EcoFlow-Zug
 5. EcoFlow: Zugang wählen, Daten + Seriennummer → „Speichern und testen“. Es müssen echte Werte erscheinen;
    mit der EcoFlow-App vergleichen.
 6. Shelly: „Im Netz suchen“ oder IP eintragen → „Testen“ → Speichern. Oder überspringen.
-7. Anzeige wählen (werksseitig nur die Standardseite) → Fertig.
+7. Anzeige wählen (werksseitig nur die Seite „Hauptwerte“; Seiten und Reihenfolge frei wählbar) → Fertig.
 
 ## 2. Prüfen am Shelly 3EM (Lastenheft 4.2)
 

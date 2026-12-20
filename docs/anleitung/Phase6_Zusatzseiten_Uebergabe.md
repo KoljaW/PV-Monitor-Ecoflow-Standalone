@@ -8,28 +8,38 @@ Dauerlauf (Phase 5, Teil I) erledigen, die Übergabe (Teil E) erst danach.
 
 ---
 
-## Teil A: Zusatzseiten einschalten
+## Teil A: Seiten und Reihenfolge festlegen
 
-Werksseitig zeigt das LCD **nur die Standardseite** (Sonne, Haus, Akku, Netz) – so ist es für ältere Nutzer am
-einfachsten. Weitere Seiten können zugeschaltet werden:
+Werksseitig zeigt das LCD **nur die Seite „Hauptwerte“** (Sonne, Haus, Akku, Netz) – so ist es für ältere Nutzer am
+einfachsten. Ab 0.9.13 stellen Sie selbst zusammen, **welche** Seiten erscheinen und in **welcher Reihenfolge**:
 
 | Seite | Inhalt | Empfehlung |
 |---|---|---|
-| Heute (kWh) | Sonne heute, Verbrauch, Bezug, Einspeisung des laufenden Tages | sinnvoll, wenn die Nutzer sich für den Tag interessieren |
-| Großanzeige | Werte in großen Ziffern über alle 4 Zeilen, rechts daneben Zusatzinfos; mehrere Werte im Wechsel | für schlechte Augen / großen Abstand |
+| Hauptwerte | Sonne, Haus, Akku, Netz | die übliche Startseite |
+| Heute | Sonne heute, Verbrauch, Bezug, Einspeisung des laufenden Tages (kWh) | sinnvoll, wenn die Nutzer sich für den Tag interessieren |
+| Großanzeige im Wechsel | eine Seite, die mehrere Werte nacheinander in großen Ziffern zeigt | für schlechte Augen, wenn die Folge kurz bleiben soll |
+| Groß: … (z. B. „Groß: Akkustand mit Balken“) | genau **ein** Wert in großen Ziffern als eigene Seite | gezielt die wichtigsten Werte groß |
 | Tipp bei viel Sonne | „Viel Sonne! Jetzt waschen oder spülen lohnt sich.“ – erscheint **nur** bei Überschuss | sehr empfehlenswert |
 | Info | Uhrzeit, Datum, IP, WLAN-Stärke, Version, Fehlercodes | für Fernhilfe; muss nicht im Wechsel laufen |
 
-1. Webinterface → **Einstellungen → Anzeige**.
-2. Gewünschte Seiten anhaken.
+1. Webinterface → **Einstellungen → Anzeige → Seiten und Reihenfolge**.
+2. Die Liste zeigt die Seiten **nummeriert** in der Reihenfolge, in der das Display sie zeigt.
+   * **Nummer 1 ist die Startseite** (grüne Nummer): Hier beginnt das Display, und hierhin kehrt es zurück, wenn
+     nicht automatisch geblättert wird. Das kann jede Seite sein, z. B. „Groß: Akkustand mit Balken“. Nur der Tipp
+     kann nicht Startseite sein, weil er nur bei Überschuss erscheint.
+   * **Hinzufügen:** unter der Liste auf eine Seite tippen (z. B. „+ Heute“ oder bei „Großanzeige mit einem Wert“
+     auf „+ Uhrzeit“).
+   * **Reihenfolge ändern:** am Griff ⠿ links ziehen (Maus oder Finger) oder mit den Pfeilen ↑ ↓.
+   * **Entfernen:** ✕ rechts. Eine Seite bleibt immer übrig.
+   * Die Nummern stehen nur im Webinterface (und am Live-Bild in der Übersicht), **nicht** auf dem Display.
 3. **Automatisch weiterblättern alle … Sekunden:**
-   * `0` = nicht blättern; der Nutzer wechselt die Seite mit **kurzem Tastendruck**, nach einiger Zeit kehrt die
-     Anzeige zur Standardseite zurück.
-   * z. B. `10` = alle 10 s die nächste Seite.
-   > Empfehlung für ältere Nutzer: **0** (ruhige Anzeige) und nur die Tipp-Seite zuschalten. Der Tipp erscheint
-   > dann bei Überschuss **von selbst**, im Wechsel mit der Standardseite (je 10 s), und verschwindet, wenn der
-   > Überschuss vorbei ist.
-4. **Großanzeige** (falls eingeschaltet): Werte anhaken, die im Wechsel erscheinen sollen:
+   * `0` = nicht blättern; das Display zeigt die Startseite. Der Nutzer wechselt mit **kurzem Tastendruck**, nach der
+     Zeit unter „Nach dem Blättern von Hand“ kehrt die Anzeige zur Startseite zurück.
+   * z. B. `10` = alle 10 s die nächste Seite der Liste.
+   > Empfehlung für ältere Nutzer: **0** (ruhige Anzeige), Hauptwerte als Startseite und dazu nur der Tipp. Der Tipp
+   > erscheint dann bei Überschuss **von selbst**, im Wechsel mit der Startseite (je 10 s), und verschwindet, wenn
+   > der Überschuss vorbei ist.
+4. **Großanzeige:** Was rechts neben der großen Zahl steht:
 
    | Wert | rechts daneben |
    |---|---|
@@ -42,21 +52,28 @@ einfachsten. Weitere Seiten können zugeschaltet werden:
    | Sonne/Verbrauch/Bezug/Einspeisung heute | Tageswerte in kWh |
    | Autarkie heute | Anteil des Verbrauchs ohne Netzbezug, mit Balken |
 
-   **Wechsel alle … Sekunden** (Standard 8) und **Unwichtiges überspringen** (Standard an: Sonne nachts, ruhender
-   Akku, kein Überschuss werden ausgelassen). Werkseinstellung: Sonne, Haus, Akkustand.
-   > Was das LCD gerade zeigt, sieht man live unter **Übersicht → Display am Gerät**.
-5. **Akkuleistung auf der Standardseite (wenn Platz):** zeigt z. B. „Akku: 87% lädt 210W“ statt „Akku: 87 % lädt“.
+   **Groß-Werte ohne Aussage überspringen** (Standard an): Sonne nachts, ruhender Akku oder kein Überschuss werden
+   beim Blättern ausgelassen – das gilt für die einzelnen „Groß: …“-Seiten und für die Großanzeige im Wechsel. Die
+   Startseite wird nie übersprungen.
+   Nur wenn „Großanzeige im Wechsel“ in der Liste steht, erscheinen darunter ihre Werte und **Wert wechseln alle …
+   Sekunden** (Standard 8). Werkseinstellung: Sonne, Haus, Akkustand.
+   > Was das LCD gerade zeigt, sieht man live unter **Übersicht → Display am Gerät**, mit Nummer und Name der Seite
+   > (z. B. „Live-Bild des LCD – Seite 2: Heute“).
+5. **Akkuleistung auf der Seite „Hauptwerte“ (wenn Platz):** zeigt z. B. „Akku: 87% lädt 210W“ statt „Akku: 87 % lädt“.
    Wird bei großen Zahlen automatisch weggelassen.
-6. **Tipp ab Überschuss (W)** (Standard 400 W) und **Tipp nach … Minuten Überschuss** (Standard 10): Der Tipp erscheint erst, wenn
-   der Überschuss so lange anhält – das verhindert, dass er bei jeder Wolke kommt und geht.
+6. **Tipp bei viel Sonne:** **ab Überschuss (W)** (Standard 400 W) und **seit mindestens (Minuten)** (Standard 10):
+   Der Tipp erscheint erst, wenn der Überschuss so lange anhält – das verhindert, dass er bei jeder Wolke kommt und geht.
 7. **Speichern**.
+
+Einstellungen aus älteren Versionen werden übernommen: Die früher angehakten Seiten stehen in der alten Reihenfolge in
+der Liste, die frühere „Standardseite“ heißt jetzt „Hauptwerte“ und ist Nummer 1.
 
 **Prüfen:**
 
-- [ ] Kurzer Tastendruck wechselt durch die eingeschalteten Seiten.
+- [ ] Kurzer Tastendruck wechselt durch die Seiten der Liste, in der eingestellten Reihenfolge.
 - [ ] Großanzeige ist aus 2–3 m Entfernung lesbar.
 - [ ] Tipp-Seite: Zum Testen kurz **Tipp ab Überschuss** auf `50` und „Tipp nach … Minuten“ auf `1` stellen, bei Sonne
-      warten → Tipp erscheint im Wechsel mit der Standardseite. Danach **zurückstellen**!
+      warten → Tipp erscheint im Wechsel mit der Startseite. Danach **zurückstellen**!
 - [ ] Info-Seite zeigt Uhrzeit und „Fehler: keine“.
 
 ### Weiße Status-LED festlegen

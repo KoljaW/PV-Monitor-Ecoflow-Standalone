@@ -692,6 +692,10 @@ void handleStatus() {
   JsonObject lc = d["lcd"].to<JsonObject>();
   lc["rom"] = g.lcdRom;
   lc["hold"] = g.lcdHold;  // Pause nach Blättern: -1 keine, -2 angehalten, sonst Sekunden
+  lc["slot"] = g.lcdSlot;  // Seite in der Folge (Platz-Code)
+  lc["pos"] = g.lcdPos;    // Nummer in der Folge (0-basiert, -1 = Vorschau)
+  lc["page"] = g.lcdPage;  // tatsächlich gezeigt (auch Meldung, Einrichtung …)
+  lc["big"] = g.lcdBig;
   // Zeilen und Sonderzeichen als Hex-Text (eine Zeichenkette statt 20 bzw. 8 Zahlen: spart ca. 2 KB je Abfrage)
   static const char kHex[] = "0123456789abcdef";
   JsonArray rows = lc["rows"].to<JsonArray>();
@@ -1143,25 +1147,28 @@ void handleLogCurve() {
   pv::CurveSample* buf = hold.get();
   uint32_t date = argU("d", 0);
   int n = 0;
+  bool sim = false;  // Kurve der laufenden Simulation (nur im Arbeitsspeicher, nach dem Beenden weg)
   {
     StateLock l;
     if (!date) date = g.curveDate;
     if (date && date == g.curveDate) {
       memcpy(buf, g.curveToday, sizeof(pv::CurveSample) * pv::kCurveSlots);
       n = g.curveLast + 1;
+      sim = g.curveSim;
     }
   }
   if (!n && date) n = dlog::loadCurve(date, buf);
   bool csv = hasArg("csv");
   if (csv) {
     char fn[40];
-    snprintf(fn, sizeof fn, "pv-monitor-kurve-%lu.csv", static_cast<unsigned long>(date));
+    snprintf(fn, sizeof fn, "pv-monitor-kurve-%lu%s.csv", static_cast<unsigned long>(date), sim ? "-simuliert" : "");
     chunk.begin("text/csv; charset=utf-8", fn);
     chunk.add("Uhrzeit;Sonne W;Haus W;Netz W (+Bezug);Akku W (+lädt);Akkustand %\n");
   } else {
     chunk.begin("application/json");
-    char h[64];
-    snprintf(h, sizeof h, "{\"date\":%lu,\"slotMin\":%d,\"s\":[", static_cast<unsigned long>(date), pv::kCurveSlotMin);
+    char h[80];
+    snprintf(h, sizeof h, "{\"date\":%lu,\"slotMin\":%d,\"sim\":%s,\"s\":[", static_cast<unsigned long>(date),
+             pv::kCurveSlotMin, sim ? "true" : "false");
     chunk.add(h);
   }
   for (int i = 0; i < n && chunk.ok(); ++i) {
