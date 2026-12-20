@@ -56,6 +56,10 @@ struct AppState {
   bool ldrFault = false;
   uint32_t errorMask = 0;
   float ldrMv = -1;
+  float ldrMvAssist = -1;      // mit internem Pull-Widerstand (Dunkelbereich erweitern)
+  float ldrPullR = 0;          // nachgemessener interner Widerstand
+  int8_t ldrAssistState = 0;   // 0 unbekannt, 1 wirkt, 2 wirkt nicht
+  bool ldrAssistUsed = false, ldrSaturated = false;
   uint8_t ledPct = 0;          // aktuelle Helligkeit der Status-LED
   bool ledLit = false;         // gewählte Anzeige ist gerade "an"
   uint64_t ledTestUntil = 0;   // "LED testen" im Webinterface
@@ -91,6 +95,7 @@ struct AppState {
   volatile bool reqShellyReconnect = false;
   volatile bool reqWifiReconnect = false;
   volatile bool reqSaveEnergy = false;
+  volatile int8_t webPageCmd = 0;  // Blättern aus dem Webinterface: +1 / -1
 
   // Lebenszeichen (für Überwachung)
   volatile uint64_t hbUi = 0, hbNet = 0, hbEf = 0, hbShelly = 0;

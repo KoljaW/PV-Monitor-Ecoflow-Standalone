@@ -1,12 +1,12 @@
 # Datenhaltung und Flash-Lebensdauer
 
-Ziel: **mindestens 5 Jahre, angestrebt über 10 Jahre** Dauerbetrieb ohne Flash-Verschleiß, mit der vorhandenen
-Hardware (ESP32-C3 Super Mini, 4 MB Flash im Chip). Gleichzeitig sollen Daten aufgezeichnet werden: Tage, Monate,
-Jahre und Tageskurven.
+Ziel (MUSS, Lastenheft S8): **10 Jahre Dauerbetrieb** ohne Flash-Verschleiß, mit der vorhandenen Hardware
+(ESP32-C3 Super Mini, 4 MB Flash im Chip). **Der Speicher wird nie voll, das Gerät läuft immer weiter**, auch wenn
+das Archiv ausfällt. Gleichzeitig werden Daten aufgezeichnet: Tage, Monate, Jahre und Tageskurven.
 
-> Kurz: Ja, das geht. Schreibzugriffe sind gebündelt und begrenzt. Nach 10 Jahren sind auch bei vorsichtiger
-> Rechnung weniger als ein Viertel der zugesicherten Schreibzyklen des Archivbereichs verbraucht. Beim
-> Einstellungsbereich (NVS) ist es ein winziger Bruchteil.
+> Kurz: Ja, das geht. Schreibzugriffe sind gebündelt und je Stunde **und** je Tag begrenzt. Selbst wenn ein
+> Programmfehler dauernd schreiben wollte, hält der Flash rechnerisch noch über 14 Jahre. Im Normalbetrieb ist
+> nach 10 Jahren nur ein Bruchteil der zugesicherten Schreibzyklen verbraucht.
 
 ## Was „Flash 74 %“ bedeutet und was nicht
 
@@ -69,13 +69,15 @@ erst, wenn sie aufgeräumt wird. Der Verschleiß verteilt sich also von selbst a
 
 ### Archiv (LittleFS, 256 KB = 64 Blöcke)
 
-LittleFS verteilt Schreibvorgänge auf freie Blöcke (dynamischer Verschleißausgleich) und ist stromausfallsicher:
-Eine Änderung gilt erst als geschrieben, wenn sie vollständig im Flash steht.
+LittleFS verteilt Schreibvorgänge auf die **freien** Blöcke (dynamischer Verschleißausgleich) und ist
+stromausfallsicher: Eine Änderung gilt erst als geschrieben, wenn sie vollständig im Flash steht. Weil sich der
+Verschleiß nur auf freie Blöcke verteilt, ist **freier Platz zugleich Lebensdauer**. Deshalb hält das Gerät die
+Belegung bei höchstens etwa 75 % (mindestens 16 freie Blöcke, siehe Aufräumregeln).
 
 - Vorsichtig angenommen kostet jedes Anhängen bis zu 3 Blocklöschungen (Daten und Verwaltungsdaten).
-- Kurve 48× pro Tag, dazu Tag und Monat: ≈ **150 Blocklöschungen pro Tag**
-- Verteilt auf etwa 25–40 freie Blöcke: ≈ 4–6 Zyklen je Block und Tag
-- **10 Jahre ≈ 15 000–23 000 Zyklen = 15–23 % von 100 000**
+- Normal: Kurve 48× pro Tag, dazu Tag und Monat ≈ 52 Schreibvorgänge ≈ **höchstens 156 Blocklöschungen pro Tag**.
+- Schlechtester Fall (Archiv dauerhaft zu 75 % voll, nur 16 freie Blöcke): ≈ 10 Zyklen je Block und Tag ≈ 3 600 pro
+  Jahr. **10 Jahre ≈ 36 % von 100 000.** In den ersten Jahren ist viel mehr frei; realistisch sind es 10–20 %.
 
 ### Firmware-Plätze
 
@@ -86,10 +88,13 @@ Ein Update löscht einen Platz einmal. Auch 1000 Updates sind 1 % der Haltbarkei
 Ein Programmfehler, der in einer Schleife schreibt, könnte den Flash in Tagen verschleißen. Deshalb begrenzt eine
 **Schreibbremse** die automatischen Schreibvorgänge:
 
-| Bereich | Normalbetrieb | Grenze | schlimmster Fall bei Dauerfehler |
-|---|---|---|---|
-| NVS | ~4 pro Stunde | 30 pro Stunde | immer noch > 15 Jahre |
-| Archiv | ~2–4 pro Stunde | 12 pro Stunde | immer noch ≈ 8 Jahre |
+| Bereich | Normalbetrieb | Grenze je Stunde | Grenze je Tag | schlimmster Fall bei Dauerfehler |
+|---|---|---|---|---|
+| NVS | ~4 pro Stunde, ~100 pro Tag | 30 | 200 | 200 × 47 Einträge (größter Datensatz) ≈ 75 Seiten/Tag auf 16 Seiten → **≈ 58 Jahre** |
+| Archiv | ~2 pro Stunde, ~52 pro Tag | 12 | 100 | 100 × 3 Löschungen auf 16 freie Blöcke ≈ 19/Tag → **≈ 14 Jahre** |
+
+Die Tagesgrenze ist neu in 0.9.5. Vorher galt nur die Stundengrenze, und im schlimmsten Fall wären es beim Archiv
+nur etwa 5–8 Jahre gewesen.
 
 Was darüber hinausgeht, wird verworfen und einmal protokolliert („Schreibbremse“). Die Zähler stehen im
 Webinterface unter **Verlauf → Datenspeicher** („Schreibvorgänge seit Start … gebremst …“). Steht dort im
@@ -102,14 +107,23 @@ ein schwaches Netzteil, nicht in den Flash.
 
 | Inhalt | Aufbewahrung | Platzbedarf |
 |---|---|---|
-| Tageswerte (Sonne, Verbrauch, Bezug, Einspeisung, Akku geladen/geliefert, Spitzen, Akku min/max, Lücken) | alle Jahre, solange Platz ist (> 10 Jahre) | ~16 KB pro Jahr |
+| Tageswerte (Sonne, Verbrauch, Bezug, Einspeisung, Akku geladen/geliefert, Spitzen, Akku min/max, Lücken) | solange Platz ist, rund 8–9 Jahre; danach wird jeweils das älteste Jahr gelöscht | ~16 KB pro Jahr |
 | Monatssummen (Jahre werden daraus berechnet) | **dauerhaft** | 36 Byte pro Monat |
 | Tageskurve im 5-Minuten-Raster (Sonne, Haus, Netz, Akku-Leistung, Akkustand) | mindestens 7, höchstens 60 Tage, je nach freiem Platz | 4 KB pro Tag |
 
-Aufräumregeln:
-- Ab 70 % Belegung werden die ältesten Tageskurven gelöscht, mindestens 7 Tage bleiben.
-- Erst ab 85 % Belegung wird das älteste Jahr der Tageswerte gelöscht, frühestens nach etwa 12 Jahren. Die
-  Monats- und Jahressummen bleiben erhalten.
+Aufräumregeln (`src/datalog_store.cpp`), damit der Speicher **nie voll** wird:
+- Ab 60 % Belegung werden die ältesten Tageskurven gelöscht, mindestens 7 Tage bleiben.
+- Ab 75 % Belegung wird das älteste Jahr der Tageswerte gelöscht. Die Monats- und Jahressummen bleiben immer
+  erhalten.
+- Vor jedem Schreiben müssen mindestens 24 KB plus der neue Datensatz frei sein. Sonst wird zuerst aufgeräumt,
+  notfalls bis auf eine Kurve. Ist dann immer noch zu wenig frei, wird das Schreiben übersprungen und einmal
+  protokolliert. Das Gerät läuft normal weiter, nur das Archiv pausiert.
+- Lässt sich der Bereich gar nicht einbinden (defekt), wird er einmal neu formatiert. Gelingt auch das nicht, bleibt
+  das Archiv aus und das Gerät läuft ohne.
+
+Wer alle Tageswerte über viele Jahre behalten möchte, lädt **einmal im Jahr die Archivsicherung** herunter
+(Diagnose → „Archiv sichern“, eine Datei). Sie lässt sich auf demselben oder einem Ersatzgerät wieder einspielen.
+Jede Datei darin hat eine Prüfsumme, und nur gültige Archivpfade werden angenommen.
 
 Stromausfall:
 - Tageswerte: höchstens 15 min gehen verloren (NVS, wie bisher).
@@ -120,7 +134,7 @@ Stromausfall:
 
 Diese Regeln stehen auch in `CLAUDE.md` und im Lastenheft (S8, S14–S16):
 
-1. **Nie im festen Takt schreiben, der kürzer als 15 min ist.** Werte im Arbeitsspeicher sammeln und gebündelt
+1. **Nie in einem festen Takt schreiben, der kürzer als 15 min ist.** Werte im Arbeitsspeicher sammeln und gebündelt
    schreiben.
 2. **Nur bei Änderung schreiben:** vorher vergleichen.
 3. **Jeder automatische Schreibvorgang läuft über die Schreibbremse** (`store::` bzw. `dlog::`). Kein direktes
@@ -134,6 +148,11 @@ Diese Regeln stehen auch in `CLAUDE.md` und im Lastenheft (S8, S14–S16):
    (`tools/check_size.py`).
 8. **Partitionstabelle** nur ändern, wenn es nicht anders geht. `nvs` und `otadata` bleiben an ihrer Stelle.
    `board_upload.arduino.boot_app0` muss auf `otadata` zeigen (0x19000).
+9. **Speicher nie voll, Gerät läuft immer:** Neue Dateiarten bekommen eine Obergrenze und eine Aufräumregel. Vor dem
+   Schreiben wird der Freiraum geprüft (`writeOk(bytes)`). Ein Fehler im Archiv darf Anzeige, Messung und
+   Webinterface nie aufhalten.
+10. **Schreibbremse mit Stunden- und Tagesgrenze:** Neue automatische Schreiber werden in die Rechnung oben
+    aufgenommen. Der schlimmste Fall muss über 10 Jahre ergeben.
 
 ## Erkannter und behobener Fehler (Dezember 2026)
 

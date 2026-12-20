@@ -66,15 +66,16 @@ int autarkyPct(float houseWh, float importWh);
 // Normalbetrieb braucht < 10 pro Stunde; die Grenze greift nur bei Fehlern.
 class WriteBudget {
  public:
-  explicit WriteBudget(uint16_t maxPerHour = 60) : max_(maxPerHour) {}
+  // maxPerDay = 0: keine Tagesgrenze. Die Tagesgrenze sichert die Lebensdauer auch bei Dauerfehlern (> 10 Jahre)
+  explicit WriteBudget(uint16_t maxPerHour = 60, uint16_t maxPerDay = 0) : max_(maxPerHour), maxDay_(maxPerDay) {}
   bool allow(uint64_t nowMs);  // zählt mit, wenn erlaubt
   uint32_t total() const { return total_; }
   uint32_t denied() const { return denied_; }
   uint16_t thisHour() const { return n_; }
 
  private:
-  uint16_t max_, n_ = 0;
-  uint64_t hourStart_ = 0;
+  uint16_t max_, maxDay_, n_ = 0, nDay_ = 0;
+  uint64_t hourStart_ = 0, dayStart_ = 0;
   bool started_ = false;
   uint32_t total_ = 0, denied_ = 0;
 };

@@ -4,6 +4,7 @@
 #include <Preferences.h>
 #include <esp_random.h>
 #include <mbedtls/gcm.h>
+#include <nvs.h>
 
 #include <cstring>
 
@@ -20,7 +21,7 @@ constexpr const char* kNsKey = "pvkey";
 constexpr const char* kNsData = "pvdata";
 uint8_t g_key[32];
 bool g_keyOk = false;
-pv::WriteBudget g_budget(30);  // automatische NVS-Schreibvorgänge: normal ca. 4 pro Stunde
+pv::WriteBudget g_budget(30, 200);  // automatische NVS-Schreibvorgänge: normal ca. 4 pro Stunde, ~100 pro Tag
 bool budgetOk() {
   if (g_budget.allow(nowMs())) return true;
   static uint32_t warned = 0;
@@ -224,7 +225,7 @@ bool loadHistory(pv::DayHistory& h) {
       h.count = cnt > pv::DayHistory::kDays ? pv::DayHistory::kDays : cnt;
       for (int i = 0; i < pv::DayHistory::kDays; ++i) {
         h.days[i] = pv::DayTotals();
-        memcpy(&h.days[i], buf + 4 + i * pv::DayTotals::kV1Size, pv::DayTotals::kV1Size);
+        memcpy(static_cast<void*>(&h.days[i]), buf + 4 + i * pv::DayTotals::kV1Size, pv::DayTotals::kV1Size);
       }
       ok = true;
       LOGI("store", "Verlauf (%u Tage) ins neue Format übernommen", static_cast<unsigned>(h.count));
@@ -276,5 +277,13 @@ bool loadLastError(char* out, size_t cap) {
 
 uint32_t nvsWrites() { return g_budget.total(); }
 uint32_t nvsWritesDenied() { return g_budget.denied(); }
+
+bool nvsUsage(uint32_t& used, uint32_t& total) {
+  nvs_stats_t st;
+  if (nvs_get_stats(nullptr, &st) != ESP_OK) return false;
+  used = st.used_entries;
+  total = st.total_entries;
+  return true;
+}
 
 }  // namespace store

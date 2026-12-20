@@ -618,7 +618,25 @@ bool PageRotator::enabled(PageId p, bool tipActive) const {
   return true;
 }
 
+void PageRotator::step(int dir, bool tipActive, bool all) {
+  int n = static_cast<int>(PageId::Message);
+  for (int k = 1; k <= n; ++k) {
+    int i = ((static_cast<int>(cur_) + (dir < 0 ? -k : k)) % n + n) % n;
+    PageId p = static_cast<PageId>(i);
+    bool ok = enabled(p, tipActive) || (all && (p != PageId::Tip || tipActive));
+    if (ok) {
+      preview_ = !enabled(p, tipActive);
+      cur_ = p;
+      break;
+    }
+  }
+  t_ = 0;
+  manualT_ = 0;
+  manualHoldS_ = 1;
+}
+
 void PageRotator::next(bool tipActive) {
+  preview_ = false;
   for (int k = 1; k <= 5; ++k) {
     PageId p = static_cast<PageId>((static_cast<int>(cur_) + k) % 5);
     if (enabled(p, tipActive)) {
@@ -633,11 +651,13 @@ void PageRotator::next(bool tipActive) {
 
 PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   t_ += dtS;
-  if (!enabled(cur_, tipActive)) cur_ = PageId::Main;
+  if (!enabled(cur_, tipActive) && !(preview_ && manualHoldS_)) cur_ = PageId::Main;
   if (manualHoldS_) {
     manualT_ += dtS;
     if (manualT_ > tm_.manualReturnS) {  // nach dem letzten Tastendruck zurück zur Standardseite
       manualHoldS_ = 0;
+      if (preview_) cur_ = PageId::Main;
+      preview_ = false;
       if (rotS_ == 0) cur_ = PageId::Main;
       t_ = 0;
     }

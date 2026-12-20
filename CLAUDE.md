@@ -1,7 +1,7 @@
 # Projektregeln PV Monitor
 
-Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lastenheft.md` (Abschnitt 13) und
-`docs/Datenhaltung.md`.
+Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lastenheft.md` (Abschnitt 13),
+`docs/Datenhaltung.md` (Flash) und `docs/Sicherheit.md` (Sicherheit, Prüfliste).
 
 ## Zusammenarbeit
 - Deutsch, den Auftraggeber mit „Sie“ ansprechen. Schritt-für-Schritt-Anleitungen statt Kurzformeln.
@@ -22,15 +22,24 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Webinterface nur mit Passwort, keine Portfreigabe. Zustimmung der Person zur Passwortspeicherung.
 - Fremden Code oder Protobuf-Definitionen nur nach Lizenzprüfung übernehmen (`NOTICE.md`). Bibliotheken auf feste
   Versionen.
+- Jede ändernde Web-Adresse mit `guard(true)` (Anmeldung, `X-PV`-Kopfzeile, Host-Prüfung). Texte vom Gerät im Browser
+  nur über `esc()`/`textContent`. Prüfliste in `docs/Sicherheit.md` vor jeder Veröffentlichung abhaken.
+- Sicherung: jede neue Einstellung in `settingsToJson`/`settingsFromJson` (ohne Geheimnisse) und im Rundlauftest
+  `backup_roundtrip_keeps_every_setting`; Werte beim Einspielen immer begrenzen (`clampAll`).
 
 ## Hardware ist fertig
-- **Keine Hardware-Änderungen mehr.** Neue Funktionen nur per Software.
+- **Keine Hardware-Änderungen mehr.** Neue Funktionen nur per Software. Ideen für einen späteren Neubau nur in
+  `docs/Hardware_Rev2_Ideen.md` sammeln.
 - Pins (`src/pins.h`): SDA 6, SCL 7, Beleuchtung 4 (PWM), LDR 3 (ADC), Taster 10, BOOT 9 (Ersatz-Taster),
   weiße Status-LED 0 (PWM über NPN). GPIO8/9 nicht für I²C.
 
-## Flash und Langlebigkeit (Ziel ≥ 10 Jahre, mindestens 5)
-- Nie im festen Takt kürzer als 15 min schreiben. Werte im Arbeitsspeicher sammeln und gebündelt schreiben.
+## Flash und Langlebigkeit (MUSS: 10 Jahre Dauerbetrieb, auch im schlimmsten Fall)
+- Nie in einem festen Takt schreiben, der kürzer als 15 min ist. Werte im Arbeitsspeicher sammeln und gebündelt
+  schreiben.
 - Nur bei Änderung schreiben. Jeder automatische Schreibvorgang läuft über die Schreibbremse (`store::`, `dlog::`).
+  Sie hat eine Stunden- und eine Tagesgrenze.
+- **Speicher wird nie voll, das Gerät läuft immer:** feste Reserve, Aufräumregeln, Freiraum vor jedem Schreiben
+  prüfen. Ein Archivfehler darf Anzeige, Messung und Webinterface nie aufhalten.
 - Gespeicherte Strukturen (`DayTotals`, `CurveSample`, `PeriodTotals`, `DayHistory`) nur hinten erweitern. Alte
   Größen beim Laden übernehmen.
 - Flash-Zugriffe, die dauern können, nie in der Anzeige-Aufgabe (`ui`). Dafür gibt es die Aufgabe `log`.
@@ -38,6 +47,24 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Firmware höchstens 90 % eines Firmware-Platzes (`python tools/check_size.py`, CI bricht ab 95 % ab).
 - `partitions.csv`: `nvs` (0x9000) und `otadata` (0x19000) nie verschieben. `board_upload.arduino.boot_app0` muss
   0x19000 sein. Eine neue Tabelle braucht einmal USB-Flashen; das in Anleitung und Antwort sagen.
+
+## Webinterface
+- **Handy zuerst:** Jede Seite ab 360 px Breite voll bedienbar. Navigation auf dem Handy unten; lange Seiten
+  bekommen eine Sprungleiste (`.jump`, bleibt oben stehen). Vor dem Commit mit Playwright bei 390 px ansehen.
+- **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
+- **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
+  - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten und
+    Großanzeige, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
+    LED-Vorlage und -Helligkeit, Webpasswort, Sicherung, Archivsicherung, Update, Neustart, Werkseinstellungen,
+    einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
+  - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Feinzeiten der Anzeige,
+    LED-Matrix und -Schwellen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, ganze Karte „Berechnung“,
+    Demo, Gerätename, Zeitzone, Zeitserver, Vergleichswerte, Zähler, Speicher, dBm und mV.
+  - Jede Experteneinstellung bekommt eine kurze Erklärung (`.hint`).
+- **Webserver** (`esp_http_server`): kein Handler darf lange blockieren. Alles, was über ca. 1 s dauern kann
+  (Netzwerksuche, Tests anderer Geräte), läuft als Auftrag in der Hilfsaufgabe `webjob`; die Seite fragt nach
+  (`job()` in `index.html`). Antworten über ca. 2 KB stückweise (`Chunk`). Abfragen im Browser nacheinander, mit
+  Zeitlimit, Pause bei verdecktem Tab.
 
 ## Vor jedem Commit
 ```bash
@@ -47,7 +74,7 @@ python3 tools/check_size.py
 # Webinterface-JavaScript prüfen (node --check auf den <script>-Teil von web/index.html)
 ```
 - Version in `src/version.h` erhöhen, wenn sich die Firmware ändert.
-- Betroffene Dokumente mitpflegen: Anleitungen (`docs/anleitung/`), Wartungsanleitung, Umsetzung/Abweichungen,
-  README (Testanzahl), bei Hardware-Bezug Schaltplan/Stückliste.
+- Betroffene Dokumente mitpflegen: Lastenheft (bei neuen Anforderungen), Anleitungen (`docs/anleitung/`),
+  Wartungsanleitung, Umsetzung/Abweichungen, Datenhaltung (Speicher), Sicherheit, Architektur, README (Testanzahl).
 - Commit-Nachrichten auf Deutsch. Auf `claude/erste-umsetzung` und `main` pushen, wenn der Auftraggeber das so
   freigegeben hat. CI muss grün sein.

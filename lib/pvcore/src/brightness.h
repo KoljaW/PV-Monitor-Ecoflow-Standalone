@@ -25,7 +25,41 @@ struct BrightnessSettings {
   float ldrR10 = 15000;      // LDR-Widerstand bei 10 Lux (GL5528 typ. 10-20 kOhm)
   float ldrGamma = 0.7f;
   float fixedR = 10000;      // Festwiderstand des Spannungsteilers
+  // Dunkelbereich erweitern: interner Pull-Widerstand des ESP32 parallel zum LDR.
+  // Hält die Spannung im Dunkeln unter der Sättigung des ADC (~2,9 V), damit 0,1–3 Lux unterscheidbar bleiben.
+  uint8_t ldrAssist = 1;     // 0 = aus, 1 = automatisch (nur wenn messbar wirksam), 2 = immer
+  float pullR = 45000;       // Startwert des internen Widerstands (wird im Betrieb nachgemessen)
 };
+
+// Ein Messzyklus des Lichtsensors: ohne und (falls benutzt) mit internem Pull-Widerstand
+struct LdrSample {
+  float mvPlain = -1;   // Spannung ohne Hilfswiderstand
+  float mvAssist = -1;  // Spannung mit Hilfswiderstand (-1 = nicht gemessen)
+};
+
+// Rechnet Messungen in ca. Lux um, misst den internen Widerstand nach und
+// entscheidet, ob der Hilfswiderstand wirkt. Reine Rechnung, PC-getestet.
+class LdrEstimator {
+ public:
+  static constexpr float kAdcSatMv = 2400;  // darüber ist der ADC des ESP32-C3 ungenau bzw. gesättigt
+  float update(const LdrSample& x, const BrightnessSettings& s);  // -> Lux, -1 = unbekannt
+  float pullR() const { return rp_; }
+  int assistState() const { return state_; }  // 0 = unbekannt, 1 = wirkt, 2 = wirkt nicht
+  bool usingAssist() const { return used_; }
+  bool saturated() const { return sat_; }      // ohne Hilfe am Messbereichsende
+  void reset() { *this = LdrEstimator(); }
+
+ private:
+  float rp_ = -1;
+  int state_ = 0;
+  int effect_ = 0, noEffect_ = 0;
+  bool used_ = false, sat_ = false;
+};
+
+// LDR-Widerstand aus Spannung (mit optional parallelem Pull-Widerstand rp, 0 = keiner).
+// Liefert -1 bei ungültigem Wert, sehr großen Wert bei "LDR praktisch offen".
+float ldrResistance(float mv, const BrightnessSettings& s, float rp, float vccMv = 3300);
+float ldrLuxFromR(float r, const BrightnessSettings& s);
 
 struct BrightnessOut {
   uint8_t pwmPct = 50;   // aktueller (gerampter) PWM-Wert
@@ -41,7 +75,8 @@ class BrightnessController {
  public:
   // mv < 0: Sensor nicht lesbar. wake: Taster hat für 30 s geweckt.
   // forceOff: Nachtzeit nach Uhr (KANN-Anforderung)
-  BrightnessOut update(float mv, float dtS, const BrightnessSettings& s, bool wake, bool forceOff);
+  // luxIn >= 0: bereits berechneter Lux-Wert (LdrEstimator), sonst aus mv berechnet
+  BrightnessOut update(float mv, float dtS, const BrightnessSettings& s, bool wake, bool forceOff, float luxIn = -2);
   void reset();
 
  private:

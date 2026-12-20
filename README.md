@@ -16,7 +16,7 @@ Netzbezug:       0 W
 
 | Teil | Stand |
 |---|---|
-| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **54 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
+| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **57 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
 | Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`, `esp32c3_absturztest`), **noch nicht auf Hardware getestet** |
 | Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
 | EcoFlow-Protokoll | aus HA-Integrationen + ioBroker; **EcoFlow-Login und Dekodierung am echten Gerät bestätigt** (Mitschnitte 2× Stream Ultra, Haupt- und Nebengerät, ohne PV); Vorzeichen unter Last noch offen |
@@ -70,6 +70,8 @@ python tools/phase0/ecoflow_probe.py app --sn BK11Z... --email ich@example.org -
 | [docs/Protokoll.md](docs/Protokoll.md) | EcoFlow-/Shelly-Protokoll, Quellen, Herleitung der Vorzeichen |
 | [docs/Architektur.md](docs/Architektur.md) | Aufbau der Software |
 | [docs/Datenhaltung.md](docs/Datenhaltung.md) | Speicheraufteilung, Datenarchiv, Flash-Lebensdauer (> 10 Jahre) |
+| [docs/Sicherheit.md](docs/Sicherheit.md) | Sicherheit, Datenschutz, Restrisiken, Prüfliste |
+| [docs/Hardware_Rev2_Ideen.md](docs/Hardware_Rev2_Ideen.md) | nur Information: bessere Lichtsensoren u. a. für einen späteren Neubau |
 | [CLAUDE.md](CLAUDE.md) | verbindliche Projektregeln für die Weiterentwicklung |
 
 ## Aufbau

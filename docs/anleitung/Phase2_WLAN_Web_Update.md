@@ -161,22 +161,28 @@ Deshalb stellt man die Schwellen am besten **am Aufstellort** ein – ohne zu re
 4. Bei **„Wieder an, wenn heller als“** auf **„Jetzt-Wert übernehmen (−20 %)“** drücken.
 5. **Speichern**.
 
-> Beispiel aus dem Testaufbau: völlig dunkel ≈ 1 Lux (ca. 2920 mV), schummriges Abendlicht ≈ 6 Lux (2230 mV),
-> Taschenlampe direkt davor ≈ 1750 Lux (127 mV). Dunkler als ca. 1 Lux kann der Eingang nicht unterscheiden
-> (die Spannung liegt dann schon nahe am oberen Messende des ESP32-C3) – für das Abschalten reicht das.
-> Gut passt dann „aus unter **1,5**“ und „wieder an über **4**“. Der Abstand dazwischen (Hysterese) verhindert
+> Beispiel aus dem Testaufbau (vor 0.9.5): völlig dunkel ≈ 1 Lux (ca. 2920 mV), schummriges Abendlicht ≈ 6 Lux
+> (2230 mV), Taschenlampe direkt davor ≈ 1750 Lux (127 mV). Bei ca. 2920 mV ist der Messeingang des ESP32-C3 am
+> Ende. Deshalb sahen „Abendbeleuchtung“ und „ganz dunkel“ beide wie 1 Lux aus.
+>
+> **Ab 0.9.5** misst das Gerät dort zusätzlich mit dem eingebauten Widerstand des Chips („Dunkelbereich
+> erweitern“, automatisch). Es muss sich einmal bei Dämmerlicht einmessen (Expertenmodus → Helligkeit → Sensor
+> zeigt „wirkt – interner Widerstand ca. … kΩ“). Danach sind auch 0,1–3 Lux unterscheidbar. Die Schwellen dann
+> mit „Jetzt-Wert übernehmen“ **neu** setzen. Der Abstand zwischen „aus“ und „wieder an“ (Hysterese) verhindert
 > ständiges Ein/Aus in der Dämmerung.
 
 Weitere Einstellungen in dieser Karte:
 
 | Feld | Bedeutung | Standard |
 |---|---|---|
+| *(ab 0.9.5 stehen alle folgenden Felder nur im **Expertenmodus**, jeweils mit Erklärung)* | | |
 | … und das so lange (bei „aus“) | so lange muss es dunkel sein, bevor die Anzeige ausgeht | 120 s |
 | … und das so lange (bei „wieder an“) | so lange muss es hell sein, bevor sie wieder angeht | 2 s |
 | Nach Tastendruck im Dunkeln an für / mit Helligkeit | Aufwecken per Taste | 30 s / 20 % |
 | Mindest-/Höchsthelligkeit, „bis/ab (Lux)“ | Helligkeitskurve, wenn die Anzeige an ist (auch mit „Jetzt-Wert übernehmen“) | 8–100 %, 5–300 Lux |
 | Feineinstellung: Glättung, Übergangsgeschwindigkeit, Änderung ab … % | Ruhe gegen Flackern bzw. wie schnell geregelt wird | 2 s, 40 %/s, 4 % |
 | Feineinstellung: Sensor-Kennlinie (Widerstand bei 10 Lux, Gamma, Festwiderstand) | Umrechnung mV → Lux; verschiebt nur die Skala | 15 kΩ, 0,7, 10 kΩ |
+| Dunkelbereich erweitern, interner Widerstand (Startwert) | zweiter Messbereich für Dämmerung/Dunkelheit, misst sich selbst nach | Automatisch, 45 kΩ |
 
 > **Tipp:** Ändert sich der Wert bei Licht kaum (z. B. Taschenlampe und Abendlicht ergeben dieselbe Spannung),
 > zuerst prüfen, ob die Anzeige schon nachgezogen hat (ein paar Sekunden warten, Seite neu laden). Bleibt es gleich:
@@ -204,7 +210,7 @@ Danach Mindesthelligkeit wieder auf `8` zurücksetzen.
 
 ### E1. Sicherung herunterladen
 
-1. **Diagnose → Sichern und Wiederherstellen → Sicherung herunterladen**.
+1. **Diagnose → Sichern und Wiederherstellen → Einstellungen sichern**.
 2. Die Datei (z. B. `pv-monitor-sicherung.json`) wird im Download-Ordner gespeichert.
 3. Datei mit einem Texteditor (Windows: Rechtsklick → Öffnen mit → Editor) öffnen.
 
@@ -215,10 +221,18 @@ Danach Mindesthelligkeit wieder auf `8` zurücksetzen.
 ### E2. Wiederherstellen prüfen
 
 1. Eine Einstellung ändern (z. B. Mindesthelligkeit `20`) → Speichern.
-2. **Sicherung einspielen → Datei auswählen** → die eben heruntergeladene Datei → **Wiederherstellen**.
+2. **Einstellungen einspielen → Datei auswählen** → die eben heruntergeladene Datei → **Wiederherstellen**.
 
 > **Erwartet:** Meldung „Einstellungen wiederhergestellt“. Nach dem Neuladen der Seite steht Mindesthelligkeit wieder auf `8`.
 > Das WLAN bleibt verbunden (das WLAN wird beim Wiederherstellen nie verändert).
+
+### E3. Archiv sichern (optional, ab 0.9.5)
+
+1. **Diagnose → Archiv sichern** → Datei `pv-monitor-archiv-….bin`.
+2. Zum Prüfen: dieselbe Datei bei **Archiv einspielen** wählen → **Archiv wiederherstellen**.
+
+> **Erwartet:** „Archiv wiederhergestellt (N Dateien)“. Der Verlauf sieht danach genauso aus wie vorher.
+> Eine andere Datei (z. B. die .json-Sicherung) wird mit einer klaren Meldung abgelehnt.
 
 ---
 

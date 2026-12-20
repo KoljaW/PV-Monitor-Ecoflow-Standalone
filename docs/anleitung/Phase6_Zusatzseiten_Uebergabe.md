@@ -61,7 +61,8 @@ einfachsten. Weitere Seiten können zugeschaltet werden:
 
 ### Weiße Status-LED festlegen
 
-Webinterface → **Einstellungen → Weiße Status-LED** (Matrix, Erklärung in der
+Webinterface → **Einstellungen → Weiße Status-LED**. Am einfachsten eine **Vorlage** wählen (z. B. „Strombezug aus
+dem Netz zeigen“) und speichern. Die Matrix für eigene Zuordnungen erscheint im **Expertenmodus** (Erklärung in der
 [Wartungsanleitung](../Wartungsanleitung.md#weiße-status-led)). Überlegen Sie mit dem Nutzer, was die LED bedeuten soll –
 **wenige, klar unterscheidbare** Zuordnungen, sonst wird es verwirrend. Bewährte Vorschläge:
 
@@ -102,7 +103,9 @@ Die Tageswerte werden aus den Leistungen aufaddiert (Leistung × Zeit) und um Mi
 5. Ab 0.9.4 (einmal per USB geflasht): Im **Verlauf** erscheinen zusätzlich die **Tageskurve** (5-Minuten-Werte,
    Datum wählbar), **Monate**, **Jahre** und „Alle Tage eines Jahres“, jeweils mit CSV-Knopf. Die Kurve von heute
    füllt sich im Laufe des Tages. Ganz unten zeigt „Datenspeicher“ Belegung und Schreibzähler. Dort darf im
-   Normalbetrieb **nicht** „gebremst“ stehen.
+   Normalbetrieb **nicht** „gebremst“ stehen (Datenspeicher nur im Expertenmodus sichtbar).
+6. Ab 0.9.5: Auf der **Übersicht** mit den Pfeilen neben dem Display-Spiegel blättern (auf dem Handy auch wischen).
+   Das LCD am Gerät blättert mit. Abschaltbar unter Einstellungen → Anzeige.
 
 Ergebnisse in die Protokollvorlage.
 

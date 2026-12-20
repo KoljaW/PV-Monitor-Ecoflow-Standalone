@@ -73,6 +73,12 @@ void Settings::clampAll() {
   clampv<float>(bright.ldrR10, 1000.0f, 200000.0f);
   clampv<float>(bright.ldrGamma, 0.3f, 1.5f);
   clampv<float>(bright.fixedR, 1000.0f, 100000.0f);
+  clampv<uint8_t>(bright.ldrAssist, 0, 2);
+  clampv<float>(bright.pullR, 15000.0f, 150000.0f);
+  if (static_cast<uint8_t>(shellyGen) > 2) shellyGen = ShellyGenPref::Auto;
+  clampv<uint8_t>(demoScenario, 0, 5);
+  if (lcdAddr && !((lcdAddr >= 0x20 && lcdAddr <= 0x27) || (lcdAddr >= 0x38 && lcdAddr <= 0x3F))) lcdAddr = 0;
+  pagesMask &= 0x1F;
   clampv<uint16_t>(nightStartMin, 0, 1439);
   clampv<uint16_t>(nightEndMin, 0, 1439);
   if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
@@ -151,6 +157,9 @@ void settingsToJson(const Settings& s, JsonObject o) {
   d["msgOffS"] = s.pageTiming.msgOffS;
   d["tipAltS"] = s.pageTiming.tipAltS;
   d["manualReturnS"] = s.pageTiming.manualReturnS;
+  d["webPageNav"] = s.webPageNav;
+  d["webPageWake"] = s.webPageWake;
+  d["webPageAll"] = s.webPageAll;
 
   JsonObject l = o["led"].to<JsonObject>();
   JsonArray lr = l["rules"].to<JsonArray>();
@@ -190,6 +199,8 @@ void settingsToJson(const Settings& s, JsonObject o) {
   b["ldrR10"] = s.bright.ldrR10;
   b["ldrGamma"] = s.bright.ldrGamma;
   b["fixedR"] = s.bright.fixedR;
+  b["ldrAssist"] = s.bright.ldrAssist;
+  b["pullR"] = s.bright.pullR;
   b["nightEnabled"] = s.nightEnabled;
   b["nightStartMin"] = s.nightStartMin;
   b["nightEndMin"] = s.nightEndMin;
@@ -308,6 +319,9 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setNum(d["msgOffS"], s.pageTiming.msgOffS);
     setNum(d["tipAltS"], s.pageTiming.tipAltS);
     setNum(d["manualReturnS"], s.pageTiming.manualReturnS);
+    setBool(d["webPageNav"], s.webPageNav);
+    setBool(d["webPageWake"], s.webPageWake);
+    setBool(d["webPageAll"], s.webPageAll);
   }
   JsonObjectConst l = o["led"];
   if (!l.isNull()) {
@@ -364,6 +378,8 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setNum(b["ldrR10"], s.bright.ldrR10);
     setNum(b["ldrGamma"], s.bright.ldrGamma);
     setNum(b["fixedR"], s.bright.fixedR);
+    setNum(b["ldrAssist"], s.bright.ldrAssist);
+    setNum(b["pullR"], s.bright.pullR);
     setBool(b["nightEnabled"], s.nightEnabled);
     setNum(b["nightStartMin"], s.nightStartMin);
     setNum(b["nightEndMin"], s.nightEndMin);

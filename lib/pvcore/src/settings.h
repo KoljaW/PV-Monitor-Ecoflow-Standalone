@@ -62,6 +62,10 @@ struct Settings {
   uint16_t tipThresholdW = 400;
   uint16_t tipMinMinutes = 10;
   PageTiming pageTiming;
+  // Blättern im Webinterface (Pfeile am Display-Spiegel)
+  bool webPageNav = true;    // erlaubt
+  bool webPageWake = false;  // weckt die Anzeige im Dunkeln (sonst nur Spiegel im Web)
+  bool webPageAll = false;   // auch ausgeschaltete Seiten zur Vorschau zeigen
 
   // Weiße Status-LED (GPIO0)
   LedSettings led;

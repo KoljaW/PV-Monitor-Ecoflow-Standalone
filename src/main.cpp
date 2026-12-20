@@ -6,6 +6,7 @@
 //   shelly  (Prio 1): Shelly lokal
 #include <Arduino.h>
 #include <Wire.h>
+#include <driver/gpio.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -148,10 +149,27 @@ static void backlightSet(uint8_t pct) {
   ledcWrite(pins::kBacklightPwm, v);
 }
 
-static float readLdrMv() {
+static float adcAvgMv(int n) {
   uint32_t sum = 0;
-  for (int i = 0; i < 8; ++i) sum += analogReadMilliVolts(pins::kLdrAdc);
-  return sum / 8.0f;
+  for (int i = 0; i < n; ++i) sum += analogReadMilliVolts(pins::kLdrAdc);
+  return static_cast<float>(sum) / n;
+}
+
+// Lichtsensor: 16-fach gemittelt; optional zweite Messung mit internem Pull-Widerstand
+// parallel zum LDR (verschiebt den Dunkelbereich unter die ADC-Sättigung, keine Hardware nötig)
+static pv::LdrSample readLdr(const pv::BrightnessSettings& b) {
+  pv::LdrSample x;
+  x.mvPlain = adcAvgMv(16);
+  if (b.ldrAssist) {
+    gpio_num_t pin = static_cast<gpio_num_t>(pins::kLdrAdc);
+    if (b.sensorInverted) gpio_pulldown_en(pin);  // LDR an Masse -> Pull-down liegt parallel
+    else gpio_pullup_en(pin);                     // LDR an 3,3 V -> Pull-up liegt parallel
+    delayMicroseconds(150);
+    x.mvAssist = adcAvgMv(16);
+    gpio_pulldown_dis(pin);
+    gpio_pullup_dis(pin);
+  }
+  return x;
 }
 
 static bool buttonRaw(uint64_t now) {
@@ -296,6 +314,7 @@ static void uiTask(void*) {
   esp_task_wdt_add(nullptr);
   pv::Button button;
   pv::BrightnessController bright;
+  pv::LdrEstimator ldrEst;
   pv::Calculator calc;
   pv::EnergyCounter energy;
   pv::SurplusTip tip;
@@ -369,11 +388,22 @@ static void uiTask(void*) {
     }
     if (holding && !button.holding()) holding = false;
 
+    // --- Blättern aus dem Webinterface (Pfeile am Display-Spiegel)
+    int8_t webCmd = g.webPageCmd;
+    if (webCmd) {
+      g.webPageCmd = 0;
+      rotator.step(webCmd, g.tipActive, cfg.webPageAll);
+      if (cfg.webPageWake) wakeUntil = now + cfg.bright.wakeS * 1000UL;
+    }
+
     // --- Helligkeit (10 Hz)
     if (now - lastBright >= 100) {
       float dt = (now - lastBright) / 1000.0f;
       lastBright = now;
-      float mv = cfg.bright.sensorEnabled ? readLdrMv() : -1;
+      pv::LdrSample ls;
+      if (cfg.bright.sensorEnabled) ls = readLdr(cfg.bright);
+      float mv = ls.mvPlain;
+      float luxIn = cfg.bright.sensorEnabled ? ldrEst.update(ls, cfg.bright) : -1;
       bool night = false;
       if (cfg.nightEnabled && wallClock()) {
         time_t t = wallClock();
@@ -384,7 +414,7 @@ static void uiTask(void*) {
                                                      : (mins >= cfg.nightStartMin || mins < cfg.nightEndMin);
       }
       bool wake = now < wakeUntil || holding || factoryPending;
-      pv::BrightnessOut bo = bright.update(mv, dt, cfg.bright, wake, night);
+      pv::BrightnessOut bo = bright.update(mv, dt, cfg.bright, wake, night, luxIn);
       backlightSet(bo.pwmPct);
       if (bo.displayOn != displayWasOn) {
         lcd.displayOn(bo.displayOn);
@@ -397,6 +427,11 @@ static void uiTask(void*) {
       g.displayOn = bo.displayOn;
       g.ldrFault = bo.sensorFault;
       g.ldrMv = mv;
+      g.ldrMvAssist = ls.mvAssist;
+      g.ldrPullR = ldrEst.pullR();
+      g.ldrAssistState = static_cast<int8_t>(ldrEst.assistState());
+      g.ldrAssistUsed = ldrEst.usingAssist();
+      g.ldrSaturated = ldrEst.saturated();
     }
 
     // --- Status-LED (jeder Durchlauf, ca. 25 Hz: Pulsieren bleibt weich)
@@ -426,7 +461,7 @@ static void uiTask(void*) {
     }
 
     // --- Rechnen und Anzeigen (1 Hz, bei Taster sofort)
-    bool fast = ev != pv::ButtonEvent::None || holding;
+    bool fast = ev != pv::ButtonEvent::None || holding || webCmd;
     if (now - lastCompute >= 1000 || fast) {
       float dt = (now - lastCompute) / 1000.0f;
       lastCompute = now;
@@ -442,7 +477,7 @@ static void uiTask(void*) {
           store::saveHistory(g.history);
           g.reqSaveEnergy = true;
           g.pendingDay = finished;  // Archiv-Aufgabe hängt ihn an /d/JJJJ.bin an
-          g.pendingDaySeq++;
+          g.pendingDaySeq = g.pendingDaySeq + 1;
           LOGI("energy", "Tageswechsel: %u gesichert", static_cast<unsigned>(finished.date));
         }
         g.today = energy.today();

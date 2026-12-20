@@ -17,9 +17,72 @@ float ldrMillivoltsToLux(float mv, const BrightnessSettings& s, float vcc) {
   return lux;
 }
 
+float ldrResistance(float mv, const BrightnessSettings& s, float rp, float vcc) {
+  if (mv < 0) return -1;
+  if (mv < 1) mv = 1;
+  if (mv > vcc - 1) mv = vcc - 1;
+  // Widerstand der LDR-Seite des Teilers (ggf. LDR parallel zum Pull-Widerstand)
+  float side = !s.sensorInverted ? s.fixedR * (vcc / mv - 1.0f)  // LDR oben, Festwiderstand unten
+                                 : s.fixedR * mv / (vcc - mv);   // LDR unten
+  if (side < 1) side = 1;
+  if (rp <= 0) return side;
+  if (side >= rp * 0.995f) return 1e9f;  // LDR praktisch offen (völlig dunkel)
+  return 1.0f / (1.0f / side - 1.0f / rp);
+}
+
+float ldrLuxFromR(float r, const BrightnessSettings& s) {
+  if (r < 0) return -1;
+  if (r < 1) r = 1;
+  float lux = 10.0f * std::pow(s.ldrR10 / r, 1.0f / s.ldrGamma);
+  if (lux > 100000) lux = 100000;
+  if (lux < 0.001f) lux = 0;
+  return lux;
+}
+
+float LdrEstimator::update(const LdrSample& x, const BrightnessSettings& s) {
+  if (rp_ < 0) rp_ = s.pullR;
+  if (x.mvPlain < 0) {
+    used_ = false;
+    return -1;
+  }
+  // "LDR-Seite" der Spannung: dunkel = hohe Spannung bei umgekehrtem Anschluss, sonst niedrige
+  auto darkSide = [&](float mv) { return s.sensorInverted ? mv : 3300 - mv; };
+  sat_ = darkSide(x.mvPlain) > kAdcSatMv;
+  bool haveAssist = x.mvAssist >= 0 && s.ldrAssist != 0;
+  if (haveAssist) {
+    float d = std::fabs(x.mvPlain - x.mvAssist);
+    // Wirkung prüfen, wenn der Teiler nicht am Anschlag steht (dort ist auch ohne Wirkung kein Unterschied)
+    if (x.mvPlain > 200 && x.mvPlain < 3100) {
+      if (d > 15) {
+        if (effect_ < 50) ++effect_;
+        noEffect_ = 0;
+      } else if (d < 4) {
+        if (noEffect_ < 200) ++noEffect_;
+      }
+      if (effect_ >= 20) state_ = 1;
+      if (noEffect_ >= 150 && effect_ < 20) state_ = 2;
+    }
+    // Internen Widerstand nachmessen, wenn beide Messungen im genauen Bereich liegen und der
+    // LDR in der Größenordnung des Pull-Widerstands ist (sonst schlecht bestimmbar)
+    if (state_ == 1 && darkSide(x.mvPlain) < 2300 && darkSide(x.mvPlain) > 300) {
+      float r = ldrResistance(x.mvPlain, s, 0);
+      float side2 = ldrResistance(x.mvAssist, s, 0);
+      if (r > 0.2f * rp_ && side2 > 0 && side2 < r * 0.98f) {
+        float rp = 1.0f / (1.0f / side2 - 1.0f / r);
+        if (rp > 15000 && rp < 150000) rp_ = rp_ * 0.95f + rp * 0.05f;
+      }
+    }
+  }
+  bool useAssist = haveAssist && (s.ldrAssist == 2 || state_ == 1) && darkSide(x.mvPlain) > 2200;
+  used_ = useAssist;
+  float r = useAssist ? ldrResistance(x.mvAssist, s, rp_) : ldrResistance(x.mvPlain, s, 0);
+  return ldrLuxFromR(r, s);
+}
+
 void BrightnessController::reset() { *this = BrightnessController(); }
 
-BrightnessOut BrightnessController::update(float mv, float dtS, const BrightnessSettings& s, bool wake, bool forceOff) {
+BrightnessOut BrightnessController::update(float mv, float dtS, const BrightnessSettings& s, bool wake, bool forceOff,
+                                           float luxIn) {
   BrightnessOut o;
   if (dtS <= 0) dtS = 0.05f;
 
@@ -41,7 +104,7 @@ BrightnessOut BrightnessController::update(float mv, float dtS, const Brightness
 
   bool sensorUsable = s.sensorEnabled && !fault_ && mv >= 0;
   if (sensorUsable) {
-    float lux = ldrMillivoltsToLux(mv, s);
+    float lux = luxIn >= 0 ? luxIn : ldrMillivoltsToLux(mv, s);
     // Glätten (logarithmisch, Zeitkonstante filterS) gegen kurze Schatten/Flackern
     if (filtLux_ < 0) filtLux_ = lux;
     float a = dtS / ((s.filterS > 0 ? s.filterS : 0) + dtS);

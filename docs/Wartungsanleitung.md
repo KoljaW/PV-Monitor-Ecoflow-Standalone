@@ -120,8 +120,17 @@ Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hinte
 
 ## Sichern / Wiederherstellen
 
-Diagnose → Sicherung herunterladen (JSON, **ohne** Passwörter/Schlüssel/E-Mail). Beim Wiederherstellen bleibt das
-aktuelle WLAN unverändert; Zugangsdaten danach neu eingeben.
+Diagnose → Sichern und Wiederherstellen:
+
+| Was | Datei | Inhalt |
+|---|---|---|
+| Einstellungen sichern | `pv-monitor-sicherung.json` | **alle** Einstellungen, **ohne** Passwörter/Schlüssel/E-Mail (geprüft per Rundlauftest) |
+| Archiv sichern | `pv-monitor-archiv-JJJJMMTT.bin` | Tageswerte, Monate, Jahre, Tageskurven |
+
+Beim Einspielen der Einstellungen bleibt das aktuelle WLAN unverändert; EcoFlow-Zugangsdaten und ggf.
+Shelly-Passwort danach neu eingeben. Nach Werkseinstellungen geht das schon im Einrichtungsassistenten (Schritt 3,
+„Sie haben eine Sicherung?“). Beim Einspielen des Archivs werden gleichnamige Tage/Monate ersetzt, alles andere bleibt.
+Jede Datei darin hat eine Prüfsumme. Eine beschädigte Datei wird abgelehnt.
 
 ## Datenspeicher und Verlauf
 
@@ -132,10 +141,37 @@ Webinterface → Verlauf → ganz unten „Datenspeicher“ sowie Diagnose → �
 | „bereit“ | Archiv läuft | nichts |
 | „aus – Datenbereich fehlt“ | Firmware ab 0.9.4 nur per Webinterface eingespielt | einmal per USB flashen, siehe [Flashen.md](Flashen.md) |
 | „gebremst N“ bei den Schreibvorgängen | Schreibbremse hat zugeschlagen, Programmfehler | Protokoll herunterladen und an den Entwickler schicken; das Gerät schützt den Flash bis dahin selbst |
-| Belegung über 85 % | normal erst nach vielen Jahren; älteste Tageswerte werden gelöscht, Monate und Jahre bleiben | CSV der Jahre vorher sichern, wenn gewünscht |
+| Belegung über 60 % | ältere Tageskurven werden gelöscht (mindestens 7 bleiben) | nichts |
+| Belegung über 75 % | normal erst nach ca. 8 Jahren; ältestes Jahr der Tageswerte wird gelöscht, Monate und Jahre bleiben | vorher „Archiv sichern“, wenn gewünscht |
+| „Archiv voll – Schreiben übersprungen“ im Protokoll | sollte nie vorkommen | Protokoll an den Entwickler; das Gerät läuft normal weiter |
 
-Der Flash ist auf mehr als 10 Jahre Dauerbetrieb ausgelegt (Rechnung: [Datenhaltung.md](Datenhaltung.md)).
-Wer die Daten zusätzlich auf dem PC haben möchte: einmal im Jahr die CSV-Dateien herunterladen.
+Der Flash ist auf 10 Jahre Dauerbetrieb ausgelegt, auch wenn ein Fehler dauernd schreiben wollte (Rechnung:
+[Datenhaltung.md](Datenhaltung.md)). Empfehlung: **einmal im Jahr „Archiv sichern“** auf dem PC ablegen.
+
+## Webinterface reagiert langsam
+
+Ab 0.9.5 bedient der Webserver mehrere Geräte gleichzeitig (Handy und PC). Langsame Vorgänge laufen im Hintergrund.
+
+1. Steht oben „Verbindung unterbrochen …“: Die Seite versucht es selbst weiter. Meist ist kurz das WLAN schwach
+   (Diagnose → WLAN-Bewertung, ggf. Abschnitt „Schwaches WLAN“).
+2. Seite neu laden. Ein Neustart des Geräts sollte nicht mehr nötig sein.
+3. Wenn doch: vorher Diagnose → **Protokoll herunterladen** und an den Entwickler schicken (zeigt freien Speicher
+   und Neustartgründe).
+
+## Lichtsensor im Dunkeln
+
+Der Messeingang des ESP32-C3 kann nur bis ca. 2,9 V messen. Im Dunkeln liegt der Sensor darüber. Deshalb nutzt
+die Firmware ab 0.9.5 automatisch einen zweiten Messbereich mit dem eingebauten Widerstand des Chips („Dunkelbereich
+erweitern“, Einstellungen → Helligkeit, im Expertenmodus).
+
+| Anzeige bei „Dunkelbereich erweitern“ | Bedeutung |
+|---|---|
+| wird geprüft | braucht einmal Dämmer- oder Abendlicht (ca. 5–20 Lux), um sich einzumessen |
+| wirkt – interner Widerstand ca. 45 kΩ | alles gut; jetzt sind auch 0,1–3 Lux unterscheidbar |
+| wirkt bei diesem Chip nicht | es wird wie bisher gemessen; dunkler als ca. 1 Lux ist dann nicht unterscheidbar |
+
+Nach dem Einmessen die Schwellen neu mit „Jetzt-Wert übernehmen“ setzen (die Lux-Werte im Dunkeln werden genauer
+und damit kleiner). Hinweise für einen besseren Sensor bei einem späteren Neubau: [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md).
 
 ## Regelmäßige Kontrolle (optional, z. B. halbjährlich)
 

@@ -114,6 +114,8 @@ class PageRotator {
   // Ein Takt; liefert die aktuelle Seite. msgActive: Meldung gerade nötig
   PageId tick(float dtS, bool tipActive, ErrorCode msg);
   void next(bool tipActive);  // kurzer Tastendruck
+  // Blättern aus dem Webinterface: dir = +1/-1; all = auch ausgeschaltete Seiten (Vorschau)
+  void step(int dir, bool tipActive, bool all);
   PageId current() const { return cur_; }
   void toMain() { cur_ = PageId::Main; t_ = 0; }
 
@@ -126,6 +128,7 @@ class PageRotator {
   float t_ = 0, msgT_ = 0;
   uint32_t manualHoldS_ = 0;
   float manualT_ = 0;
+  bool preview_ = false;  // aktuelle Seite ist ausgeschaltet, nur zur Vorschau gewählt
 };
 
 }  // namespace pv

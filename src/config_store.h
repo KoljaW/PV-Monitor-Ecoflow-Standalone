@@ -29,6 +29,8 @@ void saveHistory(const pv::DayHistory& h);
 // schützt den Flash, falls ein Fehler endlos schreiben würde (docs/Datenhaltung.md)
 uint32_t nvsWrites();        // seit dem Start
 uint32_t nvsWritesDenied();  // von der Schreibbremse verhindert
+// Belegung des NVS (Einträge zu 32 Byte); false, wenn nicht lesbar
+bool nvsUsage(uint32_t& used, uint32_t& total);
 
 // Zähler für die Diagnose
 // Startzähler: beim Start nur lesen (+1), gespeichert erst nach 60 s stabilem Lauf –

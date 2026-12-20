@@ -1,6 +1,6 @@
 # Lastenheft PV Monitor
 
-> Fassung des Auftraggebers, fortgeschrieben (zuletzt Dezember 2026: Hardware eingefroren, Langlebigkeit, Datenarchiv). Abweichungen und Umsetzungsstand: [Umsetzung_und_Abweichungen.md](Umsetzung_und_Abweichungen.md).
+> Fassung des Auftraggebers, fortgeschrieben (zuletzt Dezember 2026: Hardware eingefroren, 10 Jahre Lebensdauer, Datenarchiv, Expertenmodus, Webserver, Sicherheit). Abweichungen und Umsetzungsstand: [Umsetzung_und_Abweichungen.md](Umsetzung_und_Abweichungen.md).
 > Ergänzende Vorgabe: **kein BLE, Daten über die Cloud.** Das Lastenheft ist Richtung, nicht in Stein gemeißelt.
 
 ## 1. Ziel und Prioritäten
@@ -36,7 +36,7 @@ Bei Zielkonflikten gilt diese Reihenfolge:
 | Gehäuse | Standfuß oder Wandmontage, Zugentlastung, Sensorfenster ohne Streulicht vom Display | |
 | Status-LED | Weiße LED per PWM über NPN-Transistor an GPIO0 | nachgerüstet, umgesetzt |
 
-**Stand Dezember 2026: Die Hardware ist fertig aufgebaut und wird nicht mehr geändert (MUSS).** Alle weiteren Funktionen werden nur per Software umgesetzt, mit dem eingebauten Flash von 4 MB. Pinbelegung: `src/pins.h`, Schaltplan: [Schaltplan.md](Schaltplan.md).
+**Stand Dezember 2026: Die Hardware ist fertig aufgebaut und wird nicht mehr geändert (MUSS).** Alle weiteren Funktionen werden nur per Software umgesetzt, mit dem eingebauten Flash von 4 MB. Pinbelegung: `src/pins.h`, Schaltplan: [Schaltplan.md](Schaltplan.md). Ideen für einen späteren Neubau (bessere Lichtsensoren usw.) sammelt [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md). Sie sind nicht geplant.
 
 ## 4. Datenquellen
 
@@ -126,6 +126,8 @@ Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder
 - Bei völliger Dunkelheit Beleuchtung und Anzeige aus; erst nach einer Wartezeit, damit ein kurzer Schatten nichts auslöst (MUSS).
 - Schwellwerte im Webinterface einstellbar, mit Anzeige des aktuellen Lux-Werts (MUSS).
 - Fällt der Sensor aus: feste mittlere Helligkeit (MUSS). Zusätzlich optionale Nachtzeit nach Uhr (KANN).
+- Auch bei Abendlicht (unter ca. 3 Lux) müssen sich „dämmrig“ und „dunkel“ unterscheiden lassen (MUSS, ab 0.9.5). Mit der vorhandenen Hardware wird dazu der eingebaute Pull-Widerstand des ESP32 als zweiter Messbereich genutzt („Dunkelbereich erweitern“). Er misst sich selbst nach und schaltet sich ab, wenn er nicht wirkt.
+- Jede Feineinstellung des Sensors hat im Webinterface eine verständliche Erklärung (MUSS).
 
 | Tastendruck | Wirkung |
 |---|---|
@@ -149,7 +151,10 @@ Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder
 
 - Übersicht mit Livewerten und Status jeder Verbindung.
 - Einstellungen: WLAN, EcoFlow, Shelly, Anzeige, Helligkeit.
-- Diagnose, Update, Sichern und Wiederherstellen der Einstellungen (ohne Passwörter).
+- Diagnose, Update, Sichern und Wiederherstellen der Einstellungen (ohne Passwörter) und des Datenarchivs.
+- **Übersicht** (erste Seite) ist immer eine schöne, moderne Übersicht ohne Fachbegriffe (MUSS). Der Display-Spiegel zeigt das LCD live. Mit Pfeilen bzw. Wischen lässt sich die Seite am Gerät aus dem Webinterface weiterblättern; das ist abschaltbar (SOLL, ab 0.9.5).
+- **Expertenmodus** (MUSS, ab 0.9.5): ein gut sichtbarer Schalter auf den Seiten Einstellungen und Diagnose, nicht auf der Übersicht. Ohne ihn sieht man nur, was ein Laie einstellen kann (WLAN, Zugangsdaten, Seiten, Helligkeitsschwellen, LED-Vorlagen, Passwort, Sicherung, Update). Mit ihm erscheinen alle Feinwerte, Vorzeichen, Sensorparameter, Zähler und Diagnosedaten. Die Einordnung steht in `CLAUDE.md`. Der Schalter gilt pro Browser (Handy des Helfers ja, Gerät der Nutzer nein).
+- **Handy zuerst** (MUSS): Jede Seite muss auf einem Smartphone (ab 360 px Breite) vollständig bedienbar sein. Auf dem Handy liegt die Navigation unten. Lange Seiten haben eine Sprungleiste, die beim Scrollen oben stehen bleibt, und einen Knopf „nach oben“. Man muss nie weit hochscrollen.
 
 Deutsch, große Schrift, fürs Handy gebaut, ohne Inhalte aus fremden Quellen (läuft auch ohne Internet). Passwörter lassen sich nur neu setzen, nie anzeigen. Im Webinterface soll man alles einstellen können, auch was das LCD anzeigt.
 
@@ -168,14 +173,16 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 | S5 | MQTT kann stumm einfrieren, ohne zu trennen. Stufen: 60 s ohne Daten neu anfordern, 3 min MQTT neu verbinden, 10 min neu anmelden |
 | S6 | Neustart nur als letzte Rettung bei hängender Verbindungstechnik, höchstens einmal pro Stunde, nie wegen eines offline gemeldeten Akkus |
 | S7 | Eine einmal erzeugte MQTT-Client-ID speichern und wiederverwenden |
-| S8 | Flash schonen: nur bei Änderungen schreiben, Verläufe gebündelt. Lebensdauer des Flash mindestens 5 Jahre, Ziel über 10 Jahre Dauerbetrieb, nachgewiesen per Rechnung in [Datenhaltung.md](Datenhaltung.md) |
+| S8 | Flash schonen: nur bei Änderungen schreiben, Verläufe gebündelt. **Lebensdauer 10 Jahre Dauerbetrieb**, auch im schlimmsten Fall (Dauerfehler). Nachgewiesen per Rechnung in [Datenhaltung.md](Datenhaltung.md) |
 | S9 | Stromausfall beim Speichern darf keine Einstellungen zerstören |
 | S10 | Update mit zwei Firmware-Plätzen und automatischem Rückfall; nach 3 Fehlstarts abgesicherter Modus mit Webinterface |
 | S11 | TLS-Zertifikate prüfen (Zertifikatsbündel), Prüfung nie abschalten |
 | S12 | Zeit per NTP inklusive Sommerzeit; Laufzeit über 49 Tage ohne Überlauffehler |
 | S13 | Fehlerhafte oder unbekannte Daten werden verworfen und protokolliert, nie ein Absturz |
 | S14 | Bei Stromausfall gehen höchstens 15 min Tageswerte und 30 min Tageskurve verloren; das Archiv bleibt lesbar |
-| S15 | Schreibbremse: automatische Schreibvorgänge sind je Stunde begrenzt, damit ein Programmfehler den Flash nicht verschleißen kann. Eine Neustart-Schleife schreibt nicht |
+| S15 | Schreibbremse: automatische Schreibvorgänge sind je Stunde und je Tag begrenzt, damit ein Programmfehler den Flash nicht verschleißen kann. Eine Neustart-Schleife schreibt nicht |
+| S17 | Speicher wird nie voll: Archiv hält eine feste Reserve frei und räumt selbst auf (älteste Kurven, dann älteste Tageswerte; Monats-/Jahressummen bleiben). Ein volles oder defektes Archiv hält das Gerät nie an |
+| S18 | Webinterface: mehrere Geräte gleichzeitig (z. B. Handy und PC), keine Anfrage darf die anderen blockieren; langsame Vorgänge laufen im Hintergrund. Kein Neustart nötig, wenn ein Browser hängt |
 | S16 | Firmware belegt höchstens 90 % eines Firmware-Platzes, damit Updates und spätere Funktionen Platz haben (automatische Prüfung) |
 
 ## 9. Wartung, Sicherheit, Datenschutz
@@ -185,13 +192,15 @@ Das Gerät versucht endlos neu zu verbinden. Nach 5 Minuten öffnet es zusätzli
 - Webinterface mit Passwort, keine Portfreigabe ins Internet (MUSS). Vergessenes Webpasswort: Werkseinstellungen per Taster.
 - Zugangsdaten nie in Protokollen oder Sicherungen (MUSS). Verschlüsselte Ablage im Flash (SOLL).
 - Die betroffene Person muss wissen und zustimmen, dass ihr EcoFlow-Passwort auf dem Gerät liegt. Vor Weitergabe des Geräts auf Werkseinstellungen setzen.
+- Schutz gegen fremde Webseiten (CSRF, DNS-Rebinding), steigende Sperrzeit bei falschen Webpasswörtern (MUSS, ab 0.9.5). Restrisiken und Prüfliste: [Sicherheit.md](Sicherheit.md).
+- Sicherung der Einstellungen muss jede Einstellung außer Geheimnissen enthalten und sich verlustfrei einspielen lassen (MUSS, automatischer Rundlauftest). Das Datenarchiv lässt sich ebenfalls sichern und wieder einspielen (SOLL).
 
 ## 10. Tageswerte und Verläufe
 
 - Tageswerte aus der Leistung aufsummieren, alle 15 Minuten sichern, Tageswechsel um Mitternacht. Tage mit Datenlücken kennzeichnen (SOLL).
 - Netzbezug und Einspeisung aus der Summe aller drei Phasen bilden, nicht aus getrennten Phasenzählern, denn deutsche Stromzähler saldieren (SOLL).
 - Version 2: Tageskurve im Webinterface, Summen für 7 und 30 Tage, CSV-Export.
-- Datenarchiv (ab 0.9.4, umgesetzt): Tageswerte über 10 Jahre, Monats- und Jahressummen dauerhaft, Tageskurve im 5-Minuten-Raster für 7 bis 60 Tage, Akku geladen/geliefert, Spitzenwerte, Autarkie, alles als CSV. Einzelheiten und Schreibhäufigkeit: [Datenhaltung.md](Datenhaltung.md).
+- Datenarchiv (ab 0.9.4, umgesetzt): Tageswerte rund 8–9 Jahre im Gerät (länger per Archivsicherung), Monats- und Jahressummen dauerhaft, Tageskurve im 5-Minuten-Raster für 7 bis 60 Tage, Akku geladen/geliefert, Spitzenwerte, Autarkie, alles als CSV. Einzelheiten und Schreibhäufigkeit: [Datenhaltung.md](Datenhaltung.md).
 
 ## 11. Nicht im Umfang
 
@@ -223,7 +232,7 @@ Schalten oder Steuern von Geräten, Zugriff von außerhalb, eigener Cloud-Dienst
 - PlatformIO, alle Bibliotheken auf feste Versionen. Lizenz prüfen, bevor Code oder Protobuf-Definitionen übernommen werden.
 - Auslesen, Berechnen und Anzeigen trennen. Parser und Berechnungen mit Tests am PC, gespeist aus echten, anonymisierten Nachrichten.
 - Demo-Modus mit simulierten Werten für Anzeige- und Fehlertests.
-- Verbindliche Projektregeln für jede Weiterentwicklung: [`CLAUDE.md`](../CLAUDE.md). Regeln zu Flash und Speicher: [Datenhaltung.md](Datenhaltung.md).
+- Verbindliche Projektregeln für jede Weiterentwicklung: [`CLAUDE.md`](../CLAUDE.md). Regeln zu Flash und Speicher: [Datenhaltung.md](Datenhaltung.md). Sicherheit: [Sicherheit.md](Sicherheit.md).
 
 ### 13.2 Phasen
 

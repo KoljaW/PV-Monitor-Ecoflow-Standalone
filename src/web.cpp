@@ -1,17 +1,24 @@
 // Webinterface: eine Seite (deutsch, fürs Handy), JSON-Schnittstelle dahinter.
-// Sicherheit: Passwort (PBKDF2), Sitzungs-Cookie (HttpOnly, SameSite=Strict),
-// POST nur mit Kopfzeile "X-PV: 1" (kein Cross-Site-Request möglich),
-// Geheimnisse werden nie ausgeliefert, nur neu gesetzt.
+//
+// Server: esp_http_server aus dem ESP-IDF (eigene Aufgabe, mehrere Verbindungen gleichzeitig,
+// Keep-Alive, älteste Verbindung wird bei Bedarf geschlossen). Langsame Vorgänge (Shelly suchen
+// und testen) laufen in einer Hilfsaufgabe, damit keine Anfrage die anderen blockiert.
+//
+// Sicherheit: Passwort (PBKDF2), Sitzungs-Cookie (HttpOnly, SameSite=Strict), POST nur mit
+// Kopfzeile "X-PV: 1" (kein Cross-Site-Request möglich), Host-Prüfung gegen DNS-Rebinding,
+// steigende Sperrzeit bei falschen Passwörtern. Geheimnisse werden nie ausgeliefert, nur neu gesetzt.
+// Übersicht: docs/Sicherheit.md
 #include "web.h"
 
 #include <ArduinoJson.h>
 #include <Update.h>
-#include <WebServer.h>
 #include <WiFi.h>
+#include <esp_http_server.h>
 #include <esp_random.h>
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
 
+#include <string>
 #include <vector>
 
 #include "app_state.h"
@@ -28,18 +35,172 @@
 
 namespace {
 
-WebServer server(80);
+httpd_handle_t srv = nullptr;
+
+// ------------------------------------------------------- aktuelle Anfrage
+// Die Handler laufen nacheinander in der Server-Aufgabe; R ist die gerade bearbeitete Anfrage.
+httpd_req_t* R = nullptr;
+char qbuf[256];
+bool qOk = false;
+char hdrStore[6][120];  // Werte zusätzlicher Antwort-Kopfzeilen (müssen bis zum Senden gültig bleiben)
+int hdrCount = 0;
+bool closeAfter = false;  // Verbindung nach der Antwort schließen (z. B. ungelesener Upload)
+
+struct Scope {
+  explicit Scope(httpd_req_t* r) {
+    R = r;
+    hdrCount = 0;
+    closeAfter = false;
+    qOk = httpd_req_get_url_query_str(r, qbuf, sizeof qbuf) == ESP_OK;
+  }
+};
+
+void addHeader(const char* key, const char* value) {  // key: immer ein fester Text
+  if (hdrCount >= 6) return;
+  snprintf(hdrStore[hdrCount], sizeof hdrStore[0], "%s", value);
+  httpd_resp_set_hdr(R, key, hdrStore[hdrCount]);
+  hdrCount++;
+}
+
+bool getHeader(const char* name, char* out, size_t cap) {
+  size_t n = httpd_req_get_hdr_value_len(R, name);
+  if (!n || n >= cap) return false;
+  return httpd_req_get_hdr_value_str(R, name, out, cap) == ESP_OK;
+}
+
+bool hasArg(const char* name) {
+  char v[8];
+  if (!qOk) return false;
+  esp_err_t e = httpd_query_key_value(qbuf, name, v, sizeof v);
+  return e == ESP_OK || e == ESP_ERR_HTTPD_RESULT_TRUNC;
+}
+
+uint32_t argU(const char* name, uint32_t def) {
+  char v[16];
+  if (!qOk || httpd_query_key_value(qbuf, name, v, sizeof v) != ESP_OK) return def;
+  return strtoul(v, nullptr, 10);
+}
+
+const char* statusLine(int code) {
+  switch (code) {
+    case 200: return "200 OK";
+    case 302: return "302 Found";
+    case 400: return "400 Bad Request";
+    case 401: return "401 Unauthorized";
+    case 403: return "403 Forbidden";
+    case 404: return "404 Not Found";
+    case 413: return "413 Payload Too Large";
+    case 421: return "421 Misdirected Request";
+    case 429: return "429 Too Many Requests";
+    case 503: return "503 Service Unavailable";
+    default: return "500 Internal Server Error";
+  }
+}
+
+void commonHeaders() {
+  httpd_resp_set_hdr(R, "Cache-Control", "no-store");
+  httpd_resp_set_hdr(R, "X-Content-Type-Options", "nosniff");
+  httpd_resp_set_hdr(R, "Referrer-Policy", "no-referrer");
+}
+
+void sendRaw(int code, const char* type, const char* data, size_t len) {
+  httpd_resp_set_status(R, statusLine(code));
+  httpd_resp_set_type(R, type);
+  commonHeaders();
+  httpd_resp_send(R, data, len);
+}
+
+void sendJson(int code, JsonDocument& doc) {
+  std::string out;
+  serializeJson(doc, out);
+  sendRaw(code, "application/json", out.data(), out.size());
+}
+
+void sendMsg(int code, const char* msg) {
+  JsonDocument d;
+  d["ok"] = code == 200;
+  d["message"] = msg;
+  sendJson(code, d);
+}
+
+// Rumpf vollständig lesen (nur kleine Anfragen; große werden abgelehnt)
+bool readBody(std::string& out, size_t maxLen) {
+  size_t len = R->content_len;
+  if (len > maxLen) return false;
+  out.resize(len);
+  size_t got = 0;
+  int timeouts = 0;
+  while (got < len) {
+    int r = httpd_req_recv(R, &out[got], len - got);
+    if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+    if (r <= 0) return false;
+    got += r;
+  }
+  return true;
+}
+
+bool parseBody(JsonDocument& doc) {
+  std::string b;
+  if (!readBody(b, 16 * 1024)) {
+    closeAfter = true;
+    return false;
+  }
+  return !deserializeJson(doc, b);
+}
+
+// Stückweise Antwort mit Puffer (wenige große statt vieler kleiner Pakete)
+class Chunk {
+ public:
+  void begin(const char* type, const char* file = nullptr) {
+    if (file) {
+      char cd[96];
+      snprintf(cd, sizeof cd, "attachment; filename=\"%s\"", file);
+      addHeader("Content-Disposition", cd);
+    }
+    httpd_resp_set_status(R, "200 OK");
+    httpd_resp_set_type(R, type);
+    commonHeaders();
+    n_ = 0;
+    ok_ = true;
+  }
+  bool add(const char* s, size_t len) {
+    while (len && ok_) {
+      size_t k = sizeof buf_ - n_ < len ? sizeof buf_ - n_ : len;
+      memcpy(buf_ + n_, s, k);
+      n_ += k;
+      s += k;
+      len -= k;
+      if (n_ == sizeof buf_) flush();
+    }
+    return ok_;
+  }
+  bool add(const char* s) { return add(s, strlen(s)); }
+  void end() {
+    flush();
+    if (ok_) httpd_resp_send_chunk(R, nullptr, 0);
+    else closeAfter = true;
+  }
+  bool ok() const { return ok_; }
+
+ private:
+  void flush() {
+    if (n_ && ok_) ok_ = httpd_resp_send_chunk(R, buf_, n_) == ESP_OK;
+    n_ = 0;
+  }
+  char buf_[1400];
+  size_t n_ = 0;
+  bool ok_ = true;
+};
+Chunk chunk;
 
 // ------------------------------------------------------------- Sitzungen
 struct Session {
   char token[33] = "";
   uint64_t expiresMs = 0;
 };
-Session sessions[4];
-uint8_t loginFails = 0;
-uint64_t loginLockUntil = 0;
-bool uploadAuthorized = false, uploadFailed = false;
-char uploadError[64] = "";
+Session sessions[6];  // Handy, PC, Tablet ... gleichzeitig
+uint8_t loginFails = 0, lockouts = 0;
+uint64_t loginLockUntil = 0, lastFailMs = 0;
 
 void randomHex(char* out, size_t bytes) {
   uint8_t b[32];
@@ -48,19 +209,36 @@ void randomHex(char* out, size_t bytes) {
 }
 
 bool tokenFromCookie(char* out, size_t cap) {
-  String c = server.header("Cookie");
-  int i = c.indexOf("pvs=");
-  if (i < 0) return false;
-  String t = c.substring(i + 4, i + 4 + 32);
-  if (t.length() != 32) return false;
-  strncpy(out, t.c_str(), cap - 1);
-  out[cap - 1] = 0;
-  return true;
+  size_t len = cap;
+  if (httpd_req_get_cookie_val(R, "pvs", out, &len) != ESP_OK) return false;
+  return strlen(out) == 32;
 }
 
 bool noPasswordYet() {
   StateLock l;
   return !g.cfg.hasWebPassword();
+}
+
+// Host-Kopfzeile: nur IP-Adresse oder der eigene Gerätename (Schutz gegen DNS-Rebinding,
+// bei dem eine fremde Webseite ihren Namen auf die IP des Geräts umbiegt)
+bool hostOk() {
+  char h[96];
+  if (!getHeader("Host", h, sizeof h)) return true;  // HTTP/1.0 ohne Host
+  char* colon = strchr(h, ':');
+  if (colon) *colon = 0;
+  bool ip = h[0] != 0;
+  for (char* p = h; *p; ++p) {
+    if (*p >= 'A' && *p <= 'Z') *p = static_cast<char>(*p + 32);
+    if (!((*p >= '0' && *p <= '9') || *p == '.')) ip = false;
+  }
+  if (ip) return true;
+  char hn[sizeof(pv::Settings::hostname)];
+  {
+    StateLock l;
+    strcpy(hn, g.cfg.hostname);
+  }
+  size_t n = strlen(hn);
+  return strncmp(h, hn, n) == 0 && (h[n] == 0 || h[n] == '.');
 }
 
 // Ohne gesetztes Webpasswort ist der Zugang nur im Einrichtungsmodus offen
@@ -81,23 +259,16 @@ bool isAuthed() {
   return false;
 }
 
-bool csrfOk() { return server.header("X-PV") == "1"; }
-
-void sendJson(int code, JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(code, "application/json", out);
-}
-
-void sendMsg(int code, const char* msg) {
-  JsonDocument d;
-  d["ok"] = code == 200;
-  d["message"] = msg;
-  sendJson(code, d);
+bool csrfOk() {
+  char v[4];
+  return getHeader("X-PV", v, sizeof v) && strcmp(v, "1") == 0;
 }
 
 bool guard(bool post) {
+  if (!hostOk()) {
+    sendMsg(421, "Unbekannter Gerätename");
+    return false;
+  }
   if (post && !csrfOk()) {
     sendMsg(403, "Anfrage abgelehnt");
     return false;
@@ -109,23 +280,6 @@ bool guard(bool post) {
   return true;
 }
 
-bool parseBody(JsonDocument& doc) {
-  if (!server.hasArg("plain")) return false;
-  return !deserializeJson(doc, server.arg("plain"));
-}
-
-}  // namespace
-
-void webHashPassword(const char* pass, const char* salt, char out[65]) {
-  uint8_t key[32];
-  mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, reinterpret_cast<const unsigned char*>(pass), strlen(pass),
-                                reinterpret_cast<const unsigned char*>(salt), strlen(salt), 10000, sizeof key, key);
-  pv::toHex(key, sizeof key, out);
-  memset(key, 0, sizeof key);
-}
-
-namespace {
-
 bool constTimeEq(const char* a, const char* b) {
   size_t n = strlen(a);
   if (n != strlen(b)) return false;
@@ -134,17 +288,95 @@ bool constTimeEq(const char* a, const char* b) {
   return d == 0;
 }
 
+// --------------------------------------------- Hilfsaufgabe für langsame Vorgänge
+enum class JobKind : uint8_t { None, Discover, ShellyTest };
+struct Job {
+  SemaphoreHandle_t m = nullptr;
+  TaskHandle_t task = nullptr;
+  JobKind kind = JobKind::None;
+  int state = 0;  // 0 frei, 1 läuft, 2 fertig
+  std::string result;
+  char host[64] = "", user[24] = "", pass[64] = "";
+} job;
+
+struct JobLock {
+  JobLock() { xSemaphoreTake(job.m, portMAX_DELAY); }
+  ~JobLock() { xSemaphoreGive(job.m); }
+};
+
+void jobTask(void*) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    JobKind k;
+    char host[64], user[24], pass[64];
+    {
+      JobLock l;
+      k = job.kind;
+      strcpy(host, job.host);
+      strcpy(user, job.user);
+      strcpy(pass, job.pass);
+      memset(job.pass, 0, sizeof job.pass);
+    }
+    std::string out;
+    if (k == JobKind::Discover) {
+      String s;
+      shellyDiscover(s);
+      out = s.c_str();
+    } else if (k == JobKind::ShellyTest) {
+      ShellyTestResult r = shellyTest(host, user, pass);
+      JsonDocument d;
+      d["ok"] = r.ok;
+      d["gen"] = r.gen;
+      d["model"] = r.model;
+      d["authNeeded"] = r.authNeeded;
+      d["totalW"] = r.totalW;
+      d["message"] = r.message;
+      serializeJson(d, out);
+    }
+    memset(pass, 0, sizeof pass);
+    JobLock l;
+    job.result = out;
+    job.state = 2;
+  }
+}
+
+// Liefert true und das Ergebnis, wenn ein Auftrag dieser Art fertig ist; startet ihn sonst (start = true)
+bool jobPoll(JobKind k, std::string& out, bool start) {
+  JobLock l;
+  if (job.state == 2 && job.kind == k) {
+    out = job.result;
+    job.state = 0;
+    job.result.clear();
+    return true;
+  }
+  if (job.state == 1) return false;  // läuft (dieser oder ein anderer Auftrag)
+  if (start) {
+    job.kind = k;
+    job.state = 1;
+    xTaskNotifyGive(job.task);
+  }
+  return false;
+}
+
+void sendPending() { sendRaw(200, "application/json", "{\"pending\":true}", 16); }
+
 // ------------------------------------------------------------- Handler
 void handleIndex() {
-  server.sendHeader("Content-Encoding", "gzip");
-  server.sendHeader("Cache-Control", "no-cache");
-  server.sendHeader("X-Frame-Options", "DENY");
-  server.sendHeader("Content-Security-Policy",
-                    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:");
-  server.send_P(200, "text/html; charset=utf-8", reinterpret_cast<const char*>(kWebIndexGz), sizeof kWebIndexGz);
+  httpd_resp_set_status(R, "200 OK");
+  httpd_resp_set_type(R, "text/html; charset=utf-8");
+  httpd_resp_set_hdr(R, "Content-Encoding", "gzip");
+  httpd_resp_set_hdr(R, "Cache-Control", "no-cache");
+  httpd_resp_set_hdr(R, "X-Frame-Options", "DENY");
+  httpd_resp_set_hdr(R, "X-Content-Type-Options", "nosniff");
+  httpd_resp_set_hdr(R, "Referrer-Policy", "no-referrer");
+  httpd_resp_set_hdr(R, "Content-Security-Policy",
+                     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                     "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  httpd_resp_send(R, reinterpret_cast<const char*>(kWebIndexGz), sizeof kWebIndexGz);
 }
 
 void handleSession() {
+  if (!hostOk()) return sendMsg(421, "Unbekannter Gerätename");
   JsonDocument d;
   d["auth"] = isAuthed();
   d["needPassword"] = noPasswordYet();
@@ -157,9 +389,15 @@ void handleSession() {
 }
 
 void handleLogin() {
+  if (!hostOk()) return sendMsg(421, "Unbekannter Gerätename");
   if (!csrfOk()) return sendMsg(403, "Anfrage abgelehnt");
   uint64_t now = nowMs();
-  if (now < loginLockUntil) return sendMsg(429, "Zu viele Versuche. Bitte eine Minute warten.");
+  if (now < loginLockUntil) {
+    char m[80];
+    snprintf(m, sizeof m, "Zu viele Versuche. Bitte %u Sekunden warten.",
+             static_cast<unsigned>((loginLockUntil - now) / 1000 + 1));
+    return sendMsg(429, m);
+  }
   JsonDocument in;
   if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
   const char* pass = in["password"] | "";
@@ -170,31 +408,42 @@ void handleLogin() {
     strcpy(salt, g.cfg.webSalt);
   }
   if (!stored[0]) return sendMsg(400, "Noch kein Passwort vergeben");
+  if (strlen(pass) > 64) return sendMsg(401, "Passwort falsch");
   webHashPassword(pass, salt, hash);
   if (!constTimeEq(hash, stored)) {
+    if (now - lastFailMs > 3600 * 1000ULL) lockouts = 0;  // nach einer ruhigen Stunde wieder von vorn
+    lastFailMs = now;
     if (++loginFails >= 5) {
-      loginLockUntil = now + 60000;
+      // Sperre verdoppelt sich: 1, 2, 4, 8, 15 min (höchstens)
+      uint32_t mins = 1u << (lockouts < 4 ? lockouts : 4);
+      if (mins > 15) mins = 15;
+      loginLockUntil = now + mins * 60000ULL;
       loginFails = 0;
-      LOGW("web", "5 falsche Anmeldungen - 1 min Sperre");
+      if (lockouts < 10) ++lockouts;
+      LOGW("web", "5 falsche Anmeldungen - %u min Sperre", static_cast<unsigned>(mins));
     }
     return sendMsg(401, "Passwort falsch");
   }
   loginFails = 0;
+  lockouts = 0;
   Session* slot = &sessions[0];
   for (auto& s : sessions)
     if (s.expiresMs < slot->expiresMs) slot = &s;  // älteste ersetzen
   randomHex(slot->token, 16);
   slot->expiresMs = now + 12ULL * 3600 * 1000;
-  server.sendHeader("Set-Cookie", String("pvs=") + slot->token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200");
+  char ck[96];
+  snprintf(ck, sizeof ck, "pvs=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200", slot->token);
+  addHeader("Set-Cookie", ck);
   sendMsg(200, "Angemeldet");
 }
 
 void handleLogout() {
+  if (!csrfOk()) return sendMsg(403, "Anfrage abgelehnt");
   char t[40];
   if (tokenFromCookie(t, sizeof t))
     for (auto& s : sessions)
       if (strcmp(s.token, t) == 0) s = Session();
-  server.sendHeader("Set-Cookie", "pvs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+  addHeader("Set-Cookie", "pvs=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
   sendMsg(200, "Abgemeldet");
 }
 
@@ -250,10 +499,23 @@ void srcJson(JsonObject o, const SourceStatus& s, uint64_t now) {
   o["http"] = s.lastHttp;
 }
 
+// Letzte Störung: selten geändert, nicht bei jeder Statusabfrage aus dem Flash lesen
+const char* lastErrorCached() {
+  static char buf[96] = "";
+  static uint64_t readMs = 0;
+  uint64_t now = nowMs();
+  if (!readMs || now - readMs > 30000) {
+    readMs = now ? now : 1;
+    if (!store::loadLastError(buf, sizeof buf)) buf[0] = 0;
+  }
+  return buf;
+}
+
 void handleStatus() {
   if (!guard(false)) return;
   JsonDocument d;
   uint64_t now = nowMs();
+  const char* lastErr = lastErrorCached();
   StateLock l;
   JsonObject v = d["values"].to<JsonObject>();
   const pv::Model& m = g.model;
@@ -320,8 +582,13 @@ void handleStatus() {
   s["safeMode"] = g.safeMode;
   s["partition"] = runningPartitionLabel();
   s["validated"] = firmwareValidated();
-  s["lux"] = g.lux < 0 ? -1 : roundf(g.lux * 10) / 10;
+  s["lux"] = g.lux < 0 ? -1 : (g.lux < 10 ? roundf(g.lux * 100) / 100 : roundf(g.lux * 10) / 10);
   s["ldrMv"] = roundf(g.ldrMv);
+  s["ldrMvAssist"] = roundf(g.ldrMvAssist);
+  s["ldrPullR"] = roundf(g.ldrPullR / 100) * 100;
+  s["ldrAssist"] = g.ldrAssistState;
+  s["ldrAssistUsed"] = g.ldrAssistUsed;
+  s["ldrSat"] = g.ldrSaturated;
   s["ledPct"] = g.ledPct;
   s["ledLit"] = g.ledLit;
   s["ledCond"] = g.ledCond;
@@ -345,16 +612,17 @@ void handleStatus() {
   s["backlight"] = g.pwmPct;
   s["displayOn"] = g.displayOn;
   s["demo"] = g.cfg.demo;
-  char lastErr[96];
-  if (store::loadLastError(lastErr, sizeof lastErr)) s["lastError"] = lastErr;
+  if (lastErr[0]) s["lastError"] = lastErr;
   sendJson(200, d);
 }
 
 void handleGetConfig() {
   if (!guard(false)) return;
   JsonDocument d;
-  StateLock l;
-  pv::settingsToJson(g.cfg, d.to<JsonObject>());
+  {
+    StateLock l;
+    pv::settingsToJson(g.cfg, d.to<JsonObject>());
+  }
   sendJson(200, d);
 }
 
@@ -383,7 +651,7 @@ void handleScan() {
   if (!guard(false)) return;
   String out;
   netScanJson(out);
-  server.send(200, "application/json", out);
+  sendRaw(200, "application/json", out.c_str(), out.length());
 }
 
 void handleEcoflowTest() {
@@ -397,46 +665,50 @@ void handleEcoflowTest() {
 
 void handleShellyDiscover() {
   if (!guard(false)) return;
-  String out;
-  shellyDiscover(out);
-  server.send(200, "application/json", out);
+  std::string out;
+  if (jobPoll(JobKind::Discover, out, true)) return sendRaw(200, "application/json", out.data(), out.size());
+  sendPending();
 }
 
-void handleShellyTest() {
+void handleShellyTestStart() {
   if (!guard(true)) return;
   JsonDocument in;
   if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
-  char pass[64];
-  const char* p = in["password"] | "";
-  if (!p[0]) {  // leer = gespeichertes Passwort benutzen
-    StateLock l;
-    strcpy(pass, g.cfg.shellyPass);
-  } else {
-    strncpy(pass, p, sizeof pass - 1);
-    pass[sizeof pass - 1] = 0;
+  {
+    JobLock l;
+    if (job.state == 1) return sendPending();  // es läuft schon etwas
+    snprintf(job.host, sizeof job.host, "%s", in["host"] | "");
+    snprintf(job.user, sizeof job.user, "%s", in["user"] | "admin");
+    const char* p = in["password"] | "";
+    if (!p[0]) {  // leer = gespeichertes Passwort benutzen
+      StateLock s;
+      snprintf(job.pass, sizeof job.pass, "%s", g.cfg.shellyPass);
+    } else {
+      snprintf(job.pass, sizeof job.pass, "%s", p);
+    }
+    job.kind = JobKind::ShellyTest;
+    job.state = 1;
+    job.result.clear();
   }
-  ShellyTestResult r = shellyTest(in["host"] | "", in["user"] | "admin", pass);
-  memset(pass, 0, sizeof pass);
-  JsonDocument d;
-  d["ok"] = r.ok;
-  d["gen"] = r.gen;
-  d["model"] = r.model;
-  d["authNeeded"] = r.authNeeded;
-  d["totalW"] = r.totalW;
-  d["message"] = r.message;
-  sendJson(200, d);
+  xTaskNotifyGive(job.task);
+  sendPending();
+}
+
+void handleShellyTestResult() {
+  if (!guard(false)) return;
+  std::string out;
+  if (jobPoll(JobKind::ShellyTest, out, false)) return sendRaw(200, "application/json", out.data(), out.size());
+  sendPending();
 }
 
 void logLine(const char* line, void*) {
-  server.sendContent(line);
-  server.sendContent("\n");
+  chunk.add(line);
+  chunk.add("\n");
 }
 
 void handleLog() {
   if (!guard(false)) return;
-  server.sendHeader("Content-Disposition", "attachment; filename=\"pv-monitor-protokoll.txt\"");
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server.send(200, "text/plain; charset=utf-8", "");
+  chunk.begin("text/plain; charset=utf-8", "pv-monitor-protokoll.txt");
   char head[256];
   {
     StateLock l;
@@ -447,29 +719,29 @@ void handleLog() {
              static_cast<unsigned>(g.bootCount), g.rssi, srcStateText(g.ef.state), g.ef.detail,
              srcStateText(g.shelly.state));
   }
-  server.sendContent(head);
+  chunk.add(head);
   logDump(logLine, nullptr);
-  server.sendContent("");
+  chunk.end();
 }
 
 void handleBackup() {
   if (!guard(false)) return;
   JsonDocument d;
+  d["type"] = "pv-monitor-backup";
+  d["firmware"] = PV_FW_VERSION;
+  d["note"] = "Ohne Passwörter, Schlüssel und E-Mail. Diese nach dem Wiederherstellen neu eingeben.";
   {
     StateLock l;
     pv::settingsToJson(g.cfg, d["settings"].to<JsonObject>());
   }
-  d["type"] = "pv-monitor-backup";
-  d["firmware"] = PV_FW_VERSION;
-  d["note"] = "Ohne Passwörter, Schlüssel und E-Mail. Diese nach dem Wiederherstellen neu eingeben.";
-  server.sendHeader("Content-Disposition", "attachment; filename=\"pv-monitor-sicherung.json\"");
+  addHeader("Content-Disposition", "attachment; filename=\"pv-monitor-sicherung.json\"");
   sendJson(200, d);
 }
 
 void handleRestore() {
   if (!guard(true)) return;
   JsonDocument in;
-  if (!parseBody(in) || strcmp(in["type"] | "", "pv-monitor-backup") != 0)
+  if (!parseBody(in) || strcmp(in["type"] | "", "pv-monitor-backup") != 0 || !in["settings"].is<JsonObjectConst>())
     return sendMsg(400, "Das ist keine Sicherungsdatei des PV Monitors");
   pv::Settings s;
   {
@@ -481,80 +753,124 @@ void handleRestore() {
   pv::settingsFromJson(in["settings"].as<JsonObjectConst>(), s, false);
   strcpy(s.wifiSsid, ssid);  // WLAN nie aus einer Sicherung ändern (Aussperren vermeiden)
   commitSettings(s, true, false);
-  sendMsg(200, "Einstellungen wiederhergestellt");
+  char fw[17];
+  snprintf(fw, sizeof fw, "%s", in["firmware"] | "?");
+  for (char* p = fw; *p; ++p)
+    if (*p < 32) *p = '?';  // keine Steuerzeichen ins Protokoll
+  LOGI("web", "Einstellungen aus Sicherung (Firmware %s) wiederhergestellt", fw);
+  bool needSecrets = s.efMode != pv::EcoflowMode::Off && !s.ecoflowConfigured();
+  sendMsg(200, needSecrets ? "Einstellungen wiederhergestellt. Bitte noch die EcoFlow-Zugangsdaten (und ggf. das "
+                             "Shelly-Passwort) unter Einstellungen eingeben."
+                           : "Einstellungen wiederhergestellt");
+}
+
+// Archivsicherung: alle Dateien des Datenarchivs als eine Datei
+void handleArchiveBackup() {
+  if (!guard(false)) return;
+  if (!dlog::available()) return sendMsg(503, "Datenarchiv nicht verfügbar");
+  char fn[48];
+  uint32_t date;
+  {
+    StateLock l;
+    date = g.today.date;
+  }
+  snprintf(fn, sizeof fn, "pv-monitor-archiv-%lu.bin", static_cast<unsigned long>(date));
+  chunk.begin("application/octet-stream", fn);
+  dlog::exportAll([](const uint8_t* p, size_t n) { return chunk.add(reinterpret_cast<const char*>(p), n); });
+  chunk.end();
+}
+
+void handleArchiveRestore() {
+  if (!guard(true)) return;
+  if (!dlog::available()) {
+    closeAfter = true;
+    return sendMsg(503, "Datenarchiv nicht verfügbar");
+  }
+  if (R->content_len > 512 * 1024) {
+    closeAfter = true;
+    return sendMsg(413, "Datei zu groß");
+  }
+  dlog::Importer imp;
+  char buf[1024];
+  size_t left = R->content_len;
+  int timeouts = 0;
+  bool ok = true;
+  while (left && ok) {
+    int r = httpd_req_recv(R, buf, left < sizeof buf ? left : sizeof buf);
+    if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+    if (r <= 0) {
+      ok = false;
+      break;
+    }
+    left -= r;
+    ok = imp.feed(reinterpret_cast<uint8_t*>(buf), r);
+  }
+  if (left) closeAfter = true;
+  if (ok && !left && imp.finish()) {
+    char m[96];
+    snprintf(m, sizeof m, "Archiv wiederhergestellt (%d Dateien)", imp.files());
+    return sendMsg(200, m);
+  }
+  sendMsg(400, imp.error()[0] ? imp.error() : "Übertragung abgebrochen");
 }
 
 void handleHistory() {
   if (!guard(false)) return;
   JsonDocument d;
-  StateLock l;
-  JsonArray days = d["days"].to<JsonArray>();
-  for (int i = 0; i < g.history.count; ++i) {
-    const auto& x = g.history.days[i];
-    JsonObject o = days.add<JsonObject>();
-    o["date"] = x.date;
-    o["sunWh"] = roundf(x.sunWh);
-    o["houseWh"] = roundf(x.houseWh);
-    o["importWh"] = roundf(x.importWh);
-    o["exportWh"] = roundf(x.exportWh);
-    o["gap"] = x.hasGap();
-  }
-  for (int n : {7, 30}) {
-    pv::DayTotals s = g.history.sum(n);
-    JsonObject o = d[n == 7 ? "sum7" : "sum30"].to<JsonObject>();
-    o["sunWh"] = roundf(s.sunWh);
-    o["houseWh"] = roundf(s.houseWh);
-    o["importWh"] = roundf(s.importWh);
-    o["exportWh"] = roundf(s.exportWh);
-    o["complete"] = !s.hasGap();
+  {
+    StateLock l;
+    JsonArray days = d["days"].to<JsonArray>();
+    for (int i = 0; i < g.history.count; ++i) {
+      const auto& x = g.history.days[i];
+      JsonObject o = days.add<JsonObject>();
+      o["date"] = x.date;
+      o["sunWh"] = roundf(x.sunWh);
+      o["houseWh"] = roundf(x.houseWh);
+      o["importWh"] = roundf(x.importWh);
+      o["exportWh"] = roundf(x.exportWh);
+      o["gap"] = x.hasGap();
+    }
+    for (int n : {7, 30}) {
+      pv::DayTotals s = g.history.sum(n);
+      JsonObject o = d[n == 7 ? "sum7" : "sum30"].to<JsonObject>();
+      o["sunWh"] = roundf(s.sunWh);
+      o["houseWh"] = roundf(s.houseWh);
+      o["importWh"] = roundf(s.importWh);
+      o["exportWh"] = roundf(s.exportWh);
+      o["complete"] = !s.hasGap();
+    }
   }
   sendJson(200, d);
 }
-
-void handleHistoryCsv() {
-  if (!guard(false)) return;
-  String out = "Datum;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Datenlücke\n";
-  StateLock l;
-  for (int i = g.history.count - 1; i >= 0; --i) {
-    const auto& x = g.history.days[i];
-    char line[96];
-    snprintf(line, sizeof line, "%04u-%02u-%02u;%.2f;%.2f;%.2f;%.2f;%s\n", static_cast<unsigned>(x.date / 10000),
-             static_cast<unsigned>(x.date / 100 % 100), static_cast<unsigned>(x.date % 100), x.sunWh / 1000,
-             x.houseWh / 1000, x.importWh / 1000, x.exportWh / 1000, x.hasGap() ? "ja" : "nein");
-    for (char* p = line; *p; ++p)
-      if (*p == '.') *p = ',';  // deutsches Excel
-    out += line;
-  }
-  server.sendHeader("Content-Disposition", "attachment; filename=\"pv-monitor-tageswerte.csv\"");
-  server.send(200, "text/csv; charset=utf-8", out);
-}
-
-// ------------------------------------------------------------ Datenarchiv
-// Große Antworten werden stückweise gesendet (kein großer JSON-Baum im Speicher).
-namespace {
-void beginChunked(const char* type, const char* file = nullptr) {
-  if (file) {
-    char cd[96];
-    snprintf(cd, sizeof cd, "attachment; filename=\"%s\"", file);
-    server.sendHeader("Content-Disposition", cd);
-  }
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server.send(200, type, "");
-}
-void endChunked() { server.sendContent(""); }
 
 // Zeile mit Komma statt Punkt (deutsches Excel)
 void sendCsvLine(char* line) {
   for (char* p = line; *p; ++p)
     if (*p == '.') *p = ',';
-  server.sendContent(line);
+  chunk.add(line);
 }
 
-uint32_t argU(const char* name, uint32_t def) {
-  if (!server.hasArg(name)) return def;
-  return strtoul(server.arg(name).c_str(), nullptr, 10);
+void handleHistoryCsv() {
+  if (!guard(false)) return;
+  pv::DayHistory h;
+  {
+    StateLock l;
+    h = g.history;
+  }
+  chunk.begin("text/csv; charset=utf-8", "pv-monitor-tageswerte.csv");
+  chunk.add("Datum;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Datenlücke\n");
+  for (int i = h.count - 1; i >= 0; --i) {
+    const auto& x = h.days[i];
+    char line[96];
+    snprintf(line, sizeof line, "%04u-%02u-%02u;%.2f;%.2f;%.2f;%.2f;%s\n", static_cast<unsigned>(x.date / 10000),
+             static_cast<unsigned>(x.date / 100 % 100), static_cast<unsigned>(x.date % 100), x.sunWh / 1000,
+             x.houseWh / 1000, x.importWh / 1000, x.exportWh / 1000, x.hasGap() ? "ja" : "nein");
+    sendCsvLine(line);
+  }
+  chunk.end();
 }
 
+// ------------------------------------------------------------ Datenarchiv
 void dayJson(const pv::DayTotals& x, char* b, size_t cap) {
   snprintf(b, cap,
            "{\"date\":%lu,\"sunWh\":%.0f,\"houseWh\":%.0f,\"importWh\":%.0f,\"exportWh\":%.0f,\"battInWh\":%.0f,"
@@ -599,7 +915,6 @@ void collectMonths(std::vector<pv::PeriodTotals>& out) {
     if (today.date) add(today);
   }
 }
-}  // namespace
 
 void handleLogInfo() {
   if (!guard(false)) return;
@@ -617,14 +932,19 @@ void handleLogInfo() {
   d["fsDenied"] = i.writesDenied;
   d["nvsWrites"] = store::nvsWrites();
   d["nvsDenied"] = store::nvsWritesDenied();
+  uint32_t nu = 0, nt = 0;
+  if (store::nvsUsage(nu, nt)) {
+    d["nvsUsed"] = nu;
+    d["nvsTotal"] = nt;
+  }
   d["uptimeS"] = static_cast<uint32_t>(nowMs() / 1000);
   sendJson(200, d);
 }
 
 void handleLogCurves() {
   if (!guard(false)) return;
-  beginChunked("application/json");
-  server.sendContent("[");
+  chunk.begin("application/json");
+  chunk.add("[");
   bool first = true;
   uint32_t today;
   {
@@ -635,22 +955,22 @@ void handleLogCurves() {
   dlog::listCurves([&](uint32_t dt) {
     char b[16];
     snprintf(b, sizeof b, "%s%lu", first ? "" : ",", static_cast<unsigned long>(dt));
-    server.sendContent(b);
+    chunk.add(b);
     first = false;
     hadToday |= dt == today;
   });
   if (today && !hadToday) {
     char b[16];
     snprintf(b, sizeof b, "%s%lu", first ? "" : ",", static_cast<unsigned long>(today));
-    server.sendContent(b);
+    chunk.add(b);
   }
-  server.sendContent("]");
-  endChunked();
+  chunk.add("]");
+  chunk.end();
 }
 
 void handleLogCurve() {
   if (!guard(false)) return;
-  static pv::CurveSample buf[pv::kCurveSlots];
+  static pv::CurveSample buf[pv::kCurveSlots];  // nur die Server-Aufgabe benutzt ihn
   uint32_t date = argU("d", 0);
   int n = 0;
   {
@@ -662,41 +982,36 @@ void handleLogCurve() {
     }
   }
   if (!n && date) n = dlog::loadCurve(date, buf);
-  bool csv = server.hasArg("csv");
+  bool csv = hasArg("csv");
   if (csv) {
     char fn[40];
     snprintf(fn, sizeof fn, "pv-monitor-kurve-%lu.csv", static_cast<unsigned long>(date));
-    beginChunked("text/csv; charset=utf-8", fn);
-    server.sendContent("Uhrzeit;Sonne W;Haus W;Netz W (+Bezug);Akku W (+lädt);Akkustand %\n");
+    chunk.begin("text/csv; charset=utf-8", fn);
+    chunk.add("Uhrzeit;Sonne W;Haus W;Netz W (+Bezug);Akku W (+lädt);Akkustand %\n");
   } else {
-    beginChunked("application/json");
+    chunk.begin("application/json");
     char h[64];
     snprintf(h, sizeof h, "{\"date\":%lu,\"slotMin\":%d,\"s\":[", static_cast<unsigned long>(date), pv::kCurveSlotMin);
-    server.sendContent(h);
+    chunk.add(h);
   }
-  String chunk;
-  for (int i = 0; i < n; ++i) {
+  for (int i = 0; i < n && chunk.ok(); ++i) {
     const auto& c = buf[i];
     char b[64];
     if (csv) {
       if (c.missing()) continue;
-      snprintf(b, sizeof b, "%02d:%02d;%d;%d;%d;%d;%s\n", i * 5 / 60, i * 5 % 60, c.sunW, c.houseW, c.gridW, c.battW,
-               c.soc == 255 ? "" : String(c.soc).c_str());
+      char soc[6] = "";
+      if (c.soc != 255) snprintf(soc, sizeof soc, "%u", c.soc);
+      snprintf(b, sizeof b, "%02d:%02d;%d;%d;%d;%d;%s\n", i * 5 / 60, i * 5 % 60, c.sunW, c.houseW, c.gridW, c.battW, soc);
     } else if (c.missing()) {
       snprintf(b, sizeof b, "%snull", i ? "," : "");
     } else {
       snprintf(b, sizeof b, "%s[%d,%d,%d,%d,%d]", i ? "," : "", c.sunW, c.houseW, c.gridW, c.battW,
                c.soc == 255 ? -1 : c.soc);
     }
-    chunk += b;
-    if (chunk.length() > 1200) {
-      server.sendContent(chunk);
-      chunk = "";
-    }
+    chunk.add(b);
   }
-  if (chunk.length()) server.sendContent(chunk);
-  if (!csv) server.sendContent("]}");
-  endChunked();
+  if (!csv) chunk.add("]}");
+  chunk.end();
 }
 
 void handleLogDays() {
@@ -707,48 +1022,52 @@ void handleLogDays() {
     year = g.today.date ? g.today.date / 10000 : 0;
   }
   year = static_cast<uint16_t>(argU("y", year));
-  bool csv = server.hasArg("csv");
+  bool csv = hasArg("csv");
   if (csv) {
     char fn[40];
     snprintf(fn, sizeof fn, "pv-monitor-tage-%u.csv", year);
-    beginChunked("text/csv; charset=utf-8", fn);
-    server.sendContent(
+    chunk.begin("text/csv; charset=utf-8", fn);
+    chunk.add(
         "Datum;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Akku geladen kWh;Akku geliefert kWh;"
         "Spitze Sonne W;Spitze Haus W;Akku min %;Akku max %;Autarkie %;Datenlücke min\n");
   } else {
-    beginChunked("application/json");
-    server.sendContent("{\"years\":[");
+    chunk.begin("application/json");
+    chunk.add("{\"years\":[");
     bool f = true;
     dlog::listYears([&](uint16_t y) {
       char b[8];
       snprintf(b, sizeof b, "%s%u", f ? "" : ",", y);
-      server.sendContent(b);
+      chunk.add(b);
       f = false;
     });
     char b[32];
     snprintf(b, sizeof b, "],\"year\":%u,\"days\":[", year);
-    server.sendContent(b);
+    chunk.add(b);
   }
   bool first = true;
   dlog::readDays(year, [&](const pv::DayTotals& x) {
     char b[400];
     if (csv) {
+      char smin[6] = "", smax[6] = "";
+      if (x.socMin != 255) {
+        snprintf(smin, sizeof smin, "%u", x.socMin);
+        snprintf(smax, sizeof smax, "%u", x.socMax);
+      }
       snprintf(b, sizeof b, "%04lu-%02lu-%02lu;%.2f;%.2f;%.2f;%.2f;%.2f;%.2f;%u;%u;%s;%s;%d;%u\n",
                static_cast<unsigned long>(x.date / 10000), static_cast<unsigned long>(x.date / 100 % 100),
                static_cast<unsigned long>(x.date % 100), x.sunWh / 1000, x.houseWh / 1000, x.importWh / 1000,
-               x.exportWh / 1000, x.battInWh / 1000, x.battOutWh / 1000, x.peakSunW, x.peakHouseW,
-               x.socMin == 255 ? "" : String(x.socMin).c_str(), x.socMin == 255 ? "" : String(x.socMax).c_str(),
+               x.exportWh / 1000, x.battInWh / 1000, x.battOutWh / 1000, x.peakSunW, x.peakHouseW, smin, smax,
                pv::autarkyPct(x.houseWh, x.importWh), x.gapMin);
       sendCsvLine(b);
     } else {
       b[0] = first ? ' ' : ',';
       dayJson(x, b + 1, sizeof b - 1);
-      server.sendContent(b);
+      chunk.add(b);
     }
     first = false;
   });
-  if (!csv) server.sendContent("]}");
-  endChunked();
+  if (!csv) chunk.add("]}");
+  chunk.end();
 }
 
 void handleLogPeriods() {
@@ -765,10 +1084,9 @@ void handleLogPeriods() {
     }
     pv::addPeriod(years.back(), m);
   }
-  bool csv = server.hasArg("csv");
-  if (csv) {
-    beginChunked("text/csv; charset=utf-8", "pv-monitor-monate.csv");
-    server.sendContent("Monat;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Akku geladen kWh;Akku geliefert kWh;Tage;Autarkie %\n");
+  if (hasArg("csv")) {
+    chunk.begin("text/csv; charset=utf-8", "pv-monitor-monate.csv");
+    chunk.add("Monat;Sonne kWh;Verbrauch kWh;Bezug kWh;Einspeisung kWh;Akku geladen kWh;Akku geliefert kWh;Tage;Autarkie %\n");
     for (const auto& m : months) {
       char b[200];
       snprintf(b, sizeof b, "%04lu-%02lu;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%u;%d\n", static_cast<unsigned long>(m.key / 100),
@@ -776,26 +1094,26 @@ void handleLogPeriods() {
                m.exportWh / 1000, m.battInWh / 1000, m.battOutWh / 1000, m.days, pv::autarkyPct(m.houseWh, m.importWh));
       sendCsvLine(b);
     }
-    endChunked();
+    chunk.end();
     return;
   }
-  beginChunked("application/json");
-  server.sendContent("{\"months\":[");
+  chunk.begin("application/json");
+  chunk.add("{\"months\":[");
   for (size_t i = 0; i < months.size(); ++i) {
     char b[300];
     b[0] = i ? ',' : ' ';
     periodJson(months[i], b + 1, sizeof b - 1);
-    server.sendContent(b);
+    chunk.add(b);
   }
-  server.sendContent("],\"years\":[");
+  chunk.add("],\"years\":[");
   for (size_t i = 0; i < years.size(); ++i) {
     char b[300];
     b[0] = i ? ',' : ' ';
     periodJson(years[i], b + 1, sizeof b - 1);
-    server.sendContent(b);
+    chunk.add(b);
   }
-  server.sendContent("]}");
-  endChunked();
+  chunk.add("]}");
+  chunk.end();
 }
 
 void handleReboot() {
@@ -807,20 +1125,35 @@ void handleReboot() {
 
 void handleLedTest() {
   if (!guard(true)) return;
+  JsonDocument in;
+  bool hasBody = R->content_len > 0 && parseBody(in);
   {
     StateLock l;
     g.ledTestUntil = nowMs() + 5000;
     g.ledTestPattern = 4;
-  }
-  JsonDocument in;
-  if (parseBody(in) && in["pattern"].is<int>()) {
-    int p = in["pattern"].as<int>();
-    if (p >= 1 && p < pv::kLedPatterns) {
-      StateLock l;
-      g.ledTestPattern = static_cast<uint8_t>(p);
+    if (hasBody && in["pattern"].is<int>()) {
+      int p = in["pattern"].as<int>();
+      if (p >= 1 && p < pv::kLedPatterns) g.ledTestPattern = static_cast<uint8_t>(p);
     }
   }
   sendMsg(200, "LED zeigt das Muster jetzt 5 Sekunden.");
+}
+
+// Display-Seite aus dem Webinterface weiterblättern (Pfeile am Display-Spiegel)
+void handlePage() {
+  if (!guard(true)) return;
+  JsonDocument in;
+  if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
+  int dir = in["dir"] | 0;
+  bool allowed;
+  {
+    StateLock l;
+    allowed = g.cfg.webPageNav;
+  }
+  if (!allowed) return sendMsg(403, "Blättern im Webinterface ist ausgeschaltet (Einstellungen → Anzeige)");
+  if (dir != 1 && dir != -1) return sendMsg(400, "Ungültige Richtung");
+  g.webPageCmd = static_cast<int8_t>(dir);
+  sendMsg(200, "ok");
 }
 
 void handleFactory() {
@@ -833,43 +1166,54 @@ void handleFactory() {
 }
 
 // ------------------------------------------------------------- Update (S10)
-void handleUpdateUpload() {
-  HTTPUpload& up = server.upload();
-  if (up.status == UPLOAD_FILE_START) {
-    uploadAuthorized = isAuthed() && csrfOk();
-    uploadFailed = false;
-    uploadError[0] = 0;
-    if (!uploadAuthorized) return;
-    LOGI("update", "Update gestartet: %s", up.filename.c_str());
-    if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
-      uploadFailed = true;
-      snprintf(uploadError, sizeof uploadError, "Update nicht möglich: %s", Update.errorString());
-    }
-  } else if (up.status == UPLOAD_FILE_WRITE) {
-    if (!uploadAuthorized || uploadFailed) return;
-    if (Update.write(up.buf, up.currentSize) != up.currentSize) {
-      uploadFailed = true;
-      snprintf(uploadError, sizeof uploadError, "Schreibfehler: %s", Update.errorString());
-      Update.abort();
-    }
-  } else if (up.status == UPLOAD_FILE_END) {
-    if (!uploadAuthorized || uploadFailed) return;
-    if (!Update.end(true)) {  // prüft Größe, Magic und SHA-256 des Abbilds
-      uploadFailed = true;
-      snprintf(uploadError, sizeof uploadError, "Datei ungültig: %s", Update.errorString());
-    }
-  } else if (up.status == UPLOAD_FILE_ABORTED) {
-    Update.abort();
-    uploadFailed = true;
-    snprintf(uploadError, sizeof uploadError, "Übertragung abgebrochen");
+// Die Seite schickt firmware.bin als rohen Rumpf (kein Formular).
+void handleUpdate() {
+  if (!guard(true)) {
+    closeAfter = true;
+    return;
   }
-}
-
-void handleUpdateDone() {
-  if (!uploadAuthorized) return sendMsg(401, "Bitte anmelden");
-  if (uploadFailed || !Update.isFinished()) {
-    LOGW("update", "%s", uploadError[0] ? uploadError : "Update unvollständig");
-    return sendMsg(400, uploadError[0] ? uploadError : "Update unvollständig");
+  size_t total = R->content_len;
+  if (total < 1024 || total > 0x1D0000) {
+    closeAfter = true;
+    return sendMsg(400, "Datei hat eine unpassende Größe – bitte firmware.bin wählen");
+  }
+  LOGI("update", "Update gestartet (%u Bytes)", static_cast<unsigned>(total));
+  if (!Update.begin(total, U_FLASH)) {
+    closeAfter = true;
+    char m[80];
+    snprintf(m, sizeof m, "Update nicht möglich: %s", Update.errorString());
+    return sendMsg(400, m);
+  }
+  static uint8_t buf[2048];
+  size_t left = total;
+  int timeouts = 0;
+  const char* err = nullptr;
+  while (left) {
+    int r = httpd_req_recv(R, reinterpret_cast<char*>(buf), left < sizeof buf ? left : sizeof buf);
+    if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
+    if (r <= 0) {
+      err = "Übertragung abgebrochen";
+      break;
+    }
+    timeouts = 0;
+    if (Update.write(buf, r) != static_cast<size_t>(r)) {
+      err = "Schreibfehler";
+      break;
+    }
+    left -= r;
+  }
+  char m[96];
+  if (err) {
+    Update.abort();
+    closeAfter = true;
+    snprintf(m, sizeof m, "%s: %s", err, Update.errorString());
+    LOGW("update", "%s", m);
+    return sendMsg(400, m);
+  }
+  if (!Update.end(true)) {  // prüft Größe, Magic und SHA-256 des Abbilds
+    snprintf(m, sizeof m, "Datei ungültig: %s", Update.errorString());
+    LOGW("update", "%s", m);
+    return sendMsg(400, m);
   }
   LOGI("update", "Update gespeichert - Neustart. Startet die neue Version nicht sauber, kommt die alte zurück.");
   sendMsg(200, "Update erfolgreich. Das Gerät startet neu (ca. 20 s).");
@@ -877,58 +1221,106 @@ void handleUpdateDone() {
   g.reqReboot = true;
 }
 
-void handleNotFound() {
-  // Captive Portal: fremde Hostnamen auf die Einrichtungsseite umleiten
-  String host = server.hostHeader();
+// Captive Portal: fremde Hostnamen auf die Einrichtungsseite umleiten
+esp_err_t notFound(httpd_req_t* r, httpd_err_code_t) {
+  Scope sc(r);
+  char host[96] = "";
+  getHeader("Host", host, sizeof host);
   bool ap;
   {
     StateLock l;
     ap = g.apActive;
   }
-  if (ap && host.length() && host != "192.168.4.1" && host.indexOf("pvmonitor") < 0) {
-    server.sendHeader("Location", "http://192.168.4.1/", true);
-    server.send(302, "text/plain", "");
-    return;
+  if (ap && host[0] && strcmp(host, "192.168.4.1") != 0 && !strstr(host, "pvmonitor")) {
+    httpd_resp_set_status(r, "302 Found");
+    httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/");
+    httpd_resp_send(r, nullptr, 0);
+    return ESP_OK;
   }
-  server.send(404, "text/plain", "Nicht gefunden");
+  sendRaw(404, "text/plain", "Nicht gefunden", 14);
+  return ESP_OK;
 }
+
+void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
+  httpd_uri_t u = {};
+  u.uri = uri;
+  u.method = method;
+  u.handler = fn;
+  if (httpd_register_uri_handler(srv, &u) != ESP_OK) LOGE("web", "Adresse %s nicht registriert", uri);
+}
+
+#define H(fn)                          \
+  [](httpd_req_t* r) -> esp_err_t {    \
+    Scope sc(r);                       \
+    fn();                              \
+    return closeAfter ? ESP_FAIL : ESP_OK; \
+  }
 
 }  // namespace
 
-void webBegin() {
-  const char* hdrs[] = {"Cookie", "X-PV"};
-  server.collectHeaders(hdrs, 2);
-  server.on("/", HTTP_GET, handleIndex);
-  // Typische Prüfadressen der Handys für das Captive Portal
-  for (const char* p : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/connecttest.txt", "/ncsi.txt"})
-    server.on(p, HTTP_GET, handleIndex);
-  server.on("/api/session", HTTP_GET, handleSession);
-  server.on("/api/login", HTTP_POST, handleLogin);
-  server.on("/api/logout", HTTP_POST, handleLogout);
-  server.on("/api/password", HTTP_POST, handleSetPassword);
-  server.on("/api/status", HTTP_GET, handleStatus);
-  server.on("/api/config", HTTP_GET, handleGetConfig);
-  server.on("/api/config", HTTP_POST, handlePostConfig);
-  server.on("/api/wifi/scan", HTTP_GET, handleScan);
-  server.on("/api/ecoflow/test", HTTP_POST, handleEcoflowTest);
-  server.on("/api/shelly/discover", HTTP_GET, handleShellyDiscover);
-  server.on("/api/shelly/test", HTTP_POST, handleShellyTest);
-  server.on("/api/log", HTTP_GET, handleLog);
-  server.on("/api/backup", HTTP_GET, handleBackup);
-  server.on("/api/restore", HTTP_POST, handleRestore);
-  server.on("/api/history", HTTP_GET, handleHistory);
-  server.on("/api/history.csv", HTTP_GET, handleHistoryCsv);
-  server.on("/api/log/info", HTTP_GET, handleLogInfo);
-  server.on("/api/log/curves", HTTP_GET, handleLogCurves);
-  server.on("/api/log/curve", HTTP_GET, handleLogCurve);
-  server.on("/api/log/days", HTTP_GET, handleLogDays);
-  server.on("/api/log/periods", HTTP_GET, handleLogPeriods);
-  server.on("/api/reboot", HTTP_POST, handleReboot);
-  server.on("/api/led/test", HTTP_POST, handleLedTest);
-  server.on("/api/factory", HTTP_POST, handleFactory);
-  server.on("/api/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
-  server.onNotFound(handleNotFound);
-  server.begin();
+void webHashPassword(const char* pass, const char* salt, char out[65]) {
+  uint8_t key[32];
+  mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, reinterpret_cast<const unsigned char*>(pass), strlen(pass),
+                                reinterpret_cast<const unsigned char*>(salt), strlen(salt), 10000, sizeof key, key);
+  pv::toHex(key, sizeof key, out);
+  memset(key, 0, sizeof key);
 }
 
-void webHandle() { server.handleClient(); }
+void webBegin() {
+  job.m = xSemaphoreCreateMutex();
+  xTaskCreate(jobTask, "webjob", 6144, nullptr, 1, &job.task);
+
+  httpd_config_t c = HTTPD_DEFAULT_CONFIG();
+  c.server_port = 80;
+  c.max_uri_handlers = 48;
+  c.max_open_sockets = 6;     // Handy + PC + ... (LWIP: 16 Sockets insgesamt, MQTT/Shelly brauchen auch welche)
+  c.lru_purge_enable = true;  // bei Bedarf älteste Verbindung schließen statt neue abzuweisen
+  c.recv_wait_timeout = 5;
+  c.send_wait_timeout = 5;
+  c.stack_size = 8192;
+  c.task_priority = 2;
+  c.keep_alive_enable = true;  // tote Verbindungen (Handy weg) nach ~15 s erkennen
+  c.keep_alive_idle = 5;
+  c.keep_alive_interval = 5;
+  c.keep_alive_count = 3;
+  if (httpd_start(&srv, &c) != ESP_OK) {
+    LOGE("web", "Webserver startet nicht");
+    srv = nullptr;
+    return;
+  }
+  on("/", HTTP_GET, H(handleIndex));
+  // Typische Prüfadressen der Handys für das Captive Portal
+  for (const char* p : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/connecttest.txt", "/ncsi.txt"})
+    on(p, HTTP_GET, H(handleIndex));
+  on("/api/session", HTTP_GET, H(handleSession));
+  on("/api/login", HTTP_POST, H(handleLogin));
+  on("/api/logout", HTTP_POST, H(handleLogout));
+  on("/api/password", HTTP_POST, H(handleSetPassword));
+  on("/api/status", HTTP_GET, H(handleStatus));
+  on("/api/config", HTTP_GET, H(handleGetConfig));
+  on("/api/config", HTTP_POST, H(handlePostConfig));
+  on("/api/wifi/scan", HTTP_GET, H(handleScan));
+  on("/api/ecoflow/test", HTTP_POST, H(handleEcoflowTest));
+  on("/api/shelly/discover", HTTP_GET, H(handleShellyDiscover));
+  on("/api/shelly/test", HTTP_POST, H(handleShellyTestStart));
+  on("/api/shelly/test", HTTP_GET, H(handleShellyTestResult));
+  on("/api/log", HTTP_GET, H(handleLog));
+  on("/api/backup", HTTP_GET, H(handleBackup));
+  on("/api/restore", HTTP_POST, H(handleRestore));
+  on("/api/archive/backup", HTTP_GET, H(handleArchiveBackup));
+  on("/api/archive/restore", HTTP_POST, H(handleArchiveRestore));
+  on("/api/history", HTTP_GET, H(handleHistory));
+  on("/api/history.csv", HTTP_GET, H(handleHistoryCsv));
+  on("/api/log/info", HTTP_GET, H(handleLogInfo));
+  on("/api/log/curves", HTTP_GET, H(handleLogCurves));
+  on("/api/log/curve", HTTP_GET, H(handleLogCurve));
+  on("/api/log/days", HTTP_GET, H(handleLogDays));
+  on("/api/log/periods", HTTP_GET, H(handleLogPeriods));
+  on("/api/reboot", HTTP_POST, H(handleReboot));
+  on("/api/led/test", HTTP_POST, H(handleLedTest));
+  on("/api/page", HTTP_POST, H(handlePage));
+  on("/api/factory", HTTP_POST, H(handleFactory));
+  on("/api/update", HTTP_POST, H(handleUpdate));
+  httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, notFound);
+  LOGI("web", "Webserver bereit (bis zu %u Verbindungen)", static_cast<unsigned>(c.max_open_sockets));
+}

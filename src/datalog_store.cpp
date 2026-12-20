@@ -1,6 +1,7 @@
 #include "datalog_store.h"
 
 #include <LittleFS.h>
+#include <esp_rom_crc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
@@ -18,7 +19,7 @@ namespace {
 bool g_ok = false;
 char g_status[64] = "nicht gestartet";
 SemaphoreHandle_t g_mtx = nullptr;
-pv::WriteBudget g_budget(12);  // normal höchstens ca. 4 pro Stunde (Kurve alle 30 min, 1 Tag pro Tag)
+pv::WriteBudget g_budget(12, 100);  // normal ca. 2 pro Stunde, ~52 pro Tag (Kurve alle 30 min, Tag, Monat)
 
 struct Lock {
   Lock() { if (g_mtx) xSemaphoreTakeRecursive(g_mtx, portMAX_DELAY); }
@@ -34,12 +35,29 @@ struct FileHead {
 };
 #pragma pack(pop)
 
+// Belegungsgrenzen: Der Speicher wird nie voll. Freie Blöcke sind zugleich die Reserve für den
+// Verschleißausgleich (je mehr frei, desto länger hält der Flash) – Rechnung in docs/Datenhaltung.md
 constexpr size_t kMaxCurves = 60;      // höchstens so viele Tageskurven
-constexpr float kCurveFill = 0.70f;    // ab dieser Belegung älteste Kurven löschen
+constexpr float kCurveFill = 0.60f;    // ab dieser Belegung älteste Kurven löschen
 constexpr size_t kMinCurves = 7;
-constexpr float kYearFill = 0.85f;     // ab dieser Belegung ältestes Jahr der Tageswerte löschen (Monate bleiben)
+constexpr float kYearFill = 0.75f;     // ab dieser Belegung ältestes Jahr der Tageswerte löschen (Monate bleiben)
+constexpr size_t kReserveBytes = 24 * 1024;  // so viel bleibt immer frei; sonst wird nicht geschrieben
 
-bool writeOk() {
+size_t freeBytes() {
+  size_t t = LittleFS.totalBytes(), u = LittleFS.usedBytes();
+  return t > u ? t - u : 0;
+}
+
+void housekeeping();
+
+// Vor jedem Schreiben: Bremse und Mindest-Freiraum (Gerät läuft auch bei vollem Archiv weiter)
+bool writeOk(size_t bytes = 4096) {
+  if (freeBytes() < kReserveBytes + bytes) housekeeping();
+  if (freeBytes() < kReserveBytes + bytes) {
+    static uint32_t warnedFull = 0;
+    if (warnedFull++ % 50 == 0) LOGW("dlog", "Archiv voll - Schreiben übersprungen (Gerät läuft normal weiter)");
+    return false;
+  }
   if (g_budget.allow(nowMs())) return true;
   static uint32_t warned = 0;
   if (warned++ % 100 == 0) LOGW("dlog", "Schreibbremse: zu viele Schreibvorgänge, übersprungen");
@@ -129,7 +147,13 @@ void housekeeping() {
     curvePath(c[i++], p, sizeof p);
     LittleFS.remove(p);
   }
-  if (fill() > kYearFill) {
+  // Notfalls auch unter die Mindestzahl Kurven, bevor Tageswerte gelöscht werden
+  while (c.size() - i > 1 && freeBytes() < kReserveBytes + 8192) {
+    char p[24];
+    curvePath(c[i++], p, sizeof p);
+    LittleFS.remove(p);
+  }
+  for (int guard = 0; guard < 3 && (fill() > kYearFill || freeBytes() < kReserveBytes); ++guard) {
     std::vector<uint32_t> y;
     listDir("/d", y);
     if (y.size() > 1) {
@@ -137,6 +161,8 @@ void housekeeping() {
       dayPath(static_cast<uint16_t>(y.front()), p, sizeof p);
       LittleFS.remove(p);
       LOGW("dlog", "Speicher fast voll: Tageswerte %u gelöscht (Monatssummen bleiben)", static_cast<unsigned>(y.front()));
+    } else {
+      break;
     }
   }
 }
@@ -152,7 +178,7 @@ void closeMonth(uint32_t yyyymm) {
   readRecords<pv::DayTotals>(p, "PVD", [&](const pv::DayTotals& d) {
     if (d.date / 100 == yyyymm) pv::addDay(m, d);
   });
-  if (!m.days || !writeOk()) return;
+  if (!m.days || !writeOk(sizeof m)) return;
   File f;
   if (!openRecords("/m.bin", "PVM", sizeof m, f)) return;
   f.write(reinterpret_cast<uint8_t*>(&m), sizeof m);
@@ -199,7 +225,7 @@ bool appendCurve(uint32_t date, const pv::CurveSample* s, int upToSlot) {
     }
   }
   if (static_cast<int>(have) > upToSlot) return true;  // schon gesichert
-  if (!writeOk()) return false;
+  if (!writeOk((upToSlot + 1 - have) * sizeof(pv::CurveSample))) return false;
   File f = LittleFS.open(p, "a");
   if (!f) return false;
   size_t n = upToSlot + 1 - have;
@@ -245,7 +271,7 @@ bool appendDay(const pv::DayTotals& d) {
     hasLast = lastRecord(pp, "PVD", sizeof last, &last);
   }
   if (hasLast && last.date >= d.date) return true;  // schon gespeichert (z. B. nach Neustart)
-  if (!writeOk()) return false;
+  if (!writeOk(sizeof d)) return false;
   File f;
   if (!openRecords(p, "PVD", sizeof d, f)) return false;
   bool ok = f.write(reinterpret_cast<const uint8_t*>(&d), sizeof d) == sizeof d;
@@ -301,6 +327,221 @@ Info info() {
     });
   }
   return i;
+}
+
+// ------------------------------------------------------------ Archiv sichern
+namespace {
+// Nur diese Pfade gehören zum Archiv (verhindert fremde Dateien und Pfadtricks)
+bool validPath(const char* p, uint32_t* maxSize) {
+  size_t n = strlen(p);
+  auto digits = [&](size_t from, size_t cnt) {
+    for (size_t k = from; k < from + cnt; ++k)
+      if (p[k] < '0' || p[k] > '9') return false;
+    return true;
+  };
+  if (strcmp(p, "/m.bin") == 0) {
+    *maxSize = 64 * 1024;
+    return true;
+  }
+  if (n == 11 && strncmp(p, "/d/", 3) == 0 && digits(3, 4) && strcmp(p + 7, ".bin") == 0) {
+    *maxSize = 32 * 1024;
+    return true;
+  }
+  if (n == 15 && strncmp(p, "/c/", 3) == 0 && digits(3, 8) && strcmp(p + 11, ".bin") == 0) {
+    *maxSize = pv::kCurveSlots * sizeof(pv::CurveSample);
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+bool exportAll(const std::function<bool(const uint8_t*, size_t)>& write) {
+  if (!g_ok) return false;
+  Lock l;
+  if (!write(reinterpret_cast<const uint8_t*>("PVA\x01"), 4)) return false;
+  std::vector<std::string> paths;
+  paths.push_back("/m.bin");
+  for (const char* dir : {"/d", "/c"}) {
+    std::vector<uint32_t> v;
+    listDir(dir, v);
+    for (uint32_t x : v) {
+      char p[24];
+      if (dir[1] == 'd') dayPath(static_cast<uint16_t>(x), p, sizeof p);
+      else curvePath(x, p, sizeof p);
+      paths.push_back(p);
+    }
+  }
+  uint8_t buf[512];
+  for (const auto& path : paths) {
+    File f = LittleFS.open(path.c_str(), "r");
+    if (!f) continue;
+    uint32_t size = f.size();
+    uint8_t plen = static_cast<uint8_t>(path.size());
+    if (!write(&plen, 1) || !write(reinterpret_cast<const uint8_t*>(path.data()), plen) ||
+        !write(reinterpret_cast<const uint8_t*>(&size), 4)) {
+      f.close();
+      return false;
+    }
+    uint32_t crc = 0, left = size;
+    while (left) {
+      size_t n = f.read(buf, left < sizeof buf ? left : sizeof buf);
+      if (!n) break;
+      crc = esp_rom_crc32_le(crc, buf, n);
+      if (!write(buf, n)) {
+        f.close();
+        return false;
+      }
+      left -= n;
+    }
+    f.close();
+    if (left) return false;
+    if (!write(reinterpret_cast<const uint8_t*>(&crc), 4)) return false;
+  }
+  uint8_t end = 0;
+  return write(&end, 1);
+}
+
+Importer::Importer() {
+  if (g_mtx) xSemaphoreTakeRecursive(g_mtx, portMAX_DELAY);
+}
+Importer::~Importer() {
+  if (file_) {
+    static_cast<File*>(file_)->close();
+    delete static_cast<File*>(file_);
+    LittleFS.remove("/r.tmp");
+  }
+  if (g_mtx) xSemaphoreGiveRecursive(g_mtx);
+}
+
+bool Importer::fail(const char* e) {
+  if (!err_[0]) snprintf(err_, sizeof err_, "%s", e);
+  state_ = 99;
+  return false;
+}
+
+bool Importer::beginFile() {
+  uint32_t maxSize = 0;
+  if (!validPath(path_, &maxSize)) return fail("Datei enthält unbekannte Pfade");
+  if (size_ > maxSize) return fail("Datei zu groß");
+  if (freeBytes() < size_ + kReserveBytes) housekeeping();
+  if (freeBytes() < size_ + kReserveBytes) return fail("Nicht genug Platz im Archiv");
+  File* f = new File(LittleFS.open("/r.tmp", "w"));
+  if (!*f) {
+    delete f;
+    return fail("Schreiben nicht möglich");
+  }
+  file_ = f;
+  got_ = 0;
+  crc_ = 0;
+  return true;
+}
+
+bool Importer::endFile() {
+  File* f = static_cast<File*>(file_);
+  f->close();
+  delete f;
+  file_ = nullptr;
+  uint32_t want;
+  memcpy(&want, hdr_, 4);
+  if (want != crc_) {
+    LittleFS.remove("/r.tmp");
+    return fail("Prüfsumme falsch – Datei beschädigt");
+  }
+  // Heutige Kurve nicht überschreiben (läuft gerade im Arbeitsspeicher weiter)
+  uint32_t today;
+  {
+    StateLock l;
+    today = g.curveDate;
+  }
+  char tp[24];
+  curvePath(today, tp, sizeof tp);
+  if (today && strcmp(path_, tp) == 0) {
+    LittleFS.remove("/r.tmp");
+    return true;
+  }
+  LittleFS.remove(path_);
+  if (!LittleFS.rename("/r.tmp", path_)) return fail("Umbenennen fehlgeschlagen");
+  ++files_;
+  return true;
+}
+
+bool Importer::feed(const uint8_t* p, size_t n) {
+  if (!g_ok) return fail("Archiv nicht verfügbar");
+  while (n) {
+    switch (state_) {
+      case 0:  // Kopf
+        hdr_[hn_++] = *p++;
+        --n;
+        if (hn_ == 4) {
+          if (memcmp(hdr_, "PVA\x01", 4) != 0) return fail("Das ist keine Archivsicherung des PV Monitors");
+          state_ = 1;
+          hn_ = 0;
+        }
+        break;
+      case 1:  // Pfadlänge
+        plen_ = *p++;
+        --n;
+        if (plen_ == 0) {
+          state_ = 10;  // Ende
+        } else if (plen_ >= sizeof path_) {
+          return fail("Ungültiger Pfad");
+        } else {
+          hn_ = 0;
+          state_ = 2;
+        }
+        break;
+      case 2:  // Pfad
+        path_[hn_++] = static_cast<char>(*p++);
+        --n;
+        if (hn_ == plen_) {
+          path_[hn_] = 0;
+          hn_ = 0;
+          state_ = 3;
+        }
+        break;
+      case 3:  // Größe
+        hdr_[hn_++] = *p++;
+        --n;
+        if (hn_ == 4) {
+          memcpy(&size_, hdr_, 4);
+          hn_ = 0;
+          if (!beginFile()) return false;
+          state_ = size_ ? 4 : 5;
+        }
+        break;
+      case 4: {  // Daten
+        size_t k = size_ - got_ < n ? size_ - got_ : n;
+        if (static_cast<File*>(file_)->write(p, k) != k) return fail("Schreiben fehlgeschlagen");
+        crc_ = esp_rom_crc32_le(crc_, p, k);
+        got_ += k;
+        p += k;
+        n -= k;
+        if (got_ == size_) state_ = 5;
+        break;
+      }
+      case 5:  // CRC
+        hdr_[hn_++] = *p++;
+        --n;
+        if (hn_ == 4) {
+          hn_ = 0;
+          if (!endFile()) return false;
+          state_ = 1;
+        }
+        break;
+      case 10:
+        return fail("Daten nach dem Ende");
+      default:
+        return false;
+    }
+  }
+  return true;
+}
+
+bool Importer::finish() {
+  if (state_ != 10) return fail(err_[0] ? err_ : "Datei unvollständig");
+  housekeeping();
+  LOGI("dlog", "Archiv wiederhergestellt: %d Dateien", files_);
+  return true;
 }
 
 }  // namespace dlog

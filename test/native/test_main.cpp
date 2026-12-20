@@ -978,6 +978,13 @@ TEST(write_budget_limits_runaway_writes) {
   CHECK(b.denied() == 95);
   CHECK(b.allow(1000 + 3600000ULL));  // nächste Stunde wieder frei
   CHECK(b.total() == 6);
+  // Tagesgrenze: 3 pro Stunde, höchstens 10 pro Tag
+  WriteBudget d(3, 10);
+  int n = 0;
+  for (int h = 0; h < 24; ++h)
+    for (int i = 0; i < 20; ++i) n += d.allow(h * 3600000ULL + i * 1000ULL);
+  CHECK(n == 10);
+  CHECK(d.allow(24 * 3600000ULL + 5000));  // nächster Tag
 }
 
 TEST(day_history_v2_size) {
@@ -1244,6 +1251,190 @@ TEST(settings_json_never_exports_secrets) {
   CHECK(t.bright.minPct == 1);
   CHECK(t.rotateS == 3);
   CHECK_STR(t.hostname, "pv-monitor-");
+}
+
+// ---------------------------------------------------------------- 0.9.5
+// Teiler mit LDR unten (umgekehrt angeschlossen), ADC sättigt wie beim ESP32-C3 bei ca. 2920 mV
+static float divMv(float rLdr, float rp, float fixedR = 10000) {
+  float bottom = rp > 0 ? 1.0f / (1.0f / rLdr + 1.0f / rp) : rLdr;
+  float mv = 3300.0f * bottom / (bottom + fixedR);
+  return mv > 2920 ? 2920 : mv;
+}
+static float rAtLux(float lux, const BrightnessSettings& s) { return s.ldrR10 * std::pow(lux / 10.0f, -s.ldrGamma); }
+
+TEST(ldr_assist_extends_dark_range_and_calibrates_pull) {
+  BrightnessSettings s;
+  s.sensorInverted = true;
+  s.ldrAssist = 1;
+  s.pullR = 30000;  // Startwert falsch, echter Wert 45 kOhm
+  const float realRp = 45000;
+  LdrEstimator e;
+  // Abends ~8 Lux: beide Messungen im genauen Bereich -> Wirkung erkannt, Widerstand nachgemessen
+  for (int i = 0; i < 400; ++i) {
+    float r = rAtLux(8, s);
+    e.update({divMv(r, 0), divMv(r, realRp)}, s);
+  }
+  CHECK(e.assistState() == 1);
+  CHECK(std::fabs(e.pullR() - realRp) < 3000);
+  // Ohne Hilfe sind 1 Lux und 0,2 Lux beide am ADC-Anschlag (nicht unterscheidbar)
+  CHECK(divMv(rAtLux(1, s), 0) > 2900 && divMv(rAtLux(0.2f, s), 0) > 2900);
+  // Mit Hilfe: deutlich verschieden und nahe am echten Wert
+  float l1 = e.update({divMv(rAtLux(1, s), 0), divMv(rAtLux(1, s), realRp)}, s);
+  CHECK(e.usingAssist() && e.saturated());
+  float l02 = e.update({divMv(rAtLux(0.2f, s), 0), divMv(rAtLux(0.2f, s), realRp)}, s);
+  CHECK(l1 > 0.7f && l1 < 1.4f);
+  CHECK(l02 > 0.1f && l02 < 0.35f);
+  // Hell: ohne Hilfswiderstand gerechnet
+  float l300 = e.update({divMv(rAtLux(300, s), 0), divMv(rAtLux(300, s), realRp)}, s);
+  CHECK(!e.usingAssist() && l300 > 250 && l300 < 360);
+  // Pull-Widerstand wirkt nicht (z. B. Pin-Eigenschaft): erkannt, keine Verfälschung
+  LdrEstimator n;
+  for (int i = 0; i < 300; ++i) {
+    float r = rAtLux(8, s);
+    n.update({divMv(r, 0), divMv(r, 0)}, s);
+  }
+  CHECK(n.assistState() == 2);
+  float lx = n.update({divMv(rAtLux(8, s), 0), divMv(rAtLux(8, s), 0)}, s);
+  CHECK(lx > 6 && lx < 10);
+  // Aus: nur die einfache Messung zählt
+  s.ldrAssist = 0;
+  LdrEstimator o;
+  float lo = o.update({divMv(rAtLux(1, s), 0), divMv(rAtLux(1, s), realRp)}, s);
+  CHECK(!o.usingAssist() && lo > 0.5f && lo < 1.5f);
+}
+
+TEST(page_rotator_web_step_and_preview) {
+  PageRotator p;
+  p.configure((1 << 0) | (1 << 1) | (1 << 4), 0);  // Standard, Heute, Info
+  p.step(+1, false, false);
+  CHECK(p.current() == PageId::Today);
+  p.step(-1, false, false);
+  CHECK(p.current() == PageId::Main);
+  p.step(-1, false, false);
+  CHECK(p.current() == PageId::Info);
+  // Vorschau ausgeschalteter Seiten: Großanzeige ist aus, wird aber gezeigt und bleibt stehen
+  p.step(-1, false, true);  // Info -> (Tipp übersprungen) -> Großanzeige
+  CHECK(p.current() == PageId::Big);
+  p.tick(1, false, E_NONE);
+  CHECK(p.current() == PageId::Big);
+  // Tipp ohne Überschuss wird auch in der Vorschau übersprungen
+  p.step(+1, false, true);
+  CHECK(p.current() == PageId::Info);
+  // nach der Rückkehrzeit wieder Standardseite
+  p.step(-1, false, true);
+  CHECK(p.current() == PageId::Big);
+  for (int i = 0; i < 130; ++i) p.tick(1, false, E_NONE);
+  CHECK(p.current() == PageId::Main);
+}
+
+TEST(backup_roundtrip_keeps_every_setting) {
+  Settings a;
+  std::strcpy(a.wifiSsid, "Netz");
+  a.wifiTxQdBm = 34;
+  a.efMode = EcoflowMode::OpenApi;
+  std::strcpy(a.efSn, "BK11ZTEST");
+  std::strcpy(a.efApiHost, "api-a.ecoflow.com");
+  a.openApiPollS = 30;
+  a.consentGiven = true;
+  a.shellyEnabled = true;
+  std::strcpy(a.shellyHost, "192.168.1.50");
+  std::strcpy(a.shellyUser, "ich");
+  a.shellyPollMs = 2500;
+  a.shellyGen = ShellyGenPref::Gen2Plus;
+  a.calc.gridSource = GridSource::ShellyOnly;
+  a.calc.houseMode = HouseMode::Calculated;
+  a.calc.invertShelly = a.calc.invertBattery = a.calc.invertStream = a.calc.invertEfGrid = true;
+  a.calc.efOldS = 90;
+  a.calc.efMissingS = 400;
+  a.calc.shOldS = 20;
+  a.calc.shMissingS = 70;
+  a.calc.smoothing = 0.5f;
+  a.calc.schukoInHouse = true;
+  a.lcdRom = LcdRom::A02;
+  a.lcdAddr = 0x3F;
+  a.pagesMask = 0x17;
+  a.rotateS = 20;
+  a.showBattPower = true;
+  a.bigMask = 0x1FF;
+  a.bigCycleS = 12;
+  a.bigSkipIdle = false;
+  a.tipThresholdW = 700;
+  a.tipMinMinutes = 25;
+  a.pageTiming.msgOnS = 7;
+  a.pageTiming.msgOffS = 9;
+  a.pageTiming.tipAltS = 15;
+  a.pageTiming.manualReturnS = 200;
+  a.webPageNav = false;
+  a.webPageWake = true;
+  a.webPageAll = true;
+  for (int i = 0; i < kLedConds; ++i) {
+    a.led.rules[i].pattern = static_cast<LedPattern>(i % kLedPatterns);
+    a.led.rules[i].prio = static_cast<uint8_t>(40 + i);
+  }
+  a.led.maxPct = 70;
+  a.led.dimPct = 20;
+  a.led.exportW = 123;
+  a.led.sunW = 77;
+  a.led.houseHighW = 2500;
+  a.led.socLowPct = 15;
+  a.led.socFullPct = 95;
+  a.led.followDisplay = false;
+  a.led.importOnW = 150;
+  a.led.importOffW = 60;
+  BrightnessSettings& b = a.bright;
+  b.minPct = 5;
+  b.maxPct = 90;
+  b.luxLow = 3;
+  b.luxHigh = 500;
+  b.darkLux = 0.4f;
+  b.darkDelayS = 60;
+  b.lightLux = 1.5f;
+  b.lightDelayS = 4;
+  b.filterS = 3;
+  b.rampPctS = 20;
+  b.stepPct = 6;
+  b.wakePct = 30;
+  b.wakeS = 45;
+  b.fallbackPct = 60;
+  b.sensorInverted = true;
+  b.sensorEnabled = false;
+  b.ldrR10 = 20000;
+  b.ldrGamma = 0.8f;
+  b.fixedR = 4700;
+  b.ldrAssist = 2;
+  b.pullR = 50000;
+  a.nightEnabled = true;
+  a.nightStartMin = 22 * 60;
+  a.nightEndMin = 7 * 60;
+  std::strcpy(a.tz, "GMT0BST,M3.5.0/1,M10.5.0");
+  std::strcpy(a.ntpServer, "fritz.box");
+  std::strcpy(a.hostname, "pv-oma");
+  a.demo = true;
+  a.demoScenario = 4;
+  a.clampAll();
+  JsonDocument d1;
+  settingsToJson(a, d1.to<JsonObject>());
+  std::string j1;
+  serializeJson(d1, j1);
+  // Gerät mit Werkseinstellungen: Sicherung einspielen (ohne Geheimnisse, wie /api/restore)
+  JsonDocument in;
+  CHECK(!deserializeJson(in, j1));
+  Settings b2;
+  settingsFromJson(in.as<JsonObjectConst>(), b2, false);
+  JsonDocument d2;
+  settingsToJson(b2, d2.to<JsonObject>());
+  std::string j2;
+  serializeJson(d2, j2);
+  CHECK(j1 == j2);
+  if (j1 != j2) std::printf("  vorher:  %s\n  nachher: %s\n", j1.c_str(), j2.c_str());
+  // Kaputte Werte aus einer manipulierten Datei werden begrenzt
+  JsonDocument bad;
+  bad["shelly"]["gen"] = 9;
+  bad["display"]["addr"] = 0x50;
+  bad["system"]["demoScenario"] = 200;
+  bad["bright"]["ldrAssist"] = 7;
+  settingsFromJson(bad.as<JsonObjectConst>(), b2, false);
+  CHECK(b2.shellyGen == ShellyGenPref::Auto && b2.lcdAddr == 0 && b2.demoScenario == 5 && b2.bright.ldrAssist == 2);
 }
 
 int main() { return tt::runAll(); }

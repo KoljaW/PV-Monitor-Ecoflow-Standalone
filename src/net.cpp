@@ -191,14 +191,13 @@ void netTask(void*) {
       netLoop();
     }
     if (apUp) dns.processNextRequest();
-    webHandle();
-    vTaskDelay(pdMS_TO_TICKS(5));
+    vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
 
 }  // namespace
 
-void startNetTask() { xTaskCreate(netTask, "net", 10240, nullptr, 2, nullptr); }
+void startNetTask() { xTaskCreate(netTask, "net", 6144, nullptr, 2, nullptr); }
 
 void netRequestAp() {
   StateLock l;

@@ -31,6 +31,34 @@ void readDays(uint16_t year, const std::function<void(const pv::DayTotals&)>& cb
 void readMonths(const std::function<void(const pv::PeriodTotals&)>& cb);
 void listYears(const std::function<void(uint16_t)>& cb);  // aufsteigend
 
+// Archiv sichern/wiederherstellen (Datei "pv-monitor-archiv.bin").
+// Format: "PVA\x01", dann je Datei: Länge Pfad (1 Byte), Pfad, Größe (4 Byte), Daten, CRC32 (4 Byte); Ende: 0.
+// Beim Einspielen werden nur gültige Archivpfade angenommen, jede Datei erst nach CRC-Prüfung ersetzt.
+bool exportAll(const std::function<bool(const uint8_t*, size_t)>& write);
+class Importer {
+ public:
+  Importer();
+  ~Importer();
+  bool feed(const uint8_t* p, size_t n);  // false = Fehler (error())
+  bool finish();                          // true = vollständig und gültig
+  const char* error() const { return err_; }
+  int files() const { return files_; }
+
+ private:
+  bool fail(const char* e);
+  bool beginFile();
+  bool endFile();
+  int state_ = 0;
+  uint8_t hdr_[8];
+  size_t hn_ = 0;
+  char path_[32] = "";
+  uint8_t plen_ = 0;
+  uint32_t size_ = 0, got_ = 0, crc_ = 0;
+  void* file_ = nullptr;
+  int files_ = 0;
+  char err_[64] = "";
+};
+
 struct Info {
   size_t totalBytes = 0, usedBytes = 0;
   int curves = 0, years = 0, months = 0;

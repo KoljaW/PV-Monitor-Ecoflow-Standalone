@@ -109,15 +109,20 @@ int autarkyPct(float houseWh, float importWh) {
 
 bool WriteBudget::allow(uint64_t nowMs) {
   if (!started_ || nowMs - hourStart_ >= 3600000ULL) {
+    if (!started_ || nowMs - dayStart_ >= 24ULL * 3600000ULL) {
+      dayStart_ = nowMs;
+      nDay_ = 0;
+    }
     started_ = true;
     hourStart_ = nowMs;
     n_ = 0;
   }
-  if (n_ >= max_) {
+  if (n_ >= max_ || (maxDay_ && nDay_ >= maxDay_)) {
     denied_++;
     return false;
   }
   n_++;
+  nDay_++;
   total_++;
   return true;
 }
