@@ -30,6 +30,9 @@ Version, Fehlercodes.
 
 ## Fehlercodes
 
+Ab 0.9.17 steht diese Liste auch im Webinterface unter **Diagnose → Fehlercodes** (aktive Codes oben markiert, die übrigen
+unter „Alle Fehlercodes anzeigen“).
+
 | Code | Anzeige | Bedeutung | Was tun |
 |---|---|---|---|
 | E01 | Kein WLAN, bitte Router prüfen | WLAN seit > 30 s weg | Router prüfen. Gerät versucht endlos neu (Pausen 5 s … 60 s). Nach 5 min öffnet es zusätzlich den Hotspot `PV-Monitor-XXXX` (z. B. nach Routertausch: dort neues WLAN eintragen). |

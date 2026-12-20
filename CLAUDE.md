@@ -70,7 +70,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
 - Neue Verbindungs- oder Arbeitsschritte bekommen eine `LOGD`-Zeile: Sie landet im ausführlichen Protokoll
   (`src/trace.cpp`, Fernhilfe), sonst nur seriell. Keine Geheimnisse in Protokollzeilen (Schwärzung ist nur Notbremse).
-- Fehlermeldungen nennen die Ursache (`diag::httpsFailText`), nie nur „nicht erreichbar“.
+- Fehlermeldungen nennen die Ursache (`diag::httpsFailText`), nie nur „nicht erreichbar“. Neuer Fehlercode: auch in
+  `ERRS` (`index.html`, Diagnose → Fehlercodes) und in der Tabelle der Wartungsanleitung.
 
 ## Webinterface
 - **Handy zuerst:** Jede Seite ab 360 px Breite voll bedienbar. Navigation auf dem Handy unten; lange Seiten

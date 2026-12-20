@@ -50,6 +50,13 @@ der 1. Generation schließt MQTT außerdem die Shelly-Cloud aus. Beides widerspr
 am Fremdgerät ändern“ – und am Einsatzort hängt der Shelly an EcoFlow. Darum bleibt es beim Abfragen per HTTP, aber
 schonend und mit harten Zeitlimits.
 
+**Und CoIoT nur mithören (ohne etwas am Shelly einzustellen)?** Geprüft (0.9.17), bewusst nicht umgesetzt: Gesendet
+wird dabei per UDP-Multicast; der kommt im WLAN je nach Router unzuverlässig an (Multicast wird oft gedrosselt oder
+verworfen), und ob und wie oft der Shelly ohne eingetragenes Ziel sendet, hängt von seinen Einstellungen ab – das
+dürfen wir nicht ändern. Dazu käme ein zweiter Empfangsweg (CoAP-Parser) bei schon knappem Firmware-Platz. Die
+HTTP-Abfrage alle 3 s ist am Gerät gemessen schnell (meist 60–150 ms) und zuverlässig. Ein Vorteil von CoIoT wäre nur
+etwas schnellere Reaktion bei Laständerungen – für eine Anzeige ohne Steuerung nicht nötig.
+
 ## Wenn der Shelly ab und zu hängt (z. B. 3EM der 1. Generation zu Hause)
 
 Der Webserver der 1. Generation ist schwach; unter Last bricht er Antworten auch mal ab. Was das Gerät dagegen tut:

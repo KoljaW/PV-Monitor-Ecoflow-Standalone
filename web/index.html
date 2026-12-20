@@ -43,6 +43,9 @@ summary{margin:14px 0 4px;font-weight:600;cursor:pointer;color:var(--acc)}
 .tile.buy .gd{display:inline-block;background:rgba(234,88,12,.15);color:#c2410c}
 .tile.even .gd{display:inline-block;background:var(--bg);color:var(--mut)}
 @media (prefers-color-scheme:dark){.tile.feed .gd{color:#4ade80}.tile.buy .gd{color:#fb923c}}
+.errl{border-top:1px solid var(--line);padding:9px 0}
+.errl.on{background:linear-gradient(90deg,rgba(234,88,12,.12),transparent);margin:0 -10px;padding:9px 10px;border-radius:10px;border-top-color:transparent}
+.errl b{display:inline-block;min-width:38px}.errl .w{font-size:14px;color:var(--mut);margin-top:2px}
 .tile .bar{height:6px;border-radius:9px;background:var(--bg);margin-top:6px;overflow:hidden}
 .tile .bar i{display:block;height:100%;width:0;background:var(--c);border-radius:9px;transition:width .6s}
 #t-sun{--c:var(--sun)} #t-house{--c:var(--house)} #t-soc{--c:var(--batt)} #t-grid{--c:var(--grid)}
@@ -424,6 +427,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <section id="v-diag" class="hidden">
   <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Zeigt alle Messwerte, Zähler und Fachbegriffe.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
   <div class="card"><h2>Gerät</h2><table id="sys"></table></div>
+  <div class="card" id="c-err"><h2>Fehlercodes</h2><p class="hint" style="margin-top:0">Meldungen, die das Gerät zeigen kann (auf dem Display z. B. „E02“), mit Bedeutung und was zu tun ist. Gerade aktive stehen oben.</p><div id="errl"></div></div>
   <div class="card x"><h2>Shelly-Messwerte <span class="xtag">Experte</span></h2><table id="shvals" class="shv"></table>
     <p class="hint">Je Phase bzw. Kanal: Leistung (+ = Bezug, − = Einspeisung), Spannung, Strom, Leistungsfaktor. Zählerstände wie im Shelly (Bezug/Einspeisung gesamt). Ausgegraute Zeilen zählen nicht zur Netzsumme.</p></div>
   <div class="card x"><h2>Vergleich (für die Installation) <span class="xtag">Experte</span></h2><table id="cmp"></table>
@@ -664,6 +668,25 @@ function dispFormRead(p){
 // ---------- Ablauf
 function remUi(n){const e=$('#remn');if(e)e.textContent=n?`„Angemeldet bleiben“ ist auf ${n} ${n==1?'Gerät':'Geräten'} aktiv (je 30 Tage ab Anmeldung). „Überall abmelden“ beendet alle Anmeldungen sofort, auch diese hier.`:'„Angemeldet bleiben“ ist auf keinem Gerät aktiv. „Überall abmelden“ beendet trotzdem alle offenen Anmeldungen.'}
 $('#logall').onclick=async()=>{if(!confirm('Wirklich alle Geräte abmelden? Danach ist überall wieder das Webpasswort nötig.'))return;try{await api('/api/logout-all',{method:'POST'});location.reload()}catch(e){msg('#logallm',e.message)}};
+// Fehlercodes: Bedeutung und was zu tun ist (Kurzfassung der Wartungsanleitung)
+const ERRS=[['E01','Kein WLAN','Router prüfen. Das Gerät versucht es selbst weiter; nach 5 min öffnet es zusätzlich den Einrichtungs-Hotspot (z. B. nach Routertausch).'],
+['E02','Keine Verbindung zu EcoFlow','Internet prüfen. Die genaue Ursache steht oben bei „EcoFlow“. Der Shelly-Wert läuft weiter, das Gerät versucht es selbst neu.'],
+['E03','EcoFlow-Zugang abgelehnt','Zugangsdaten unter Einstellungen → EcoFlow neu eingeben. Nach 3 Ablehnungen wartet das Gerät 6 h, damit das Konto nicht gesperrt wird.'],
+['E04','Speicher meldet sich nicht','Ist der Speicher eingeschaltet und in der EcoFlow-App online? Ein Neustart des Monitors hilft hier nicht.'],
+['E05','Shelly antwortet nicht','Hat der Shelly eine neue IP-Adresse? Im Router eine feste Adresse vergeben. Alles andere läuft weiter.'],
+['E06','Shelly-Passwort falsch','Passwort unter Einstellungen → Shelly neu eingeben.'],
+['E07','Keine Daten zur Seriennummer','Seriennummer des Hauptgeräts prüfen (EcoFlow-App → Geräteinformationen).'],
+['E08','Uhrzeit nicht gestellt','Internetverbindung prüfen. Tageswerte zählen erst mit richtiger Uhr.'],
+['E09','Lichtsensor gestört','Verkabelung des Lichtsensors prüfen. Bis dahin feste mittlere Helligkeit.'],
+['E10','Abgesicherter Modus','Das Gerät ist 3× abgestürzt. Protokoll holen, dann „Normal neu starten“. Nach 1 h versucht es das Gerät von selbst.'],
+['E11','Bitte einrichten','Noch kein WLAN eingerichtet: mit dem Hotspot „PV-Monitor-…“ verbinden (Passwort steht auf dem Display).'],
+['E12','Seriennummer eines Nebengeräts','Bei mehreren Geräten die Seriennummer des Hauptgeräts eintragen.'],
+['E13','Viele unlesbare EcoFlow-Nachrichten','EcoFlow hat evtl. etwas geändert. Protokoll an den Entwickler schicken.'],
+['E14','Arbeitsspeicher knapp','Protokoll an den Entwickler schicken. Das Gerät hilft sich notfalls selbst mit einem Neustart.']];
+function errList(){const e=$('#errl');if(!e)return;const on=new Set((ST.errors||[]).map(x=>x.code));
+  const row=([c,t,w])=>`<div class="errl${on.has(c)?' on':''}"><b>${c}</b> ${t}${on.has(c)?' <span class="pill err">jetzt aktiv</span>':''}<div class="w">${w}</div></div>`;
+  const act=ERRS.filter(x=>on.has(x[0])),rest=ERRS.filter(x=>!on.has(x[0])),open=e.querySelector('details')?.open;
+  e.innerHTML=(act.length?act.map(row).join(''):'<p class="hint">Gerade keine Störung.</p>')+`<details${open?' open':''}><summary>Alle Fehlercodes anzeigen</summary>${rest.map(row).join('')}</details>`}
 async function boot(){
   let s; try{s=await api('/api/session')}catch(e){return}
   $('#hdr').dataset.v='v'+s.version+(s.safeMode?' · abgesichert':'');$('#hdr').textContent=$('#hdr').dataset.v;
@@ -809,6 +832,7 @@ function render(){
       ['Shelly-Zähler',(ST.shelly.model?'Gen'+ST.shelly.gen+' · ':'')+ST.shelly.messages+' Abfragen',1],
       ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux · '+s.ldrMv+' mV'+(s.ldrMvAssist>=0?' / mit Hilfswiderstand '+s.ldrMvAssist+' mV':'')+(s.ldrAssistUsed?' (erweitert)':'')),1],
       ['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)'),1],['Status-LED',s.ledPct+' %'+(s.ledCond>=0?' · '+LEDC[s.ledCond]:''),1],['Letzte Störung',s.lastError||'–',1]];
+    errList();
     $('#sys').innerHTML=rows.filter(r=>EXPERT||!r[2]).map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
     const c=ST.compare;const f=x=>x===undefined?'–':Math.round(x)+' W';
     $("#shvals").innerHTML=shellyTable();

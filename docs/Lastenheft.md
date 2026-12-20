@@ -88,6 +88,8 @@ Bei mehreren verbundenen Stream-Geräten die Systemwerte des Hauptgeräts verwen
 gespeichertes Passwort, jederzeit „Überall abmelden“. Anmeldung als normales Formular, damit der Passwort-Manager des
 Browsers das Passwort speichern kann.
 
+**Fehlerliste (ab 0.9.17):** Die Diagnose-Seite zeigt alle Fehlercodes mit Bedeutung und „Was tun“, aktive oben (SOLL).
+
 **Begriffe (ab 0.9.14):** In Anzeige und Webinterface allgemeine Wörter statt Produktnamen: „Speicher“ für das
 Speichersystem (heute EcoFlow Stream), „Akku“ für seinen Ladestand. Produktnamen nur dort, wo sie zum Einrichten
 nötig sind (z. B. Seriennummer in der EcoFlow-App). So passen spätere Geräte anderer Hersteller ohne neue Texte.
