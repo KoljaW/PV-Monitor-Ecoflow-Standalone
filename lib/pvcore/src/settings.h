@@ -54,7 +54,10 @@ struct Settings {
   uint8_t pagesMask = 1;    // Bit je PageId; werksseitig nur Standardseite
   uint16_t rotateS = 0;     // 0 = nicht durchblättern
   bool showBattPower = false;
-  BigField bigField = BigField::Sun;
+  BigField bigField = BigField::Sun;  // alt (bis 0.9.1): nur ein Wert
+  uint16_t bigMask = (1u << 0) | (1u << 1) | (1u << 3);  // Großanzeige: gewählte Werte (Bit je BigField)
+  uint16_t bigCycleS = 8;     // Wechsel alle ... s (0 = kein Wechsel, nur wenn ein Wert wegfällt)
+  bool bigSkipIdle = true;    // Unwichtiges überspringen (Sonne nachts, ruhender Akku ...)
   uint16_t tipThresholdW = 400;
   uint16_t tipMinMinutes = 10;
   PageTiming pageTiming;

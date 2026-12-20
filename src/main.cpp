@@ -224,6 +224,8 @@ static void uiTask(void*) {
   pv::SurplusTip tip;
   pv::PageRotator rotator;
   pv::StatusLed statusLed;
+  pv::BigCycler bigCycler;
+  pv::BrightnessOut lastBo;  // für die LED, die öfter als die Helligkeit aktualisiert wird
   pv::LcdScreen screen;
   pv::DayTotals restored;
   if (store::loadToday(restored)) energy.restore(restored);
@@ -311,29 +313,39 @@ static void uiTask(void*) {
         lcd.displayOn(bo.displayOn);
         displayWasOn = bo.displayOn;
       }
-      // Status-LED (gleicher 10-Hz-Takt, dimmt mit der Beleuchtung)
-      pv::LedInput li;
-      li.displayPct = bo.pwmPct;
-      li.displayOn = bo.displayOn;
-      li.nowMs = now;
-      pv::Model mdl;
-      {
-        StateLock l2;
-        li.tipActive = g.tipActive;
-        li.message = g.safeMode ? pv::E_SAFE : pv::primaryMessage(g.errorMask);
-        li.testActive = now < g.ledTestUntil;
-        mdl = g.model;
-      }
-      uint8_t ledPct = statusLed.update(cfg.led, mdl, li);
-      statusLedSet(ledPct);
+      lastBo = bo;
       StateLock l;
-      g.ledPct = ledPct;
-      g.ledLit = statusLed.lit();
       g.lux = bo.lux;
       g.pwmPct = bo.pwmPct;
       g.displayOn = bo.displayOn;
       g.ldrFault = bo.sensorFault;
       g.ldrMv = mv;
+    }
+
+    // --- Status-LED (jeder Durchlauf, ca. 25 Hz: Pulsieren bleibt weich)
+    {
+      pv::LedInput li;
+      li.displayPct = lastBo.pwmPct;
+      li.displayOn = lastBo.displayOn;
+      li.nowMs = now;
+      pv::Model mdl;
+      {
+        StateLock l2;
+        li.tipActive = g.tipActive;
+        li.errorMask = g.errorMask;
+        li.message = g.safeMode ? pv::E_SAFE : pv::primaryMessage(g.errorMask);
+        li.apActive = g.apActive;
+        li.testActive = now < g.ledTestUntil;
+        li.testPattern = static_cast<pv::LedPattern>(g.ledTestPattern);
+        mdl = g.model;
+      }
+      uint8_t ledPct = statusLed.update(cfg.led, mdl, li);
+      statusLedSet(ledPct);
+      StateLock l2;
+      g.ledPct = ledPct;
+      g.ledLit = statusLed.lit();
+      g.ledCond = static_cast<int8_t>(statusLed.activeCond());
+      g.ledStates = statusLed.states();
     }
 
     // --- Rechnen und Anzeigen (1 Hz, bei Taster sofort)
@@ -385,7 +397,7 @@ static void uiTask(void*) {
         ctx.year = tmv.tm_year + 1900;
       }
       ctx.showBattPower = cfg.showBattPower;
-      ctx.bigField = cfg.bigField;
+      ctx.bigField = bigCycler.tick(dt, cfg.bigMask, cfg.bigCycleS, cfg.bigSkipIdle, ctx);
       ctx.shellyConfigured = cfg.shellyEnabled;
       ctx.setupStaConnected = staConnected;
       ctx.holdSeconds = button.heldSeconds(now);
@@ -403,6 +415,15 @@ static void uiTask(void*) {
       if (holding) page = pv::PageId::HoldCountdown;
       if (factoryPending) page = pv::PageId::FactoryReset;
       pv::renderPage(page, ctx, screen);
+      {
+        // Display-Spiegel fürs Webinterface
+        StateLock l;
+        for (int r = 0; r < pv::kRows; ++r)
+          for (int x = 0; x < pv::kCols; ++x) g.lcdCells[r][x] = screen.code(r, x);
+        g.lcdGlyphCount = static_cast<uint8_t>(screen.glyphCount());
+        for (int i = 0; i < screen.glyphCount(); ++i) memcpy(g.lcdGlyphs[i], screen.glyphPattern(i), 8);
+        g.lcdRom = static_cast<uint8_t>(cfg.lcdRom);
+      }
       if (!lcd.present()) {
         // Kein LCD gefunden: alle 10 s erneut suchen (z. B. erst später angesteckt), selten melden
         static uint64_t lastSearch = 0, lastWarn = 0;

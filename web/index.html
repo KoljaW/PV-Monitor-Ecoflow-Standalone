@@ -5,48 +5,114 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PV Monitor</title>
 <style>
-:root{--bg:#f4f5f2;--card:#fff;--ink:#1d2320;--mut:#5d6762;--acc:#1f6f4a;--warn:#a35a00;--err:#b3261e;--line:#d9ddd8}
-@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2420;--ink:#eef1ee;--mut:#a7b0ab;--acc:#5fc493;--warn:#f0a845;--err:#ff8a80;--line:#333b36}}
+:root{--bg:#eef2ee;--card:#fff;--ink:#17201b;--mut:#5d6762;--acc:#16794c;--acc2:#0f5c39;--warn:#b25e00;--err:#c0261d;--line:#dce3dd;
+--sun:#f2a900;--house:#2f6fdc;--batt:#16a34a;--grid:#7a5af8;--shadow:0 1px 2px rgba(16,24,20,.06),0 6px 20px rgba(16,24,20,.06);--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--card:#181e1b;--ink:#eef2ef;--mut:#9aa5a0;--acc:#4cc98a;--acc2:#7ee0ad;--warn:#f0a845;--err:#ff8a80;--line:#2a332e;
+--sun:#ffc23d;--house:#6c9bff;--batt:#4ade80;--grid:#a78bfa;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.25)}}
 *{box-sizing:border-box}
-body{margin:0;font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
-header h1{font-size:20px;margin:0}
-nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
-nav button{background:none;border:0;padding:8px 12px;font:inherit;font-size:16px;color:var(--mut);border-radius:8px;white-space:nowrap;cursor:pointer}
-nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
-main{max-width:720px;margin:0 auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
-.card h2{font-size:18px;margin:0 0 12px}
-.card h3{font-size:16px;margin:20px 0 4px;color:var(--mut,#555)}
-summary{margin:14px 0 4px;font-weight:600;cursor:pointer}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{margin:0;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;color:#fff;
+background:linear-gradient(120deg,#0f5c39 0%,#16794c 55%,#d48a00 140%);position:sticky;top:0;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+header h1{font-size:20px;margin:0;display:flex;align-items:center;gap:10px;letter-spacing:.2px}
+header h1 svg{width:28px;height:28px}
+header .pill{background:rgba(255,255,255,.18);color:#fff}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:2}
+nav button{background:none;border:0;padding:8px 14px;font:inherit;font-size:15px;color:var(--mut);border-radius:999px;white-space:nowrap;cursor:pointer;transition:.15s}
+nav button:hover{background:var(--bg)}
+nav button.on{background:var(--acc);color:#fff;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h2{font-size:18px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h3{font-size:13px;margin:22px 0 2px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px}
+summary{margin:14px 0 4px;font-weight:600;cursor:pointer;color:var(--acc)}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.tile .l{color:var(--mut);font-size:16px}
-.tile .v{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
-.tile .s{font-size:15px;color:var(--mut);min-height:1.4em}
+.tile{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 14px 12px;box-shadow:var(--shadow)}
+.tile:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c,var(--acc))}
+.tile .l{color:var(--mut);font-size:15px;display:flex;align-items:center;gap:6px}
+.tile .l svg{width:20px;height:20px;color:var(--c)}
+.tile .v{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
+.tile .s{font-size:14px;color:var(--mut);min-height:1.4em}
+.tile .bar{height:6px;border-radius:9px;background:var(--bg);margin-top:6px;overflow:hidden}
+.tile .bar i{display:block;height:100%;width:0;background:var(--c);border-radius:9px;transition:width .6s}
+#t-sun{--c:var(--sun)} #t-house{--c:var(--house)} #t-soc{--c:var(--batt)} #t-grid{--c:var(--grid)}
 .old .v{color:var(--warn)} .miss .v{color:var(--mut)}
-label{display:block;margin:12px 0 4px;font-weight:600}
-.hint{color:var(--mut);font-size:15px;margin:4px 0}
-input,select{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-input[type=checkbox]{width:auto;transform:scale(1.4);margin-right:10px}
+label{display:block;margin:12px 0 4px;font-weight:600;font-size:15px}
+.hint{color:var(--mut);font-size:14px;margin:4px 0}
+input,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:44px;min-width:44px;height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0 12px 0 0;border:0;transition:background .2s}
+input[type=checkbox]:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+input[type=checkbox]:checked{background:var(--acc)} input[type=checkbox]:checked:after{left:21px}
+input[type=checkbox]:disabled{opacity:.5}
+input[type=radio]{width:20px;height:20px;padding:0;margin:0;accent-color:var(--acc);cursor:pointer}
+input[type=file]{padding:8px}
 .chk{display:flex;align-items:center;margin:12px 0;font-weight:400}
-button.b{font:inherit;font-weight:600;padding:12px 18px;border-radius:10px;border:0;background:var(--acc);color:#fff;cursor:pointer;margin:12px 8px 0 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+button.b{font:inherit;font-size:16px;font-weight:600;padding:11px 18px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer;margin:12px 8px 0 0;transition:transform .05s,filter .15s}
+button.b:hover{filter:brightness(1.08)} button.b:active{transform:translateY(1px)}
 button.b.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 button.b.dang{background:var(--err)}
-table{width:100%;border-collapse:collapse;font-size:16px}
-td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
 td:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.msg{padding:12px;border-radius:8px;margin:12px 0;background:var(--bg)}
-.msg.err{color:var(--err)} .msg.ok{color:var(--acc)}
-.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;background:var(--bg)}
-.pill.ok{color:var(--acc)} .pill.err{color:var(--err)} .pill.warn{color:var(--warn)}
-.hidden{display:none}
-.net{display:flex;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
+.msg{padding:10px 12px;border-radius:10px;margin:12px 0;background:var(--bg)}
+.msg.err{color:var(--err);background:color-mix(in srgb,var(--err) 10%,var(--card))} .msg.ok{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--bg);font-weight:600}
+.pill.ok{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card))} .pill.err{color:var(--err);background:color-mix(in srgb,var(--err) 12%,var(--card))} .pill.warn{color:var(--warn)}
+.hidden{display:none!important}
+.net{display:flex;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer}
+.net:hover{border-color:var(--acc)}
 .steps{color:var(--mut);font-size:15px;margin-bottom:8px}
+code{background:var(--bg);padding:1px 5px;border-radius:5px}
+/* Energiefluss */
+.flow{padding:10px 8px 4px}
+.flow svg{width:100%;height:auto;display:block}
+.flow .node circle{fill:var(--card);stroke-width:3}
+.flow .node text{fill:var(--ink);font-size:13px;font-weight:700;text-anchor:middle}
+.flow .node .lbl{fill:var(--mut);font-size:12px;font-weight:500}
+.flow .ln{fill:none;stroke:var(--line);stroke-width:4;stroke-linecap:round}
+.flow .fl{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:2 12;opacity:0;transition:opacity .4s}
+.flow .fl.on{opacity:1;animation:dash 1s linear infinite} .flow .fl.rev{animation-direction:reverse}
+@keyframes dash{to{stroke-dashoffset:-14}}
+/* Display-Spiegel */
+.lcd{background:#1f3d0f;border-radius:12px;padding:12px;display:inline-block;max-width:100%;box-shadow:inset 0 0 0 3px #142a09,0 2px 10px rgba(0,0,0,.2)}
+.lcd canvas{display:block;max-width:100%;height:auto;image-rendering:pixelated}
+.lcdwrap{text-align:center}
+/* Sprungmarken in den Einstellungen */
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.jump a{font-size:14px;padding:5px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.jump a:hover{border-color:var(--acc);color:var(--acc)}
+/* LED-Matrix */
+.mx{overflow-x:auto;margin:10px -6px 0;padding:0 6px}
+.mx table{font-size:14px;min-width:640px}
+.mx th{font-weight:600;font-size:12px;color:var(--mut);padding:4px 2px;vertical-align:bottom;text-align:center;line-height:1.2}
+.mx th:first-child,.mx td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;min-width:150px}
+.mx td{text-align:center;padding:6px 2px;vertical-align:middle;min-width:46px}
+.mx td:last-child{text-align:center}
+.mx tr.act td:first-child{color:var(--acc);font-weight:700}
+.mx tr.win td{background:color-mix(in srgb,var(--acc) 9%,var(--card))}
+.mx input[type=number]{width:52px;padding:5px;text-align:center}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}
+.act .dot{background:var(--acc);box-shadow:0 0 6px var(--acc)}
+.led{display:block;margin:4px auto 4px;width:18px;height:18px;border-radius:50%;background:#fffbe8;box-shadow:0 0 10px 3px rgba(255,236,170,.9);border:1px solid #d9d2b0;cursor:pointer}
+.p0{opacity:.08;box-shadow:none} .p2{opacity:.35}
+.p3{animation:bs 2s steps(1) infinite} .p4{animation:bs .25s steps(1) infinite}
+.p5{animation:fl 2s steps(1) infinite} .p6{animation:df 2.5s steps(1) infinite}
+.p7{animation:pu 4s ease-in-out infinite} .p8{animation:pu 1.5s ease-in-out infinite} .p9{animation:hb 1.4s steps(1) infinite}
+@keyframes bs{0%{opacity:1}50%{opacity:.08}}
+@keyframes fl{0%{opacity:1}7.5%{opacity:.08}}
+@keyframes df{0%{opacity:1}4.8%{opacity:.08}12%{opacity:1}16.8%{opacity:.08}}
+@keyframes pu{0%,100%{opacity:.08}50%{opacity:1}}
+@keyframes hb{0%{opacity:1}8.6%{opacity:.08}17.9%{opacity:.65}26.4%{opacity:.08}}
+.bigsel{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.bigsel .chk{margin:6px 0;font-size:15px}
+@media (max-width:520px){.grid2,.bigsel{grid-template-columns:1fr}.tile .v{font-size:27px}}
 </style>
 </head>
 <body>
-<header><h1>PV Monitor</h1><span id="hdr" class="pill"></span></header>
+<header><h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd35c" stroke="#ffd35c"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#ffd35c"/></svg>PV Monitor</h1><span id="hdr" class="pill"></span></header>
 <nav id="nav" class="hidden">
   <button data-v="ov" class="on">Übersicht</button>
   <button data-v="today">Tageswerte</button>
@@ -92,11 +158,27 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 <!-- Übersicht -->
 <section id="v-ov" class="hidden">
   <div class="big">
-    <div class="tile" id="t-sun"><div class="l">Sonne</div><div class="v">–</div><div class="s"></div></div>
-    <div class="tile" id="t-house"><div class="l">Haus</div><div class="v">–</div><div class="s"></div></div>
-    <div class="tile" id="t-soc"><div class="l">Akku</div><div class="v">–</div><div class="s"></div></div>
-    <div class="tile" id="t-grid"><div class="l">Netz</div><div class="v">–</div><div class="s"></div></div>
+    <div class="tile" id="t-sun"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span>Sonne</span></div><div class="v">–</div><div class="s"></div></div>
+    <div class="tile" id="t-house"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Haus</span></div><div class="v">–</div><div class="s"></div></div>
+    <div class="tile" id="t-soc"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/><path d="M7 10v4M11 10v4" /></svg><span>Akku</span></div><div class="v">–</div><div class="s"></div><div class="bar"><i id="socbar"></i></div></div>
+    <div class="tile" id="t-grid"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 22 12 2l4 20M6 8h12M5 14h14M9 22l6-8M15 22l-6-8"/></svg><span>Netz</span></div><div class="v">–</div><div class="s"></div></div>
   </div>
+  <div class="card flow" style="margin-top:16px">
+    <svg viewBox="0 0 360 250" aria-label="Energiefluss">
+      <path class="ln" d="M180 64 V100"/><path class="ln" d="M180 130 V176"/><path class="ln" d="M196 115 H270"/><path class="ln" d="M90 115 H164"/>
+      <path id="f-sun" class="fl" stroke="var(--sun)" d="M180 64 V100"/>
+      <path id="f-batt" class="fl" stroke="var(--batt)" d="M180 100 V176"/>
+      <path id="f-house" class="fl" stroke="var(--house)" d="M196 115 H270"/>
+      <path id="f-grid" class="fl" stroke="var(--grid)" d="M90 115 H270"/>
+      <g class="node"><circle cx="180" cy="34" r="30" stroke="var(--sun)"/><text x="180" y="39" id="n-sun">–</text><text class="lbl" x="218" y="30" style="text-anchor:start">Sonne</text></g>
+      <g class="node"><circle cx="180" cy="115" r="14" stroke="var(--acc)" style="fill:var(--acc)"/><text class="lbl" x="198" y="140" style="text-anchor:start">Stream</text></g>
+      <g class="node"><circle cx="180" cy="206" r="30" stroke="var(--batt)"/><text x="180" y="211" id="n-batt">–</text><text class="lbl" x="218" y="211" style="text-anchor:start" id="n-battl">Akku</text></g>
+      <g class="node"><circle cx="300" cy="115" r="30" stroke="var(--house)"/><text x="300" y="120" id="n-house">–</text><text class="lbl" x="300" y="164">Haus</text></g>
+      <g class="node"><circle cx="60" cy="115" r="30" stroke="var(--grid)"/><text x="60" y="120" id="n-grid">–</text><text class="lbl" x="60" y="164" id="n-gridl">Netz</text></g>
+    </svg>
+  </div>
+  <div class="card"><h2>Display am Gerät</h2><div class="lcdwrap"><div class="lcd"><canvas id="lcdc" width="404" height="140"></canvas></div></div>
+    <p class="hint" id="lcdh" style="text-align:center">Zeigt live, was das LCD gerade anzeigt.</p></div>
   <div class="card" style="margin-top:16px"><h2>Verbindungen</h2><table id="conn"></table></div>
   <div class="card"><h2>Weitere Werte</h2><table id="more"></table></div>
 </section>
@@ -110,24 +192,36 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 
 <!-- Einstellungen -->
 <section id="v-set" class="hidden">
-  <div class="card"><h2>WLAN</h2>
+  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-led">Status-LED</a><a href="#c-br">Helligkeit</a><a href="#c-calc">Berechnung</a><a href="#c-pw">Passwort</a></div>
+  <div class="card" id="c-wifi"><h2>WLAN</h2>
     <label for="s_ssid">Netzwerkname</label><input id="s_ssid">
     <label for="s_wpass">WLAN-Passwort</label><input id="s_wpass" type="password" placeholder="unverändert">
     <button class="b" data-save="wifi">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>EcoFlow</h2><div id="efform2"></div>
+  <div class="card" id="c-ef"><h2>EcoFlow</h2><div id="efform2"></div>
     <button class="b sec" id="eftest2">Verbindung testen</button><button class="b" data-save="ecoflow">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Weiße Status-LED</h2>
-    <p class="hint">Die LED ist von Weitem zu sehen. Sie dimmt mit der Display-Beleuchtung und ist aus, wenn das Display aus ist (Nacht).</p>
-    <label for="l_mode">Die LED leuchtet, wenn …</label><select id="l_mode"><option value="1">viel Sonne – jetzt waschen lohnt sich (wie die Tipp-Seite)</option><option value="2">Strom aus dem Netz gekauft wird</option><option value="3">der Akku lädt</option><option value="4">nur bei Störungen (blinkt)</option><option value="0">nie (LED aus)</option></select>
-    <label class="chk"><input type="checkbox" id="l_faultBlink">Bei Störung kurz aufblitzen (alle 2 Sekunden)</label>
-    <label for="l_maxPct">Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100">
-    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
-    <label>Bei „Strom aus dem Netz“: an ab (W)</label><input id="l_importOnW" type="number" min="1">
-    <label>… aus unter (W)</label><input id="l_importOffW" type="number" min="0">
+  <div class="card" id="c-sh"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
+  <div class="card" id="c-disp"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
+  <div class="card" id="c-led"><h2>Weiße Status-LED</h2>
+    <p class="hint">Jede Zeile ist eine Bedingung, jede Spalte ein Leuchtmuster. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten <b>Vorrang</b>.
+    Auf ein Muster im Tabellenkopf tippen: die LED zeigt es 5 Sekunden lang. <span class="dot" style="background:var(--acc)"></span>= gerade erfüllt.</p>
+    <div class="mx"><table id="ledmx"></table></div>
+    <p class="hint" id="lednow"></p>
+    <h3>Helligkeit</h3>
+    <div class="grid2"><div><label>Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100"></div>
+    <div><label>Muster „schwach“ (% davon)</label><input id="l_dimPct" type="number" min="1" max="100"></div></div>
+    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen, aus wenn das Display aus ist (empfohlen)</label>
+    <h3>Schwellen der Bedingungen</h3>
+    <div class="grid2">
+    <div><label>Netzbezug: an ab (W)</label><input id="l_importOnW" type="number" min="1"></div>
+    <div><label>… aus unter (W)</label><input id="l_importOffW" type="number" min="0"></div>
+    <div><label>Einspeisung ab (W)</label><input id="l_exportW" type="number" min="1"></div>
+    <div><label>Sonne liefert ab (W)</label><input id="l_sunW" type="number" min="1"></div>
+    <div><label>Hoher Verbrauch ab (W)</label><input id="l_houseHighW" type="number" min="1"></div>
+    <div><label>Akku fast leer unter (%)</label><input id="l_socLowPct" type="number" min="1" max="99"></div>
+    <div><label>Akku voll ab (%)</label><input id="l_socFullPct" type="number" min="50" max="100"></div></div>
+    <p class="hint">„Viel Sonne“ nutzt die Tipp-Einstellungen unter „Anzeige“. Alle Schwellen haben eine kleine Hysterese, damit nichts flackert.</p>
     <button class="b sec" id="ltest">LED testen</button><button class="b" data-save="led">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Helligkeit und Lichtsensor</h2>
+  <div class="card" id="c-br"><h2>Helligkeit und Lichtsensor</h2>
     <p class="hint">Jetzt gemessen: <b id="luxnow">–</b> · Sensorspannung <b id="mvnow">–</b> · Beleuchtung <b id="blnow">–</b><br>
     Die Lux-Werte sind eine Schätzung. Wichtig ist nur, dass „dunkel“ und „hell“ deutlich verschiedene Werte ergeben.
     Am einfachsten: Raum so dunkel machen, wie die Anzeige ausgehen soll, und „Jetzt-Wert übernehmen“ drücken.</p>
@@ -164,7 +258,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
     <p class="hint">Diese drei Werte rechnen die Spannung in Lux um. Sie verschieben nur die Lux-Skala – die Schwellen oben danach neu übernehmen.</p>
     </details>
     <button class="b" data-save="bright">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Berechnung</h2>
+  <div class="card" id="c-calc"><h2>Berechnung</h2>
     <label>Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
     <label>Hausverbrauch</label><select id="c_houseMode"><option value="0">Automatisch (EcoFlow, sonst berechnet)</option><option value="1">EcoFlow-Wert</option><option value="2">Berechnet: Netz + Stream</option></select>
     <p class="hint">Vergleich der beiden Hauswerte: Seite „Diagnose“.</p>
@@ -179,7 +273,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
     <label>Shelly: „alt“ nach (s)</label><input id="c_shOldS" type="number">
     <label>Shelly: „--“ nach (s)</label><input id="c_shMissingS" type="number">
     <button class="b" data-save="calc">Speichern</button><div class="m"></div></div>
-  <div class="card"><h2>Webpasswort ändern</h2>
+  <div class="card" id="c-pw"><h2>Webpasswort ändern</h2>
     <label>Bisheriges Passwort</label><input id="op" type="password" autocomplete="current-password">
     <label>Neues Passwort</label><input id="np3" type="password" autocomplete="new-password">
     <button class="b" id="pwchg">Ändern</button><div id="pwm"></div></div>
@@ -267,10 +361,19 @@ function shFormBind(p){const s=CFG.shelly;$('#'+p+'poll').value=s.pollMs/1000;$(
   $('#'+p+'test').onclick=async()=>{msg('#'+p+'res','Teste …',true);try{const r=await api('/api/shelly/test',{method:'POST',body:{host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value,password:$('#'+p+'pw').value}});
     msg('#'+p+'res',r.message+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst unter „Berechnung“ umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
 function shFormRead(p){return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value,pollMs:Math.round(+$('#'+p+'poll').value*1000)||3000}}
+const LEDP=['aus','an','schwach','Blinken langsam','Blinken schnell','Blitz','Doppel-blitz','Pulsieren langsam','Pulsieren schnell','Herz-schlag'];
+const LEDC=['Störung (Meldung auf dem Display)','Kein WLAN','EcoFlow-Verbindung gestört','Werte veraltet','Einrichtungs-Hotspot offen','Viel Sonne (Tipp)','Einspeisung','Strombezug aus dem Netz','Sonne liefert','Akku lädt','Akku liefert','Akku fast leer','Akku voll','Hoher Verbrauch','Immer (Grundzustand)'];
+const BIGF=['Sonne jetzt','Haus jetzt','Netz (Bezug/Einspeisung)','Akkustand mit Balken','Akku-Leistung','Stream ans Haus','Überschuss','Uhrzeit','Sonne heute (kWh)','Verbrauch heute (kWh)','Bezug heute (kWh)','Einspeisung heute (kWh)','Autarkie heute (%)'];
+function ledMxHtml(rules){return '<tr><th>Bedingung</th>'+LEDP.map((n,i)=>`<th><span class="led p${i}" data-lt="${i}" title="Auf der LED testen"></span>${n.replace('-','-<br>').replace(' ','<br>')}</th>`).join('')+'<th>Vor-<br>rang</th></tr>'+
+  LEDC.map((c,r)=>`<tr id="lr${r}"><td><span class="dot"></span>${c}</td>`+LEDP.map((n,i)=>`<td><input type="radio" name="lp${r}" value="${i}" ${rules[r][0]==i?'checked':''} aria-label="${c}: ${n}"></td>`).join('')+`<td><input type="number" id="lpr${r}" min="1" max="99" value="${rules[r][1]}"></td></tr>`).join('')}
+function ledMxRead(){return LEDC.map((c,r)=>{const x=document.querySelector(`input[name=lp${r}]:checked`);return [x?+x.value:0,+$('#lpr'+r).value||r+1]})}
 const PAGES=[['Standardseite (immer an)',0],['Heute (kWh)',1],['Großanzeige',2],['Tipp bei viel Sonne',3],['Info (Uhrzeit, IP, Fehler)',4]];
 function dispFormHtml(p){return PAGES.map(([n,i])=>`<label class="chk"><input type="checkbox" id="${p}pg${i}" ${i==0?'disabled':''}>${n}</label>`).join('')+`
   <label>Automatisch weiterblättern alle … Sekunden (0 = nein)</label><input id="${p}rot" type="number" min="0" max="600">
-  <label>Großanzeige zeigt</label><select id="${p}big"><option value="0">Sonne</option><option value="1">Haus</option><option value="2">Netz</option><option value="3">Akkustand</option></select>
+  <h3>Großanzeige</h3><p class="hint">Gewählte Werte erscheinen in großen Ziffern, im Wechsel. Rechts daneben stehen Zusatzinfos (z. B. „heute 12,3 kWh“, „lädt“ oder ein Akkubalken).</p>
+  <div class="bigsel">${BIGF.map((n,i)=>`<label class="chk"><input type="checkbox" id="${p}bf${i}">${n}</label>`).join('')}</div>
+  <label>Wechsel alle … Sekunden (0 = kein Wechsel)</label><input id="${p}bcy" type="number" min="0" max="600">
+  <label class="chk"><input type="checkbox" id="${p}bsk">Unwichtiges überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
   <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Standardseite (wenn Platz)</label>
   <label>Tipp ab Überschuss (W)</label><input id="${p}tw" type="number">
   <label>Tipp nach … Minuten Überschuss</label><input id="${p}tm" type="number">
@@ -282,9 +385,9 @@ function dispFormHtml(p){return PAGES.map(([n,i])=>`<label class="chk"><input ty
   <label>Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
   <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>`}
 function dispFormBind(p){const d=CFG.display;PAGES.forEach(([n,i])=>$('#'+p+'pg'+i).checked=!!(d.pagesMask&(1<<i))||i==0);
-  $('#'+p+'rot').value=d.rotateS;$('#'+p+'big').value=d.bigField;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;$('#'+p+'mret').value=d.manualReturnS}
+  $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;$('#'+p+'mret').value=d.manualReturnS}
 function dispFormRead(p){let m=1;PAGES.forEach(([n,i])=>{if($('#'+p+'pg'+i).checked)m|=1<<i});
-  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigField:+$('#'+p+'big').value,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value}}
+  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value}}
 
 // ---------- Ablauf
 async function boot(){
@@ -310,8 +413,24 @@ function go(v){
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 
 function tile(id,label,val,sub,fresh){const t=$('#t-'+id);t.className='tile'+(fresh==1?' old':fresh==2?' miss':'');
-  t.querySelector('.l').textContent=label;t.querySelector('.v').textContent=val;t.querySelector('.s').textContent=sub}
+  t.querySelector('.l span').textContent=label;t.querySelector('.v').textContent=val;t.querySelector('.s').textContent=sub}
 function staleSub(q){return q.fresh==1?'alt (Stand '+(q.last?clock(q.last):'?')+')':q.fresh==2?(q.last?'zuletzt '+clock(q.last):'keine Daten'):''}
+function fW(q){return q.fresh==2?'–':fmtW(q.w).replace(' ','\u202f')}
+function fset(id,on,rev){const e=$('#f-'+id);e.classList.toggle('on',on);e.classList.toggle('rev',!!rev)}
+function flow(v){const ok=q=>q.fresh!=2;
+  $('#n-sun').textContent=fW(v.sun);$('#n-house').textContent=fW(v.house);$('#n-grid').textContent=fW(v.grid);
+  $('#n-batt').textContent=ok(v.soc)?Math.round(v.soc.w)+'%':'–';$('#n-battl').textContent=v.battDir==1?'lädt '+fmtW(v.battery.w):v.battDir==-1?'liefert '+fmtW(v.battery.w):'Akku';
+  $('#n-gridl').textContent=ok(v.grid)?(v.grid.w<-0.5?'Einspeisung':'Netzbezug'):'Netz';
+  fset('sun',ok(v.sun)&&v.sun.w>5);fset('batt',ok(v.soc)&&v.battDir!=0,v.battDir==-1);
+  fset('house',ok(v.stream)&&Math.abs(v.stream.w)>5,v.stream.w<0);fset('grid',ok(v.grid)&&Math.abs(v.grid.w)>5,v.grid.w<0)}
+const A00={0xE1:'ä',0xEF:'ö',0xF5:'ü',0xE2:'ß',0xDF:'°',0xE4:'µ'};
+function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows)return;const x=c.getContext('2d'),cw=20,ch=34;
+  const on=L.on,bg=on?'#9fd23b':'#5a7d22',fg=on?'#0f2306':'#3e5a16',dim=on?'#94c537':'#557720';x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
+  x.font='bold 27px ui-monospace,Consolas,monospace';x.textBaseline='middle';x.textAlign='center';
+  for(let r=0;r<4;r++)for(let i=0;i<20;i++){const k=L.rows[r][i],X=2+i*cw,Y=2+r*ch;x.fillStyle=dim;x.fillRect(X+1,Y+1,cw-2,ch-2);
+    if(k<8&&L.glyphs[k]){const g=L.glyphs[k],pw=(cw-2)/5,ph=(ch-2)/8;x.fillStyle=fg;for(let yy=0;yy<8;yy++)for(let xx=0;xx<5;xx++)if(g[yy]>>(4-xx)&1)x.fillRect(X+1+xx*pw,Y+1+yy*ph,pw-.6,ph-.6);continue}
+    if(k==32)continue;let t=k>=32&&k<127?String.fromCharCode(k):(L.rom==1?String.fromCharCode(k):(A00[k]||'?'));if(k==0x7E&&L.rom==0)t='→';x.fillStyle=fg;x.fillText(t,X+cw/2,Y+ch/2+1)}
+  $('#lcdh').textContent=on?'Live-Bild des LCD (Beleuchtung '+L.pct+' %)':'Display ist gerade aus (dunkel) – das wäre angezeigt:'}
 async function refresh(){
   try{ST=await api('/api/status')}catch(e){return}
   const v=ST.values;
@@ -320,6 +439,7 @@ async function refresh(){
     tile('house','Haus',v.house.fresh==2?'--':fmtW(v.house.w),staleSub(v.house)||v.house.origin,v.house.fresh);
     const dir=v.battDir==1?'lädt':v.battDir==-1?'liefert':'ruht';
     tile('soc','Akku',v.soc.fresh==2?'--':Math.round(v.soc.w)+' %',v.soc.fresh==2?staleSub(v.soc):dir+(v.battery.fresh!=2&&v.battDir?' '+fmtW(v.battery.w):''),v.soc.fresh);
+    $('#socbar').style.width=(v.soc.fresh==2?0:Math.max(0,Math.min(100,v.soc.w)))+'%';flow(v);lcdDraw(ST.lcd);
     const feed=v.grid.w<-0.5;tile('grid',v.grid.fresh==2?'Netz':feed?'Einspeisung':'Netzbezug',v.grid.fresh==2?'--':fmtW(v.grid.w),staleSub(v.grid)||v.grid.origin,v.grid.fresh);
     const st=(s)=>s.state==='verbunden'?'ok':(s.state==='aus'?'':'err');
     $('#conn').innerHTML=`<tr><td>WLAN</td><td><span class="pill ${ST.wifi.connected?'ok':'err'}">${ST.wifi.connected?esc(ST.wifi.ssid)+' ('+ST.wifi.rssi+' dBm)':'getrennt'}</span></td></tr>
@@ -337,13 +457,15 @@ async function refresh(){
       ['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],['WLAN',ST.wifi.connected?ST.wifi.rssi+' dBm, IP '+ST.wifi.ip:'getrennt'],
       ['Freier Speicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')'],['EcoFlow',ST.ecoflow.state+' · '+ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http],
       ['Letzte EcoFlow-Daten',ST.ecoflow.ageS>=0?'vor '+ST.ecoflow.ageS+' s':'noch keine'],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model+' Gen'+ST.shelly.gen:'')+' · '+ST.shelly.messages+' Abfragen'],
-      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux ('+s.ldrMv+' mV)')],['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)')],['Status-LED',s.ledPct+' %'+(s.ledLit?' (an)':'')],
+      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux ('+s.ldrMv+' mV)')],['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)')],['Status-LED',s.ledPct+' %'+(s.ledCond>=0?' · '+LEDC[s.ledCond]:'')],
       ['Fehlercodes',ST.errors.length?ST.errors.map(e=>e.code).join(' '):'keine'],['Letzte Störung',s.lastError||'–']].map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
     const c=ST.compare;const f=x=>x===undefined?'–':Math.round(x)+' W';
     $('#cmp').innerHTML=`<tr><td>Haus laut EcoFlow</td><td>${f(c.houseEcoflow)}</td></tr><tr><td>Haus berechnet (Netz + Stream)</td><td>${f(c.houseCalculated)}</td></tr>
       <tr><td>Netz laut Shelly (roh)</td><td>${f(c.gridShelly)}</td></tr><tr><td>Netz laut EcoFlow (roh)</td><td>${f(c.gridEcoflow)}</td></tr>
       <tr><td>Stream ans Haus</td><td>${f(v.stream.w)}</td></tr>`+(c.efSlave?'<tr><td colspan=2 style="color:var(--err)">Eingetragene Seriennummer ist ein Nebengerät – bitte die des Hauptgeräts eintragen.</td></tr>':'');
   }
+  if(view==='set'&&$('#lr0')){const ls=ST.system.ledStates||0;LEDC.forEach((c,r)=>{const e=$('#lr'+r);e.classList.toggle('act',!!(ls&(1<<r)));e.classList.toggle('win',ST.system.ledCond==r)});
+    $('#lednow').textContent='Jetzt: '+(ST.system.ledCond>=0?LEDC[ST.system.ledCond]:'keine Bedingung mit Muster')+' · LED '+ST.system.ledPct+' %'}
   if(view==='set'){$('#luxnow').textContent=ST.system.lux<0?(ST.system.ldrFault?'Sensor gestört':'–'):ST.system.lux+' Lux';$('#mvnow').textContent=ST.system.ldrMv<0?'–':ST.system.ldrMv+' mV';$('#blnow').textContent=ST.system.backlight+' %'}
   if(view==='today'){const t=ST.today;$('#tdy').innerHTML=`<tr><td>Sonnenertrag</td><td>${fmtKwh(t.sunWh)}</td></tr><tr><td>Verbrauch</td><td>${fmtKwh(t.houseWh)}</td></tr>
     <tr><td>Netzbezug</td><td>${fmtKwh(t.importWh)}</td></tr><tr><td>Einspeisung</td><td>${fmtKwh(t.exportWh)}</td></tr>`+(t.gap?'<tr><td colspan=2 class="hint">Heute mit Datenlücke (Neustart oder fehlende Werte).</td></tr>':'')}
@@ -356,7 +478,9 @@ async function loadHist(){try{const h=await api('/api/history');const d=x=>Strin
 async function fillSettings(){CFG=await api('/api/config');
   $('#s_ssid').value=CFG.wifi.ssid;$('#efform2').innerHTML=efFormHtml('e2');efFormBind('e2');$('#shform2').innerHTML=shFormHtml('s2');shFormBind('s2');
   $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
-  const L=CFG.led;$('#l_mode').value=L.mode;$('#l_faultBlink').checked=L.faultBlink;$('#l_maxPct').value=L.maxPct;$('#l_followDisplay').checked=L.followDisplay;$('#l_importOnW').value=L.importOnW;$('#l_importOffW').value=L.importOffW;
+  const L=CFG.led;$('#ledmx').innerHTML=ledMxHtml(L.rules);['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>$('#l_'+k).value=L[k]);$('#l_followDisplay').checked=L.followDisplay;
+  $$('[data-lt]').forEach(e=>e.onclick=()=>ledTest(+e.dataset.lt));
+  if(view==='set')refresh();
   const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR'].forEach(k=>$('#b_'+k).value=b[k]);
   ['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>$('#b_'+k).checked=b[k]);
   const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
@@ -367,7 +491,7 @@ async function fillSettings(){CFG=await api('/api/config');
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
-  led:()=>({led:{mode:+$('#l_mode').value,faultBlink:$('#l_faultBlink').checked,maxPct:+$('#l_maxPct').value,followDisplay:$('#l_followDisplay').checked,importOnW:+$('#l_importOnW').value,importOffW:+$('#l_importOffW').value}}),
+  led:()=>{const o={rules:ledMxRead(),followDisplay:$('#l_followDisplay').checked};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>o[k]=+$('#l_'+k).value);return {led:o}},
   bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
   calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
   system:()=>({system:{demo:$('#y_demo').checked,demoScenario:+$('#y_demoScenario').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
@@ -375,7 +499,8 @@ async function save(body){return api('/api/config',{method:'POST',body})}
 $$('[data-take]').forEach(b=>b.onclick=()=>{const L=ST&&ST.system?ST.system.lux:-1;const m=b.parentNode.querySelector('.m');if(L<0){msg(m,'Kein Sensorwert vorhanden.');return}
   const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1;$('#'+b.dataset.take).value=Math.round(L*f*10)/10;msg(m,'Übernommen – bitte noch „Speichern“ drücken.',true)});
 $$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);fillSettings()}catch(e){msg(m,e.message)}});
-$('#ltest').onclick=async()=>{const m=$('#ltest').parentNode.querySelector('.m');try{const r=await api('/api/led/test',{method:'POST'});msg(m,r.message,true)}catch(e){msg(m,e.message)}};
+async function ledTest(p){const m=$('#ltest').parentNode.querySelector('.m');try{const r=await api('/api/led/test',{method:'POST',body:p===undefined?{}:{pattern:p}});msg(m,(p!==undefined?LEDP[p].replace('-','')+': ':'')+r.message,true)}catch(e){msg(m,e.message)}}
+$('#ltest').onclick=()=>ledTest();
 $('#pwchg').onclick=async()=>{try{const r=await api('/api/password',{method:'POST',body:{old:$('#op').value,new:$('#np3').value}});msg('#pwm',r.message,true);setTimeout(()=>location.reload(),1500)}catch(e){msg('#pwm',e.message)}};
 
 // ---------- Diagnose-Aktionen

@@ -161,7 +161,9 @@ Deshalb stellt man die Schwellen am besten **am Aufstellort** ein – ohne zu re
 4. Bei **„Wieder an, wenn heller als“** auf **„Jetzt-Wert übernehmen (−20 %)“** drücken.
 5. **Speichern**.
 
-> Beispiel aus dem Testaufbau: völlig dunkel ≈ 1 Lux (2920 mV), schummriges Abendlicht ≈ 6 Lux (2228 mV).
+> Beispiel aus dem Testaufbau: völlig dunkel ≈ 1 Lux (ca. 2920 mV), schummriges Abendlicht ≈ 6 Lux (2230 mV),
+> Taschenlampe direkt davor ≈ 1750 Lux (127 mV). Dunkler als ca. 1 Lux kann der Eingang nicht unterscheiden
+> (die Spannung liegt dann schon nahe am oberen Messende des ESP32-C3) – für das Abschalten reicht das.
 > Gut passt dann „aus unter **1,5**“ und „wieder an über **4**“. Der Abstand dazwischen (Hysterese) verhindert
 > ständiges Ein/Aus in der Dämmerung.
 

@@ -31,8 +31,17 @@ void Settings::clampAll() {
   if (rotateS > 0 && rotateS < 3) rotateS = 3;
   clampv<uint16_t>(tipThresholdW, 50, 5000);
   clampv<uint16_t>(tipMinMinutes, 1, 120);
-  if (static_cast<uint8_t>(led.mode) > 4) led.mode = LedMode::Surplus;
+  for (auto& r : led.rules) {
+    if (static_cast<uint8_t>(r.pattern) >= kLedPatterns) r.pattern = LedPattern::Off;
+    clampv<uint8_t>(r.prio, 1, 99);
+  }
   clampv<uint8_t>(led.maxPct, 1, 100);
+  clampv<uint8_t>(led.dimPct, 1, 100);
+  clampv<uint16_t>(led.exportW, 1, 20000);
+  clampv<uint16_t>(led.sunW, 1, 20000);
+  clampv<uint16_t>(led.houseHighW, 1, 20000);
+  clampv<uint8_t>(led.socLowPct, 1, 99);
+  clampv<uint8_t>(led.socFullPct, 50, 100);
   clampv<uint16_t>(led.importOnW, 1, 5000);
   if (led.importOffW > led.importOnW) led.importOffW = led.importOnW;
   clampv<uint16_t>(pageTiming.msgOnS, 1, 120);
@@ -63,7 +72,11 @@ void Settings::clampAll() {
   if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
   if (static_cast<uint8_t>(calc.gridSource) > 2) calc.gridSource = GridSource::Auto;
   if (static_cast<uint8_t>(calc.houseMode) > 2) calc.houseMode = HouseMode::Auto;
-  if (static_cast<uint8_t>(bigField) > 3) bigField = BigField::Sun;
+  if (static_cast<uint8_t>(bigField) >= kBigFields) bigField = BigField::Sun;
+  bigMask &= static_cast<uint16_t>((1u << kBigFields) - 1);
+  if (!bigMask) bigMask = static_cast<uint16_t>(1u << static_cast<int>(bigField));
+  clampv<uint16_t>(bigCycleS, 0, 600);
+  if (bigCycleS > 0 && bigCycleS < 3) bigCycleS = 3;
   if (static_cast<uint8_t>(lcdRom) > 1) lcdRom = LcdRom::A00;
   pagesMask |= 1;
   // Hostname: nur a-z, 0-9 und '-' (mDNS)
@@ -122,6 +135,9 @@ void settingsToJson(const Settings& s, JsonObject o) {
   d["rotateS"] = s.rotateS;
   d["showBattPower"] = s.showBattPower;
   d["bigField"] = static_cast<int>(s.bigField);
+  d["bigMask"] = s.bigMask;
+  d["bigCycleS"] = s.bigCycleS;
+  d["bigSkipIdle"] = s.bigSkipIdle;
   d["tipThresholdW"] = s.tipThresholdW;
   d["tipMinMinutes"] = s.tipMinMinutes;
   d["msgOnS"] = s.pageTiming.msgOnS;
@@ -130,9 +146,19 @@ void settingsToJson(const Settings& s, JsonObject o) {
   d["manualReturnS"] = s.pageTiming.manualReturnS;
 
   JsonObject l = o["led"].to<JsonObject>();
-  l["mode"] = static_cast<int>(s.led.mode);
-  l["faultBlink"] = s.led.faultBlink;
+  JsonArray lr = l["rules"].to<JsonArray>();
+  for (const auto& r : s.led.rules) {
+    JsonArray e = lr.add<JsonArray>();
+    e.add(static_cast<int>(r.pattern));
+    e.add(r.prio);
+  }
   l["maxPct"] = s.led.maxPct;
+  l["dimPct"] = s.led.dimPct;
+  l["exportW"] = s.led.exportW;
+  l["sunW"] = s.led.sunW;
+  l["houseHighW"] = s.led.houseHighW;
+  l["socLowPct"] = s.led.socLowPct;
+  l["socFullPct"] = s.led.socFullPct;
   l["followDisplay"] = s.led.followDisplay;
   l["importOnW"] = s.led.importOnW;
   l["importOffW"] = s.led.importOffW;
@@ -264,6 +290,10 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setNum(d["rotateS"], s.rotateS);
     setBool(d["showBattPower"], s.showBattPower);
     setEnum(d["bigField"], s.bigField);
+    if (d["bigMask"].is<int>()) setNum(d["bigMask"], s.bigMask);
+    else if (d["bigField"].is<int>()) s.bigMask = static_cast<uint16_t>(1u << (d["bigField"].as<int>() & 15));  // alte Einstellung
+    setNum(d["bigCycleS"], s.bigCycleS);
+    setBool(d["bigSkipIdle"], s.bigSkipIdle);
     setNum(d["tipThresholdW"], s.tipThresholdW);
     setNum(d["tipMinMinutes"], s.tipMinMinutes);
     setNum(d["msgOnS"], s.pageTiming.msgOnS);
@@ -273,9 +303,34 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
   }
   JsonObjectConst l = o["led"];
   if (!l.isNull()) {
-    setEnum(l["mode"], s.led.mode);
-    setBool(l["faultBlink"], s.led.faultBlink);
+    JsonArrayConst lr = l["rules"];
+    if (!lr.isNull()) {
+      int i = 0;
+      for (JsonVariantConst e : lr) {
+        if (i >= kLedConds) break;
+        setEnum(e[0], s.led.rules[i].pattern);
+        setNum(e[1], s.led.rules[i].prio);
+        ++i;
+      }
+    } else if (l["mode"].is<int>()) {
+      // Einstellungen aus 0.9.0/0.9.1 (eine Bedeutung + Störungsblitz) übernehmen
+      for (auto& r : s.led.rules) r.pattern = LedPattern::Off;
+      int mode = l["mode"].as<int>();
+      bool faultBlink = l["faultBlink"].is<bool>() ? l["faultBlink"].as<bool>() : true;
+      LedCond c = LedCond::Count;
+      if (mode == 1) c = LedCond::Tip;
+      else if (mode == 2) c = LedCond::Import;
+      else if (mode == 3) c = LedCond::Charging;
+      if (c != LedCond::Count) s.led.rules[static_cast<int>(c)].pattern = LedPattern::On;
+      if (faultBlink || mode == 4) s.led.rules[static_cast<int>(LedCond::Fault)].pattern = LedPattern::Flash;
+    }
     setNum(l["maxPct"], s.led.maxPct);
+    setNum(l["dimPct"], s.led.dimPct);
+    setNum(l["exportW"], s.led.exportW);
+    setNum(l["sunW"], s.led.sunW);
+    setNum(l["houseHighW"], s.led.houseHighW);
+    setNum(l["socLowPct"], s.led.socLowPct);
+    setNum(l["socFullPct"], s.led.socFullPct);
     setBool(l["followDisplay"], s.led.followDisplay);
     setNum(l["importOnW"], s.led.importOnW);
     setNum(l["importOffW"], s.led.importOffW);

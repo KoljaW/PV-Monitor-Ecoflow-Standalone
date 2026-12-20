@@ -16,7 +16,7 @@ einfachsten. Weitere Seiten können zugeschaltet werden:
 | Seite | Inhalt | Empfehlung |
 |---|---|---|
 | Heute (kWh) | Sonne heute, Verbrauch, Bezug, Einspeisung des laufenden Tages | sinnvoll, wenn die Nutzer sich für den Tag interessieren |
-| Großanzeige | **ein** Wert in großen Ziffern über alle 4 Zeilen (Sonne, Haus, Netz oder Akkustand) | für schlechte Augen / großen Abstand |
+| Großanzeige | Werte in großen Ziffern über alle 4 Zeilen, rechts daneben Zusatzinfos; mehrere Werte im Wechsel | für schlechte Augen / großen Abstand |
 | Tipp bei viel Sonne | „Viel Sonne! Jetzt waschen oder spülen lohnt sich.“ – erscheint **nur** bei Überschuss | sehr empfehlenswert |
 | Info | Uhrzeit, Datum, IP, WLAN-Stärke, Version, Fehlercodes | für Fernhilfe; muss nicht im Wechsel laufen |
 
@@ -29,7 +29,22 @@ einfachsten. Weitere Seiten können zugeschaltet werden:
    > Empfehlung für ältere Nutzer: **0** (ruhige Anzeige) und nur die Tipp-Seite zuschalten. Der Tipp erscheint
    > dann bei Überschuss **von selbst**, im Wechsel mit der Standardseite (je 10 s), und verschwindet, wenn der
    > Überschuss vorbei ist.
-4. **Großanzeige zeigt:** Wert auswählen (falls die Großanzeige an ist).
+4. **Großanzeige** (falls eingeschaltet): Werte anhaken, die im Wechsel erscheinen sollen:
+
+   | Wert | rechts daneben |
+   |---|---|
+   | Sonne jetzt / Haus jetzt | „heute“ + kWh des Tages |
+   | Netz | „Bezug“ oder „Einsp.“, darunter heute bezogen bzw. eingespeist |
+   | Akkustand | „lädt“/„liefert“ und ein **Balken** |
+   | Akku-Leistung | „lädt“/„liefert“, darunter der Akkustand |
+   | Stream ans Haus, Überschuss | bei Überschuss mit aktivem Tipp: „Jetzt waschen!“ |
+   | Uhrzeit | große Uhr über die ganze Breite (z. B. gut für die Nacht/den Flur) |
+   | Sonne/Verbrauch/Bezug/Einspeisung heute | Tageswerte in kWh |
+   | Autarkie heute | Anteil des Verbrauchs ohne Netzbezug, mit Balken |
+
+   **Wechsel alle … Sekunden** (Standard 8) und **Unwichtiges überspringen** (Standard an: Sonne nachts, ruhender
+   Akku, kein Überschuss werden ausgelassen). Werkseinstellung: Sonne, Haus, Akkustand.
+   > Was das LCD gerade zeigt, sieht man live unter **Übersicht → Display am Gerät**.
 5. **Akkuleistung auf der Standardseite (wenn Platz):** zeigt z. B. „Akku: 87% lädt 210W“ statt „Akku: 87 % lädt“.
    Wird bei großen Zahlen automatisch weggelassen.
 6. **Tipp ab Überschuss (W)** (Standard 400 W) und **Tipp nach … Minuten Überschuss** (Standard 10): Der Tipp erscheint erst, wenn
@@ -46,16 +61,19 @@ einfachsten. Weitere Seiten können zugeschaltet werden:
 
 ### Weiße Status-LED festlegen
 
-Webinterface → **Einstellungen → Weiße Status-LED**. Überlegen Sie mit dem Nutzer, was die LED bedeuten soll –
-**nur eine** Bedeutung, sonst wird es verwirrend:
+Webinterface → **Einstellungen → Weiße Status-LED** (Matrix, Erklärung in der
+[Wartungsanleitung](../Wartungsanleitung.md#weiße-status-led)). Überlegen Sie mit dem Nutzer, was die LED bedeuten soll –
+**wenige, klar unterscheidbare** Zuordnungen, sonst wird es verwirrend. Bewährte Vorschläge:
 
-* **viel Sonne – jetzt waschen lohnt sich** (Standard, empfohlen): passt zur Tipp-Seite und ist von Weitem sichtbar.
-* **Strom aus dem Netz gekauft wird**: wenn der Nutzer lieber ein Warnlicht beim Strom-Einkauf möchte.
-* **der Akku lädt** oder **nur bei Störungen**.
+| Zweck | Zuordnung |
+|---|---|
+| Waschmaschinen-Ampel (Standard) | Viel Sonne → **an**; Störung → **Blitz** |
+| Strom sparen | Strombezug → **Pulsieren langsam**; Viel Sonne → **an**; Störung → **Blitz** |
+| Akku im Blick | Akku fast leer → **Herzschlag**; Akku lädt → **schwach**; Störung → **Doppelblitz** |
+| Nur Störungen | Störung → **Blinken langsam**, alles andere aus |
 
-„Bei Störung kurz aufblitzen“ an lassen (dann sieht man eine Meldung auch, wenn man nicht aufs Display schaut).
-„Helligkeit“ so einstellen, dass die LED tagsüber gut sichtbar, aber nicht grell ist; mit „LED testen“ prüfen.
-Bedeutung in die Kurzanleitung schreiben (Teil C).
+Mit dem Tipp auf ein Muster im Tabellenkopf zeigen Sie dem Nutzer, wie es aussieht. „Helligkeit“ so einstellen, dass die
+LED tagsüber gut sichtbar, aber nicht grell ist. Bedeutung in die Kurzanleitung schreiben (Teil C).
 
 ---
 

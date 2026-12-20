@@ -317,6 +317,22 @@ void handleStatus() {
   s["ldrMv"] = roundf(g.ldrMv);
   s["ledPct"] = g.ledPct;
   s["ledLit"] = g.ledLit;
+  s["ledCond"] = g.ledCond;
+  s["ledStates"] = g.ledStates;
+  JsonObject lc = d["lcd"].to<JsonObject>();
+  lc["rom"] = g.lcdRom;
+  lc["on"] = g.displayOn && g.pwmPct > 0;
+  lc["pct"] = g.pwmPct;
+  JsonArray rows = lc["rows"].to<JsonArray>();
+  for (int r = 0; r < 4; ++r) {
+    JsonArray a = rows.add<JsonArray>();
+    for (int x = 0; x < 20; ++x) a.add(g.lcdCells[r][x]);
+  }
+  JsonArray gl = lc["glyphs"].to<JsonArray>();
+  for (int i = 0; i < g.lcdGlyphCount && i < 8; ++i) {
+    JsonArray a = gl.add<JsonArray>();
+    for (int k = 0; k < 8; ++k) a.add(g.lcdGlyphs[i][k]);
+  }
   s["ldrFault"] = g.ldrFault;
   s["backlight"] = g.pwmPct;
   s["displayOn"] = g.displayOn;
@@ -517,8 +533,17 @@ void handleLedTest() {
   {
     StateLock l;
     g.ledTestUntil = nowMs() + 5000;
+    g.ledTestPattern = 4;
   }
-  sendMsg(200, "LED blinkt jetzt 5 Sekunden.");
+  JsonDocument in;
+  if (parseBody(in) && in["pattern"].is<int>()) {
+    int p = in["pattern"].as<int>();
+    if (p >= 1 && p < pv::kLedPatterns) {
+      StateLock l;
+      g.ledTestPattern = static_cast<uint8_t>(p);
+    }
+  }
+  sendMsg(200, "LED zeigt das Muster jetzt 5 Sekunden.");
 }
 
 void handleFactory() {

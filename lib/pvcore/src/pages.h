@@ -25,7 +25,12 @@ enum class PageId : uint8_t {
   Count
 };
 
-enum class BigField : uint8_t { Sun = 0, House = 1, Grid = 2, Soc = 3 };
+enum class BigField : uint8_t {
+  Sun = 0, House = 1, Grid = 2, Soc = 3, BattPower = 4, Stream = 5, Surplus = 6, Clock = 7,
+  SunToday = 8, HouseToday = 9, ImportToday = 10, ExportToday = 11, Autarky = 12, Count
+};
+constexpr int kBigFields = static_cast<int>(BigField::Count);
+const char* bigFieldName(BigField f);
 
 // Fehlercodes (siehe docs/Wartungsanleitung.md)
 enum ErrorCode : uint8_t {
@@ -79,6 +84,19 @@ void renderPage(PageId id, const UiContext& ctx, LcdScreen& out);
 // Welche Meldung soll (abwechselnd mit der Standardseite) erscheinen?
 // Gibt E_NONE zurück, wenn keine Vollbildmeldung nötig ist.
 ErrorCode primaryMessage(uint32_t errorMask);
+
+// Großanzeige: ist der Wert gerade sinnvoll? (skipIdle: z. B. Sonne nachts überspringen)
+bool bigFieldUseful(BigField f, const UiContext& c, bool skipIdle);
+
+// Wechselt auf der Großanzeige durch die gewählten Werte (Bit je BigField).
+class BigCycler {
+ public:
+  BigField tick(float dtS, uint16_t mask, uint16_t cycleS, bool skipIdle, const UiContext& c);
+
+ private:
+  int idx_ = -1;
+  float t_ = 0;
+};
 
 // Seitenfolge ---------------------------------------------------------------
 struct PageTiming {

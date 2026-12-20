@@ -343,89 +343,126 @@ TEST(calc_smoothing_and_jump) {
 }
 
 // ----------------------------------------------------------------- Status-LED
-TEST(status_led_modes_dimming_fault_and_test) {
+TEST(status_led_matrix_patterns_priority_dimming) {
   LedSettings s;
   StatusLed led;
   Model m;
   LedInput in;
   in.displayPct = 100;
-  CHECK(led.update(s, m, in) == 0);  // Standard: Überschuss, aber kein Tipp aktiv
+  CHECK(led.update(s, m, in) == 0);  // Standard: nur Tipp (an) und Störung (Blitz)
+  CHECK(!led.lit());
   in.tipActive = true;
   CHECK(led.update(s, m, in) == s.maxPct);
+  CHECK(led.activeCond() == static_cast<int>(LedCond::Tip));
   in.displayPct = 50;
   CHECK(led.update(s, m, in) == s.maxPct / 2);  // dimmt mit der Beleuchtung
   in.displayOn = false;
   CHECK(led.update(s, m, in) == 0);  // Display aus (Nacht/dunkel) -> LED aus
   in.displayOn = true;
   in.displayPct = 100;
-  s.followDisplay = false;
-  in.displayPct = 10;
-  CHECK(led.update(s, m, in) == s.maxPct);  // feste Helligkeit
-  s.followDisplay = true;
-  in.displayPct = 100;
 
-  // Netzbezug mit Hysterese
-  s.mode = LedMode::GridImport;
+  // Störung hat Vorrang 1: Blitz beginnt sofort, dann dunkel bis 2 s
+  in.message = E_WIFI;
+  in.errorMask = 1u << E_WIFI;
+  in.nowMs = 10000;
+  CHECK(led.update(s, m, in) == s.maxPct);
+  CHECK(led.activeCond() == static_cast<int>(LedCond::Fault));
+  in.nowMs = 10500;
+  CHECK(led.update(s, m, in) == 0);
+  in.nowMs = 12050;
+  CHECK(led.update(s, m, in) == s.maxPct);
+  // Vorrang umdrehen: Tipp vor Störung
+  s.rules[static_cast<int>(LedCond::Tip)].prio = 0;
+  in.nowMs = 12500;
+  CHECK(led.update(s, m, in) == s.maxPct);
+  CHECK(led.activeCond() == static_cast<int>(LedCond::Tip));
+  in.message = E_NONE;
+  in.errorMask = 0;
+  in.tipActive = false;
+
+  // Netzbezug mit Hysterese, Muster "langsam blinken"
+  s.rules[static_cast<int>(LedCond::Import)].pattern = LedPattern::BlinkSlow;
   m.grid.fresh = Fresh::Ok;
   m.grid.w = 30;
   CHECK(led.update(s, m, in) == 0);
   m.grid.w = 60;
-  CHECK(led.update(s, m, in) > 0);
+  in.nowMs = 20000;
+  CHECK(led.update(s, m, in) == s.maxPct);  // Muster beginnt mit "an"
+  in.nowMs = 21500;
+  CHECK(led.update(s, m, in) == 0);  // 1 s an, 1 s aus
   m.grid.w = 30;
-  CHECK(led.update(s, m, in) > 0);  // bleibt an bis unter 20 W
+  in.nowMs = 22100;
+  CHECK(led.update(s, m, in) > 0);  // bleibt aktiv bis unter 20 W
   m.grid.w = 10;
   CHECK(led.update(s, m, in) == 0);
+  CHECK(!led.condState(LedCond::Import));
   m.grid.w = 500;
   m.grid.fresh = Fresh::Missing;
-  CHECK(led.update(s, m, in) == 0);  // kein gültiger Netzwert -> aus
+  CHECK(led.update(s, m, in) == 0);  // kein gültiger Netzwert
 
-  // Akku lädt
-  s.mode = LedMode::Charging;
-  m.battDir = BattDir::Charging;
-  m.soc.fresh = Fresh::Ok;
-  CHECK(led.update(s, m, in) > 0);
-
-  // Störung: kurzes Aufblitzen alle 2 s
-  in.message = E_WIFI;
-  in.nowMs = 2000 * 10 + 50;
-  CHECK(led.update(s, m, in) > 0);
-  in.nowMs = 2000 * 10 + 900;
-  CHECK(led.update(s, m, in) == 0);
-  s.faultBlink = false;
-  CHECK(led.update(s, m, in) > 0);  // ohne Blinken: normale Anzeige (lädt)
-  s.mode = LedMode::FaultOnly;
-  in.nowMs = 2000 * 10 + 50;
-  CHECK(led.update(s, m, in) > 0);  // "nur Störungen" blinkt immer
-  in.message = E_NONE;
-  CHECK(led.update(s, m, in) == 0);
-
-  // Aus und Test
-  s.mode = LedMode::Off;
-  CHECK(led.update(s, m, in) == 0);
-  in.testActive = true;
-  in.nowMs = 250;
+  // Akku fast leer mit Hysterese (Herzschlag)
+  s.rules[static_cast<int>(LedCond::SocLow)].pattern = LedPattern::Heartbeat;
+  m.soc = {15, Fresh::Ok, Origin::Ecoflow, 0};
+  in.nowMs = 30000;
   CHECK(led.update(s, m, in) == s.maxPct);
-  in.nowMs = 500;
-  CHECK(led.update(s, m, in) == 0);
+  m.soc.w = 21;
+  CHECK(led.condState(LedCond::SocLow) == true);
+  led.update(s, m, in);
+  CHECK(led.condState(LedCond::SocLow));  // erst ab 23 % wieder aus
+  m.soc.w = 24;
+  led.update(s, m, in);
+  CHECK(!led.condState(LedCond::SocLow));
+
+  // Grundzustand "immer schwach", niedrigster Vorrang
+  s.rules[static_cast<int>(LedCond::Always)].pattern = LedPattern::Dim;
+  CHECK(led.update(s, m, in) == static_cast<uint8_t>(std::lround(s.maxPct * s.dimPct / 100.0f)));
+
+  // Pulsieren: weich zwischen 0 und max
+  CHECK(ledPatternLevel(LedPattern::PulseSlow, 0, 25) < 0.01f);
+  CHECK(ledPatternLevel(LedPattern::PulseSlow, 2000, 25) > 0.99f);
+  float q = ledPatternLevel(LedPattern::PulseSlow, 1000, 25);
+  CHECK(q > 0.4f && q < 0.6f);
+  CHECK(ledPatternLevel(LedPattern::DoubleFlash, 350, 25) == 1.0f);
+  CHECK(ledPatternLevel(LedPattern::DoubleFlash, 200, 25) == 0.0f);
+
+  // Test im Webinterface: gewähltes Muster, unabhängig vom Display
+  in.testActive = true;
+  in.testPattern = LedPattern::On;
+  in.displayOn = false;
+  CHECK(led.update(s, m, in) == s.maxPct);
 }
 
-TEST(settings_led_roundtrip_and_clamp) {
+TEST(settings_led_matrix_roundtrip_legacy_and_clamp) {
   Settings s;
-  s.led.mode = LedMode::GridImport;
+  s.led.rules[static_cast<int>(LedCond::Charging)] = {LedPattern::PulseSlow, 3};
   s.led.maxPct = 80;
-  s.led.faultBlink = false;
+  s.led.socLowPct = 15;
   JsonDocument d;
   settingsToJson(s, d.to<JsonObject>());
   Settings t;
   settingsFromJson(d.as<JsonObjectConst>(), t, false);
-  CHECK(t.led.mode == LedMode::GridImport);
+  CHECK(t.led.rules[static_cast<int>(LedCond::Charging)].pattern == LedPattern::PulseSlow);
+  CHECK(t.led.rules[static_cast<int>(LedCond::Charging)].prio == 3);
+  CHECK(t.led.rules[static_cast<int>(LedCond::Fault)].pattern == LedPattern::Flash);
   CHECK(t.led.maxPct == 80);
-  CHECK(!t.led.faultBlink);
+  CHECK(t.led.socLowPct == 15);
+  // alte Einstellung (0.9.1): "Strom aus dem Netz" ohne Störungsblitz
+  JsonDocument old;
+  deserializeJson(old, R"({"led":{"mode":2,"faultBlink":false,"maxPct":40,"followDisplay":true}})");
+  Settings u;
+  settingsFromJson(old.as<JsonObjectConst>(), u, false);
+  CHECK(u.led.rules[static_cast<int>(LedCond::Import)].pattern == LedPattern::On);
+  CHECK(u.led.rules[static_cast<int>(LedCond::Tip)].pattern == LedPattern::Off);
+  CHECK(u.led.rules[static_cast<int>(LedCond::Fault)].pattern == LedPattern::Off);
+  CHECK(u.led.maxPct == 40);
+  // ungültige Werte
+  t.led.rules[0].pattern = static_cast<LedPattern>(42);
+  t.led.rules[1].prio = 0;
   t.led.maxPct = 0;
-  t.led.mode = static_cast<LedMode>(9);
   t.clampAll();
+  CHECK(t.led.rules[0].pattern == LedPattern::Off);
+  CHECK(t.led.rules[1].prio == 1);
   CHECK(t.led.maxPct == 1);
-  CHECK(t.led.mode == LedMode::Surplus);
 }
 
 // ----------------------------------------------------------------- Energie
@@ -572,6 +609,102 @@ TEST(big_page_and_info_page) {
   renderPage(PageId::Info, c, s);
   CHECK_STR(row(s, 1).c_str(), "IP 192.168.178.45   ");
   CHECK_STR(row(s, 3).c_str(), "Fehler: E05 E08     ");
+}
+
+TEST(big_page_all_fields_fit_and_show_extras) {
+  UiContext c;
+  c.timeValid = true;
+  c.hour = 14;
+  c.minute = 32;
+  c.today.date = 20261220;
+  c.today.sunWh = 12345;
+  c.today.houseWh = 8000;
+  c.today.importWh = 2000;
+  c.today.exportWh = 6300;
+  c.model.sun = {842, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.house = {9999, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.grid = {-310, Fresh::Old, Origin::Shelly, 0};
+  c.model.soc = {87, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.battPower = {420, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.battDir = BattDir::Charging;
+  c.model.stream = {300, Fresh::Ok, Origin::Ecoflow, 0};
+  c.tipActive = true;
+  for (int f = 0; f < kBigFields; ++f) {
+    c.bigField = static_cast<BigField>(f);
+    LcdScreen s;
+    renderPage(PageId::Big, c, s);
+    CHECK(s.glyphCount() <= 8);
+    bool any = false;
+    for (int r = 0; r < 4; ++r)
+      for (int x = 0; x < 20; ++x) any |= s.code(r, x) != ' ';
+    CHECK(any);
+  }
+  LcdScreen s;
+  c.bigField = BigField::Sun;
+  renderPage(PageId::Big, c, s);
+  CHECK(row(s, 1).find("heute") != std::string::npos);
+  CHECK(row(s, 2).find("12,3 kWh") != std::string::npos);
+  c.bigField = BigField::Grid;
+  renderPage(PageId::Big, c, s);
+  CHECK(row(s, 0).find("Einsp.") != std::string::npos);
+  CHECK(row(s, 2).find("6,3 kWh") != std::string::npos);
+  c.bigField = BigField::Soc;
+  renderPage(PageId::Big, c, s);
+  CHECK(row(s, 1).find("l") != std::string::npos);  // "lädt"
+  CHECK(row(s, 2).find("#") != std::string::npos);  // Balken aus eigenen Zeichen
+  c.bigField = BigField::Autarky;
+  renderPage(PageId::Big, c, s);
+  CHECK(row(s, 0).find("Autarkie") != std::string::npos);
+  CHECK(row(s, 3).find("%") != std::string::npos);
+  c.bigField = BigField::HouseToday;
+  renderPage(PageId::Big, c, s);
+  CHECK(row(s, 3).find("kWh") != std::string::npos);
+  c.bigField = BigField::Clock;
+  renderPage(PageId::Big, c, s);
+  CHECK(row(s, 0)[0] == ' ');  // zentriert
+}
+
+TEST(big_cycler_rotates_and_skips_idle) {
+  UiContext c;
+  c.model.sun = {0, Fresh::Ok, Origin::Ecoflow, 0};  // Nacht
+  c.model.house = {300, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.soc = {50, Fresh::Ok, Origin::Ecoflow, 0};
+  BigCycler b;
+  uint16_t mask = (1u << 0) | (1u << 1) | (1u << 3);
+  int counts[kBigFields] = {};
+  for (int i = 0; i < 60; ++i) counts[static_cast<int>(b.tick(1, mask, 5, true, c))]++;
+  CHECK(counts[0] == 0);  // Sonne nachts übersprungen
+  CHECK(counts[1] > 20 && counts[3] > 20);
+  BigCycler b2;
+  int sunCount = 0;
+  for (int i = 0; i < 60; ++i) sunCount += b2.tick(1, mask, 5, false, c) == BigField::Sun;
+  CHECK(sunCount > 10);  // ohne Überspringen auch nachts
+  // Uhrzeit ohne gültige Zeit: nie, nur Uhrzeit gewählt -> trotzdem anzeigen (Hinweis)
+  BigCycler b3;
+  CHECK(b3.tick(1, 1u << 7, 5, true, c) == BigField::Clock);
+  // ein einziger Wert: bleibt stehen
+  BigCycler b4;
+  for (int i = 0; i < 30; ++i) CHECK(b4.tick(1, 1u << 1, 5, true, c) == BigField::House);
+}
+
+TEST(settings_big_mask_and_legacy) {
+  JsonDocument old;
+  deserializeJson(old, R"({"display":{"bigField":3}})");
+  Settings s;
+  settingsFromJson(old.as<JsonObjectConst>(), s, false);
+  s.clampAll();
+  CHECK(s.bigMask == (1u << 3));  // alte Einstellung "Akkustand" bleibt
+  s.bigMask = (1u << 7) | (1u << 12);
+  s.bigCycleS = 12;
+  JsonDocument d;
+  settingsToJson(s, d.to<JsonObject>());
+  Settings t;
+  settingsFromJson(d.as<JsonObjectConst>(), t, false);
+  CHECK(t.bigMask == ((1u << 7) | (1u << 12)));
+  CHECK(t.bigCycleS == 12);
+  t.bigMask = 0;
+  t.clampAll();
+  CHECK(t.bigMask != 0);
 }
 
 TEST(message_priority_and_rotation) {

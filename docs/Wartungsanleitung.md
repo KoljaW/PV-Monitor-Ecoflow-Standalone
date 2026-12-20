@@ -37,23 +37,40 @@ Alle anderen nur auf der Info-Seite und im Webinterface.
 
 ## Weiße Status-LED
 
-Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED**:
+Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED** als **Matrix**: jede Zeile eine Bedingung,
+jede Spalte ein Leuchtmuster, rechts der **Vorrang**. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten
+Vorrang (bei Gleichstand die weiter oben). Erfüllte Bedingungen sind in der Tabelle grün markiert, die gewinnende
+Zeile ist hinterlegt; darunter steht „Jetzt: …“.
 
-| Einstellung „Die LED leuchtet, wenn …“ | Bedeutung |
-|---|---|
-| **viel Sonne – jetzt waschen lohnt sich** (Standard) | gleiche Bedingung wie die Tipp-Seite (Überschuss ab „Tipp ab Überschuss“, für „Tipp nach … Minuten“) – auch wenn die Tipp-Seite selbst ausgeschaltet ist |
-| Strom aus dem Netz gekauft wird | an ab 50 W Netzbezug, aus unter 20 W (kein Flackern um 0 W); aus, wenn der Netzwert veraltet ist |
-| der Akku lädt | an, solange der Akku lädt |
-| nur bei Störungen (blinkt) | sonst immer aus |
-| nie (LED aus) | LED dauerhaft aus |
+**Muster:** aus · an · schwach · Blinken langsam (1 s/1 s) · Blinken schnell (4×/s) · Blitz (alle 2 s) ·
+Doppelblitz (alle 2,5 s) · Pulsieren langsam (4 s) · Pulsieren schnell (1,5 s) · Herzschlag.
+Ein Tipp auf das Muster im Tabellenkopf lässt die LED es 5 s lang zeigen.
 
-* **Kurzes Aufblitzen alle 2 Sekunden** = es liegt eine Meldung vor (E01 … E12, abgesicherter Modus).
-  Abschaltbar mit „Bei Störung kurz aufblitzen“; im Modus „nur bei Störungen“ immer an.
+| Bedingung | erfüllt, wenn … | Werkseinstellung |
+|---|---|---|
+| Störung | eine Vollbildmeldung auf dem Display steht (E01 … E12, abgesicherter Modus) | **Blitz**, Vorrang 1 |
+| Kein WLAN | E01 | aus |
+| EcoFlow-Verbindung gestört | E02, E03, E04 oder E07 | aus |
+| Werte veraltet | Akkustand oder Netzwert nicht frisch | aus |
+| Einrichtungs-Hotspot offen | Hotspot `PV-Monitor-XXXX` aktiv | aus |
+| Viel Sonne (Tipp) | gleiche Bedingung wie die Tipp-Seite | **an**, Vorrang 6 |
+| Einspeisung | Einspeisung über „Einspeisung ab“ (Standard 100 W) | aus |
+| Strombezug | Bezug über „an ab“ (50 W), aus unter „aus unter“ (20 W) | aus |
+| Sonne liefert | Sonne über „Sonne liefert ab“ (50 W) | aus |
+| Akku lädt / liefert | Lade-/Entladezustand der Stream | aus |
+| Akku fast leer | unter „fast leer unter“ (20 %), aus ab +3 % | aus |
+| Akku voll | ab „voll ab“ (98 %) | aus |
+| Hoher Verbrauch | Haus über „Hoher Verbrauch ab“ (2500 W) | aus |
+| Immer | immer – z. B. „schwach“ als Grundlicht mit Vorrang 99 | aus |
+
+Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst unter 70 % der Schwelle).
+
 * **Mitdimmen** (Standard an): die LED wird mit der Display-Beleuchtung heller/dunkler und ist **aus, wenn das
-  Display aus ist** (Dunkelheit/Nacht) – so stört sie nachts nicht. Maximalhelligkeit: „Helligkeit (%)“ (Standard 60).
+  Display aus ist** (Dunkelheit/Nacht). Maximalhelligkeit „Helligkeit (%)“ (Standard 60), Muster „schwach“ = 25 % davon.
 * **Beim Einschalten** leuchtet die LED ca. 1 s schwach – Lebenszeichen der Firmware.
-* **„LED testen“** im Webinterface: LED blinkt 5 s schnell (prüft Verdrahtung und Helligkeit).
-* Aktueller Zustand: **Diagnose → Status-LED** (Helligkeit in %, „an“ wenn die gewählte Bedingung erfüllt ist).
+* **„LED testen“**: 5 s schnelles Blinken (Verdrahtung prüfen).
+* Einstellungen aus Version 0.9.0/0.9.1 werden beim Update übernommen (alte „Bedeutung“ → passende Zeile auf „an“,
+  Störungsblitz → Zeile „Störung“ auf „Blitz“).
 
 ## Selbstheilung (was das Gerät allein macht)
 

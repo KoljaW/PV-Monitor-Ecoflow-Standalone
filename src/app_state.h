@@ -58,6 +58,13 @@ struct AppState {
   uint8_t ledPct = 0;          // aktuelle Helligkeit der Status-LED
   bool ledLit = false;         // gewählte Anzeige ist gerade "an"
   uint64_t ledTestUntil = 0;   // "LED testen" im Webinterface
+  uint8_t ledTestPattern = 4;  // Muster für den Test (LedPattern), Standard: schnell blinken
+  uint8_t lcdCells[4][20] = {};  // Display-Spiegel (LCD-Codes)
+  uint8_t lcdGlyphs[8][8] = {};
+  uint8_t lcdGlyphCount = 0;
+  uint8_t lcdRom = 0;
+  uint32_t ledStates = 0;      // erfüllte Bedingungen (Bit je LedCond)
+  int8_t ledCond = -1;         // aktive Bedingung der LED-Matrix (-1 = keine)
 
   // Betrieb
   bool safeMode = false;
