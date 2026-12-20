@@ -576,6 +576,8 @@ function dispFormHtml(p){return `<h3>Seiten</h3><p class="hint">Welche Seiten da
   <label class="chk"><input type="checkbox" id="${p}wnav">Pfeile unter dem Display-Bild zum Blättern zeigen</label>
   <label class="chk"><input type="checkbox" id="${p}wwake">Blättern schaltet das Display im Dunkeln kurz ein</label>
   <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch abgewählte Seiten zeigen (Vorschau)</label>
+  <label for="${p}lcol">Farbe des Display-Bilds</label><select id="${p}lcol"><option value="0">Gelbgrün, dunkle Schrift</option><option value="1">Blau, helle Schrift</option><option value="2">Grün, dunkle Schrift</option><option value="3">Bernstein, dunkle Schrift</option><option value="4">Weiß, schwarze Schrift</option></select>
+  <p class="hint">Nur für das Bild in der Übersicht – am besten so wählen, wie Ihr Display aussieht. Am Gerät selbst ändert sich nichts.</p>
   <h3>Zeichensatz</h3>
   <label for="${p}rom">Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
   <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>
@@ -585,9 +587,9 @@ function dispFormHtml(p){return `<h3>Seiten</h3><p class="hint">Welche Seiten da
   <p class="hint">Bei einer Störung wechselt das Display zwischen Meldung und Werten, damit beides lesbar bleibt.</p>
   <label for="${p}talt">Tipp im Wechsel mit der Standardseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3"></details>`}
 function dispFormBind(p){const d=CFG.display;PAGES.forEach(([n,i])=>$('#'+p+'pg'+i).checked=!!(d.pagesMask&(1<<i))||i==0);
-  $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll}
+  $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
 function dispFormRead(p){let m=1;PAGES.forEach(([n,i])=>{if($('#'+p+'pg'+i).checked)m|=1<<i});
-  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked}}
+  return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
 
 // ---------- Ablauf
 async function boot(){
@@ -648,10 +650,12 @@ function flow(v){const ok=q=>q.fresh!=2;
   $('#n-gridl').textContent=ok(v.grid)?(v.grid.w<-0.5?'Einspeisung':'Netzbezug'):'Netz';
   fset('sun',ok(v.sun)&&v.sun.w>5);fset('batt',ok(v.soc)&&v.battDir!=0,v.battDir==-1);
   fset('house',ok(v.stream)&&Math.abs(v.stream.w)>5,v.stream.w<0);fset('grid',ok(v.grid)&&Math.abs(v.grid.w)>5,v.grid.w<0)}
+// Farben des Display-Bilds: Hintergrund, Schrift, Zeichenfeld (immer wie bei voller Beleuchtung)
+const LCDCOL=[['#9fd23b','#0f2306','#94c537'],['#2f57d8','#f1f5ff','#2a4ec4'],['#5fc35f','#0b2a10','#57b557'],['#f2a51f','#2b1700','#e59a19'],['#e8ece9','#121614','#dce2de']];
 const A00={0xE1:'ä',0xEF:'ö',0xF5:'ü',0xE2:'ß',0xDF:'°',0xE4:'µ'};
 const hexb=s=>typeof s=='string'?s.match(/../g).map(h=>parseInt(h,16)):s;
 function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows||L.rows.length<4)return;L={...L,rows:L.rows.map(hexb),glyphs:(L.glyphs||[]).map(hexb)};const x=c.getContext('2d'),cw=20,ch=34;
-  const bg='#9fd23b',fg='#0f2306',dim='#94c537';  // immer wie bei voller Beleuchtungx.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
+  const [bg,fg,dim]=LCDCOL[(CFG&&CFG.display.lcdColor)|0]||LCDCOL[0];x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
   x.font='bold 27px ui-monospace,Consolas,monospace';x.textBaseline='middle';x.textAlign='center';
   for(let r=0;r<4;r++)for(let i=0;i<20;i++){const k=L.rows[r][i],X=2+i*cw,Y=2+r*ch;x.fillStyle=dim;x.fillRect(X+1,Y+1,cw-2,ch-2);
     if(k<8&&L.glyphs[k]){const g=L.glyphs[k],pw=(cw-2)/5,ph=(ch-2)/8;x.fillStyle=fg;for(let yy=0;yy<8;yy++)for(let xx=0;xx<5;xx++)if(g[yy]>>(4-xx)&1)x.fillRect(X+1+xx*pw,Y+1+yy*ph,pw-.6,ph-.6);continue}

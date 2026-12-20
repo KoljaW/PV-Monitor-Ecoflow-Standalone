@@ -105,6 +105,7 @@ void Settings::clampAll() {
   clampv<uint16_t>(bigCycleS, 0, 600);
   if (bigCycleS > 0 && bigCycleS < 3) bigCycleS = 3;
   if (static_cast<uint8_t>(lcdRom) > 1) lcdRom = LcdRom::A00;
+  if (lcdColor > 4) lcdColor = 0;
   pagesMask |= 1;
   // Hostname: nur a-z, 0-9 und '-' (mDNS)
   for (char* p = hostname; *p; ++p) {
@@ -177,6 +178,7 @@ void settingsToJson(const Settings& s, JsonObject o) {
   d["webPageNav"] = s.webPageNav;
   d["webPageWake"] = s.webPageWake;
   d["webPageAll"] = s.webPageAll;
+  d["lcdColor"] = s.lcdColor;
 
   JsonObject l = o["led"].to<JsonObject>();
   JsonArray lr = l["rules"].to<JsonArray>();
@@ -341,6 +343,7 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     setBool(d["webPageNav"], s.webPageNav);
     setBool(d["webPageWake"], s.webPageWake);
     setBool(d["webPageAll"], s.webPageAll);
+    setNum(d["lcdColor"], s.lcdColor);
   }
   JsonObjectConst l = o["led"];
   if (!l.isNull()) {

@@ -1432,6 +1432,7 @@ TEST(backup_roundtrip_keeps_every_setting) {
   a.webPageNav = false;
   a.webPageWake = true;
   a.webPageAll = true;
+  a.lcdColor = 3;
   for (int i = 0; i < kLedConds; ++i) {
     a.led.rules[i].pattern = static_cast<LedPattern>(i % kLedPatterns);
     a.led.rules[i].prio = static_cast<uint8_t>(40 + i);

@@ -68,6 +68,7 @@ struct Settings {
   bool webPageNav = true;    // erlaubt
   bool webPageWake = false;  // weckt die Anzeige im Dunkeln (sonst nur Spiegel im Web)
   bool webPageAll = false;   // auch ausgeschaltete Seiten zur Vorschau zeigen
+  uint8_t lcdColor = 0;      // Farbe des Display-Bilds im Webinterface (0 gelbgrün, 1 blau, 2 grün, 3 bernstein, 4 weiß)
 
   // Weiße Status-LED (GPIO0)
   LedSettings led;
