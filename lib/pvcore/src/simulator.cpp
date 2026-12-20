@@ -102,6 +102,8 @@ void Simulator::begin(uint8_t scenario, float startMin, int dayOfYear, uint32_t 
   soc_ = startSoc(sc_);
   out_ = 0;
   rssiDrift_ = 0;
+  imp_ = 4321000;  // Zählerstände wie bei einem länger laufenden Shelly
+  exp_ = 1234000;
   for (auto& l : loads_) l = Load();
   o_ = SimOutput();
   for (int i = 0; i < 6; ++i) substep(5);  // einschwingen (Regelung, Verbraucher)
@@ -137,12 +139,21 @@ float Simulator::houseLoad(float dt) {
   bool high = sc_ == static_cast<uint8_t>(SimScenario::HighLoad);
   int hour = static_cast<int>(min_ / 60);
   float w = high ? 180 : 115;  // Grundlast (Router, Bereitschaft …)
+  ph_[0] = w * 0.4f;
+  ph_[1] = w * 0.35f;
+  ph_[2] = w * 0.25f;
   // Kühlschrank: 15 min an, 25 min aus
   fridgeT_ += dt;
   if (fridgeT_ >= 2400) fridgeT_ -= 2400;
-  if (fridgeT_ < 900) w += 85;
+  if (fridgeT_ < 900) {
+    w += 85;
+    ph_[1] += 85;
+  }
   // Licht am Abend und am Morgen, wenn es dunkel ist
-  if (hour >= 6 && hour < 23 && clearSky(min_) < 0.12f) w += 120;
+  if (hour >= 6 && hour < 23 && clearSky(min_) < 0.12f) {
+    w += 120;
+    ph_[2] += 120;
+  }
   // Geräte starten zufällig je nach Tageszeit
   float mult = high ? 3.0f : 1.0f;
   for (int t = 0; t < kApplCount; ++t) {
@@ -175,6 +186,7 @@ float Simulator::houseLoad(float dt) {
     }
     p *= 0.97f + 0.06f * rnd();
     w += p;
+    ph_[l.type % 3] += p;  // jedes Gerät hängt an einer festen Phase
     if (p > biggest) {
       biggest = p;
       dev = a.name;
@@ -266,7 +278,17 @@ void Simulator::substep(float dt) {
   o_.stream = out_;
   o_.batt = batt;
   o_.soc = soc_;
-  o_.grid = house - out_ + (rnd() - 0.5f) * 12;
+  float noise = (rnd() - 0.5f) * 12;
+  o_.grid = house - out_ + noise;
+  // Shelly je Phase: Stream speist auf L1 ein (Annahme), der Zähler saldiert die Summe
+  o_.phaseW[0] = ph_[0] - out_ + noise;
+  o_.phaseW[1] = ph_[1];
+  o_.phaseW[2] = ph_[2];
+  for (int i = 0; i < 3; ++i) o_.phaseV[i] = 231.5f + (i - 1) * 0.8f + rssiDrift_ * 0.3f - o_.phaseW[i] * 0.0015f;
+  if (o_.grid > 0) imp_ += o_.grid * dt / 3600.0;
+  else exp_ += -o_.grid * dt / 3600.0;
+  o_.importWh = imp_;
+  o_.exportWh = exp_;
   o_.schuko1 = sch1;
   o_.schuko2 = sch2;
   o_.rssi = static_cast<int>(std::lround(-58 + rssiDrift_ + (rnd() - 0.5f) * 3));

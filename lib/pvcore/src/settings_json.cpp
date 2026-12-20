@@ -26,6 +26,9 @@ void Settings::clampAll() {
   }
   clampv<uint16_t>(openApiPollS, 5, 300);
   clampv<uint16_t>(shellyPollMs, 1000, 10000);
+  shellyMask &= 7;
+  if (!shellyMask) shellyMask = 7;
+  if (shellyKind > 2) shellyKind = 0;
   clampv<uint16_t>(calc.efOldS, 30, 600);
   clampv<uint16_t>(calc.efMissingS, 60, 3600);
   if (calc.efMissingS <= calc.efOldS) calc.efMissingS = calc.efOldS + 30;
@@ -126,6 +129,8 @@ void settingsToJson(const Settings& s, JsonObject o) {
   sh["passwordSet"] = s.shellyPass[0] != 0;
   sh["pollMs"] = s.shellyPollMs;
   sh["gen"] = static_cast<int>(s.shellyGen);
+  sh["mask"] = s.shellyMask;
+  sh["kind"] = s.shellyKind;
 
   JsonObject c = o["calc"].to<JsonObject>();
   c["gridSource"] = static_cast<int>(s.calc.gridSource);
@@ -285,6 +290,8 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     if (allowSecrets) setSecret(sh["password"], s.shellyPass, sizeof s.shellyPass);
     setNum(sh["pollMs"], s.shellyPollMs);
     setEnum(sh["gen"], s.shellyGen);
+    setNum(sh["mask"], s.shellyMask);
+    setNum(sh["kind"], s.shellyKind);
   }
   JsonObjectConst c = o["calc"];
   if (!c.isNull()) {

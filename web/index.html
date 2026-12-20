@@ -113,6 +113,7 @@ header{flex-wrap:wrap}
 #simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:14px}
 #simbar.hidden{display:none}#simbar button{background:#fff;color:#6b3fa0;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;flex:none}
 .simst{font-size:14px;margin:8px 0}
+.shv td,.shv th{padding:6px 4px;font-size:14px;text-align:right}.shv td:first-child{text-align:left}
 /* Display-Spiegel mit Blättern */
 .lcdnav{display:flex;align-items:center;justify-content:center;gap:8px}
 .lcdnav .lcd{min-width:0}
@@ -330,6 +331,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     </div>
     <button class="b" data-save="bright">Speichern</button><div class="m"></div></div>
   <div class="card x" id="c-calc"><h2>Berechnung <span class="xtag">Experte</span></h2>
+    <p class="hint">Netzwert: Ist der Shelly auch in EcoFlow eingebunden, liefern beide denselben Zähler. Es wird immer nur <b>eine</b> Quelle genommen, nie addiert. „Automatisch“ nimmt den Shelly (schneller, jede Sekunde bis 3 s) und fällt auf EcoFlow zurück, wenn der Shelly ausfällt. Vergleich: Diagnose → Vergleich.</p>
     <label>Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
     <label>Hausverbrauch</label><select id="c_houseMode"><option value="0">Automatisch (EcoFlow, sonst berechnet)</option><option value="1">EcoFlow-Wert</option><option value="2">Berechnet: Netz + Stream</option></select>
     <p class="hint">Vergleich der beiden Hauswerte: Seite „Diagnose“.</p>
@@ -354,6 +356,8 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <section id="v-diag" class="hidden">
   <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Zeigt alle Messwerte, Zähler und Fachbegriffe.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
   <div class="card"><h2>Gerät</h2><table id="sys"></table></div>
+  <div class="card x"><h2>Shelly-Messwerte <span class="xtag">Experte</span></h2><table id="shvals" class="shv"></table>
+    <p class="hint">Je Phase bzw. Kanal: Leistung (+ = Bezug, − = Einspeisung), Spannung, Strom, Leistungsfaktor. Zählerstände wie im Shelly (Bezug/Einspeisung gesamt). Ausgegraute Zeilen zählen nicht zur Netzsumme.</p></div>
   <div class="card x"><h2>Vergleich (für die Installation) <span class="xtag">Experte</span></h2><table id="cmp"></table>
     <p class="hint">Bei ruhiger Last vergleichen: Hauswert EcoFlow vs. berechnet, Netz Shelly vs. EcoFlow. Shelly zeigt bei Einspeisung negative Werte, wenn er richtig herum misst.</p></div>
   <div class="card"><h2>Fernhilfe</h2>
@@ -466,19 +470,26 @@ function shFormHtml(p){return `
   <label class="chk"><input type="checkbox" id="${p}en">Shelly benutzen</label>
   <button class="b sec" id="${p}find">Im Netz suchen</button><div id="${p}list"></div>
   <label>Adresse (IP oder Name)</label><input id="${p}host" placeholder="z. B. 192.168.178.50">
-  <p class="hint">Tipp: Im Router eine feste IP für den Shelly vergeben.</p>
-  <div class="x"><label>Benutzer (nur Gen1) <span class="xtag">Experte</span></label><input id="${p}user">
-  <label>Shelly-Passwort (falls gesetzt)</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
-  <label>Abfrage alle (Sekunden)</label><input id="${p}poll" type="number" min="1" max="10" step="0.5"></div>
+  <p class="hint">Tipp: Im Router eine feste IP für den Shelly vergeben. Der Shelly darf zusätzlich in der Shelly-App (Cloud) und in EcoFlow eingebunden sein – das Gerät liest nur und ändert am Shelly nichts.</p>
+  <label>Shelly-Passwort (nur falls in der Shelly-App ein Passwort gesetzt ist)</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+  <div class="x"><h3>Feineinstellungen <span class="xtag">Experte</span></h3>
+  <label>Benutzer (nur ältere Shelly der 1. Generation, z. B. 3EM)</label><input id="${p}user">
+  <p class="hint">Neuere Shelly (Pro 3EM, 3EM-63, Pro EM …) melden sich immer als „admin“ an.</p>
+  <div class="grid2"><div><label>Generation</label><select id="${p}gen"><option value="0">automatisch</option><option value="1">1. Generation (3EM, EM)</option><option value="2">2. Generation und neuer</option></select></div>
+  <div><label>Messart (2. Gen.)</label><select id="${p}kind"><option value="0">automatisch</option><option value="1">dreiphasig (Pro 3EM, 3EM-63)</option><option value="2">Einzelkanäle (Pro EM, EM Gen3, Pro 3EM einphasig)</option></select></div></div>
+  <label>Zur Netzsumme zählen</label><div class="grid2" style="grid-template-columns:repeat(3,1fr)">${[0,1,2].map(i=>`<label class="chk"><input type="checkbox" id="${p}m${i}">${i<3?'L'+(i+1)+' / Kanal '+(i+1):''}</label>`).join('')}</div>
+  <p class="hint">Normal: alle. Nur abwählen, wenn ein Kanal etwas anderes misst (z. B. die zweite Zange eines Shelly EM an einer Wallbox).</p>
+  <label>Abfrage alle (Sekunden)</label><input id="${p}poll" type="number" min="1" max="10" step="0.5">
+  <p class="hint">Standard 3 s. Ältere Shelly (1. Generation) fragt das Gerät höchstens alle 2 s ab – deren Webserver ist schwach. Ist der Shelly auch in EcoFlow eingebunden, schadet das Mitlesen nicht; bei Aussetzern 5 s wählen.</p></div>
   <button class="b sec" id="${p}test">Testen</button><div id="${p}res"></div>`}
-function shFormBind(p){const s=CFG.shelly;$('#'+p+'poll').value=s.pollMs/1000;$('#'+p+'en').checked=s.enabled;$('#'+p+'host').value=s.host;$('#'+p+'user').value=s.user;
+function shFormBind(p){const s=CFG.shelly;$('#'+p+'poll').value=s.pollMs/1000;$('#'+p+'gen').value=s.gen||0;$('#'+p+'kind').value=s.kind||0;[0,1,2].forEach(i=>$('#'+p+'m'+i).checked=!!((s.mask??7)&(1<<i)));$('#'+p+'en').checked=s.enabled;$('#'+p+'host').value=s.host;$('#'+p+'user').value=s.user;
   $('#'+p+'pw').placeholder=s.passwordSet?'gespeichert – leer lassen = unverändert':'';
   $('#'+p+'find').onclick=async()=>{$('#'+p+'list').textContent='Suche … (bis 10 Sekunden)';try{const r=await job('/api/shelly/discover');
-    $('#'+p+'list').innerHTML=r.length?r.map(x=>`<div class="net" data-ip="${esc(x.ip)}"><span>${esc(x.name)}</span><span>${esc(x.ip)}</span></div>`).join(''):'<p class="hint">Keinen Shelly gefunden. Adresse von Hand eintragen.</p>';
+    $('#'+p+'list').innerHTML=r.length?r.map(x=>`<div class="net" data-ip="${esc(x.ip)}"><span>${esc(x.model||x.name)}${x.gen?' · Gen'+x.gen:''}${x.auth?' · mit Passwort':''}</span><span>${esc(x.ip)}</span></div>`).join(''):'<p class="hint">Keinen Shelly gefunden. Adresse von Hand eintragen.</p>';
     $$('#'+p+'list .net').forEach(n=>n.onclick=()=>{$('#'+p+'host').value=n.dataset.ip;$('#'+p+'en').checked=true})}catch(e){$('#'+p+'list').textContent=e.message}};
   $('#'+p+'test').onclick=async()=>{msg('#'+p+'res','Teste …',true);try{const r=await job('/api/shelly/test',{method:'POST',body:{host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value,password:$('#'+p+'pw').value}});
-    msg('#'+p+'res',r.message+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst unter „Berechnung“ umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
-function shFormRead(p){return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value,pollMs:Math.round(+$('#'+p+'poll').value*1000)||3000}}
+    msg('#'+p+'res',r.message+(r.phaseW&&r.phaseW.length>1?' ('+r.phaseW.map((w,i)=>'L'+(i+1)+' '+w+' W').join(', ')+')':'')+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst unter „Berechnung“ umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
+function shFormRead(p){const m=[0,1,2].reduce((a,i)=>a|($('#'+p+'m'+i).checked?1<<i:0),0);return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value,pollMs:Math.round(+$('#'+p+'poll').value*1000)||3000,gen:+$('#'+p+'gen').value,kind:+$('#'+p+'kind').value,mask:m||7}}
 const LEDP=['aus','an','schwach','Blinken langsam','Blinken schnell','Blitz','Doppel-blitz','Pulsieren langsam','Pulsieren schnell','Herz-schlag'];
 const LEDC=['Störung (Meldung auf dem Display)','Kein WLAN','EcoFlow-Verbindung gestört','Werte veraltet','Einrichtungs-Hotspot offen','Viel Sonne (Tipp)','Einspeisung','Strombezug aus dem Netz','Sonne liefert','Akku lädt','Akku liefert','Akku fast leer','Akku voll','Hoher Verbrauch','Immer (Grundzustand)'];
 const BIGF=['Sonne jetzt','Haus jetzt','Netz (Bezug/Einspeisung)','Akkustand mit Balken','Akku-Leistung','Stream ans Haus','Überschuss','Uhrzeit','Sonne heute (kWh)','Verbrauch heute (kWh)','Bezug heute (kWh)','Einspeisung heute (kWh)','Autarkie heute (%)'];
@@ -589,6 +600,19 @@ function simUi(){const s=ST.sim||{};const was=!$('#simbar').classList.contains('
   if(s.active&&!simUi.f){simUi.f=1;$('#sim_sc').value=s.scenario;$('#sim_sp').value=s.speed;$('#sim_st').value=s.startMin;$('#sim_off').value=s.autoOffMin}if(!s.active)simUi.f=0;
   $('#simst').innerHTML=s.active?`<span class="pill ok">läuft</span> ${esc(s.name)} · simulierte Uhrzeit ${hm(s.clockMin)} · Wolken ${s.cloud} %${s.device?' · im Haus läuft: '+esc(s.device):''}`:'<span class="pill">aus</span> Es werden echte Werte angezeigt.';
   $('#simon').textContent=s.active?'Änderungen übernehmen':'Simulation starten'}
+// Plausibilität: Shelly und EcoFlow messen (wenn beide da) denselben Zähler. Entgegengesetzte Vorzeichen über mehrere
+// Abfragen = ein Wert ist falsch herum (Einbau oder Einstellung „umkehren“). Kleine zeitliche Abweichungen sind normal.
+let gcBad=0;
+function gridCheck(c){if(c.gridShelly===undefined||c.gridEcoflow===undefined)return '';const a=c.gridShelly,b=c.gridEcoflow;
+  gcBad=(Math.abs(a)>150&&Math.abs(b)>150&&Math.sign(a)!==Math.sign(b))?gcBad+1:0;
+  const d=Math.round(Math.abs(a-b));
+  return `<tr><td>Abweichung Shelly – EcoFlow</td><td>${d} W${d>200?' (kurzzeitig normal: EcoFlow meldet seltener)':''}</td></tr>`+(gcBad>=3?'<tr><td colspan=2 style="color:var(--err)">Shelly und EcoFlow zeigen entgegengesetzte Richtung. Ein Wert ist falsch herum: unter Einstellungen → Berechnung „Shelly umkehren“ oder „EcoFlow-Netzwert umkehren“ prüfen.</td></tr>':'')}
+function shellyTable(){const s=ST.shelly;if(!s.phases||!s.phases.length)return '<tr><td>Keine Messwerte vom Shelly.</td></tr>';
+  const n=s.phases.length===3&&s.mode!=='EM1'?'L':'Kanal ';
+  return '<tr><th></th><th>W</th><th>V</th><th>A</th><th>cos φ</th></tr>'+s.phases.map((p,i)=>`<tr style="${p.used?'':'opacity:.45'}"><td>${n}${i+1}${p.ok?'':' ⚠'}</td><td>${p.w}</td><td>${p.v}</td><td>${p.a}</td><td>${p.pf}</td></tr>`).join('')+
+    (s.freq?`<tr><td>Frequenz</td><td colspan=4>${String(s.freq).replace('.',',')} Hz</td></tr>`:'')+
+    (s.importKwh!==undefined?`<tr><td>Zähler</td><td colspan=4>Bezug ${String(s.importKwh).replace('.',',')} kWh · Einspeisung ${String(s.exportKwh).replace('.',',')} kWh</td></tr>`:'')+
+    (s.note?`<tr><td>Hinweis</td><td colspan=4>${esc(s.note)}</td></tr>`:'')}
 function render(){
   simUi();
   const v=ST.values;
@@ -604,7 +628,8 @@ function render(){
      <tr><td>EcoFlow</td><td><span class="pill ${st(ST.ecoflow)}">${esc(ST.ecoflow.state)}</span> ${esc(ST.ecoflow.detail)}${ST.ecoflow.ageS>=0?' · vor '+ST.ecoflow.ageS+' s':''}</td></tr>
      <tr><td>Shelly</td><td><span class="pill ${st(ST.shelly)}">${esc(ST.shelly.state)}</span> ${esc(ST.shelly.detail)}${ST.shelly.ageS>=0?' · vor '+ST.shelly.ageS+' s':''}</td></tr>`+
      (ST.errors.length?`<tr><td>Hinweise</td><td>${ST.errors.map(e=>esc(e.code+' '+e.text)).join('<br>')}</td></tr>`:'');
-    const pv=v.pv.map((w,i)=>w>=0?`<tr><td>Modul ${i+1}</td><td>${fmtW(w)}</td></tr>`:'').join('');
+    const pv=v.pv.map((w,i)=>w>=0?`<tr><td>Modul ${i+1}</td><td>${fmtW(w)}</td></tr>`:'').join('')+
+      (EXPERT&&ST.shelly.phases&&ST.shelly.phases.length>1?`<tr><td>Netz je Phase</td><td>${ST.shelly.phases.map(p=>(p.w<0?'−':'')+fmtW(p.w)).join(' · ')}</td></tr>`:'');
     $('#more').innerHTML=pv+`<tr><td>Stream ans Hausnetz</td><td>${v.stream.fresh==2?'--':(v.stream.w<0?'nimmt ':'liefert ')+fmtW(v.stream.w)}</td></tr>
       <tr><td>Steckdosen der Stream</td><td>${v.schuko.fresh==2?'--':fmtW(v.schuko.w)}</td></tr>
       <tr><td>Sonne heute</td><td>${fmtKwh(ST.today.sunWh)}</td></tr>`+(ST.tip?'<tr><td>Tipp</td><td>Viel Sonne: jetzt waschen lohnt</td></tr>':'');
@@ -613,7 +638,8 @@ function render(){
     const s=ST.system;const up=s.uptimeS;const upt=Math.floor(up/86400)+' T '+Math.floor(up%86400/3600)+' h '+Math.floor(up%3600/60)+' min';
     const rows=[['Version',s.version+(EXPERT?' ('+s.partition+(s.validated?'':', auf Probe')+')':'')],['Läuft seit',upt],['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],
       ['WLAN',ST.wifi.connected?rssiWord(ST.wifi.rssiAvg)+(EXPERT?' · '+ST.wifi.rssi+' dBm (Mittel '+ST.wifi.rssiAvg+' dBm), Sendeleistung '+(ST.wifi.txQdBm/4).toString().replace('.',',')+' dBm':'')+' · IP '+ST.wifi.ip:'getrennt'],
-      ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')],
+      ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')+(ST.shelly.detail?' · '+ST.shelly.detail:'')],
+      ['Shelly-Verbindung',(ST.shelly.ip?'IP '+ST.shelly.ip:'–')+(ST.shelly.mode?' · '+ST.shelly.mode:'')+' · Antwort '+ST.shelly.rttMs+' ms · Fehlschläge in Folge '+ST.shelly.fails+' · Wiederholungen '+ST.shelly.retries+' · HTTP '+ST.shelly.http,1],
       ['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
       ['Letzter Neustart',s.resetReason,1],['Starts gesamt',s.boots,1],['Freier Arbeitsspeicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')',1],
       ['EcoFlow-Zähler',ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http,1],
@@ -622,9 +648,10 @@ function render(){
       ['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)'),1],['Status-LED',s.ledPct+' %'+(s.ledCond>=0?' · '+LEDC[s.ledCond]:''),1],['Letzte Störung',s.lastError||'–',1]];
     $('#sys').innerHTML=rows.filter(r=>EXPERT||!r[2]).map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
     const c=ST.compare;const f=x=>x===undefined?'–':Math.round(x)+' W';
+    $("#shvals").innerHTML=shellyTable();
     $('#cmp').innerHTML=`<tr><td>Haus laut EcoFlow</td><td>${f(c.houseEcoflow)}</td></tr><tr><td>Haus berechnet (Netz + Stream)</td><td>${f(c.houseCalculated)}</td></tr>
       <tr><td>Netz laut Shelly (roh)</td><td>${f(c.gridShelly)}</td></tr><tr><td>Netz laut EcoFlow (roh)</td><td>${f(c.gridEcoflow)}</td></tr>
-      <tr><td>Stream ans Haus</td><td>${f(v.stream.w)}</td></tr>`+(c.efSlave?'<tr><td colspan=2 style="color:var(--err)">Eingetragene Seriennummer ist ein Nebengerät – bitte die des Hauptgeräts eintragen.</td></tr>':'');
+      <tr><td>Stream ans Haus</td><td>${f(v.stream.w)}</td></tr>`+gridCheck(c)+(c.efSlave?'<tr><td colspan=2 style="color:var(--err)">Eingetragene Seriennummer ist ein Nebengerät – bitte die des Hauptgeräts eintragen.</td></tr>':'');
   }
   if(view==='set'&&$('#lr0')){const ls=ST.system.ledStates||0;LEDC.forEach((c,r)=>{const e=$('#lr'+r);e.classList.toggle('act',!!(ls&(1<<r)));e.classList.toggle('win',ST.system.ledCond==r)});
     $('#lednow').textContent='Jetzt: '+(ST.system.ledCond>=0?LEDC[ST.system.ledCond]:'keine Bedingung mit Muster')+' · LED '+ST.system.ledPct+' %'}

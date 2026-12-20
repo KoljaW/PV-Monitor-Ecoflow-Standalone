@@ -34,7 +34,8 @@ und ein Ausfall des Shelly stört den Rest nicht.
 >
 > **Wenn** „Keinen Shelly gefunden“: Adresse von Hand eintragen (IP aus Teil A) und Haken **„Shelly benutzen“** setzen.
 
-3. **Shelly-Passwort**: eintragen, falls gesetzt. Feld **Benutzer** leer lassen (nur für alte Gen1-Geräte).
+3. **Shelly-Passwort**: eintragen, falls gesetzt. Haben Sie bei einem älteren Shelly 3EM (1. Generation) einen
+   anderen Benutzernamen als `admin` vergeben: Expertenmodus an → **Feineinstellungen → Benutzer**.
 4. **Testen** antippen.
 
 > **Erwartet** z. B.: `SPEM-003CEBEU (Gen 2): 350 W gesamt – positiv = Bezug. Stimmt die Richtung? …`
@@ -45,7 +46,9 @@ und ein Ausfall des Shelly stört den Rest nicht.
 > | Meldung | Lösung |
 > |---|---|
 > | „Kein Shelly unter … gefunden“ | IP falsch, Shelly in einem anderen Netz (Gast-WLAN?) |
-> | „Shelly verlangt ein Passwort (oder es ist falsch)“ | Passwort eintragen bzw. korrigieren |
+> | „… verlangt eine Anmeldung – Passwort prüfen“ | Passwort (bei Gen1 auch Benutzer) eintragen bzw. korrigieren |
+> | „Adresse … nicht gefunden“ | IP-Adresse statt Namen eintragen (im Router nachsehen) |
+> | „Kein Energiemesser-Kanal im Shelly gefunden“ | Das ist kein Energiemesser (z. B. Steckdose) – anderen Shelly wählen |
 > | „Gerät ist kein 3-Phasen-Energiemesser“ | Das ist kein Pro 3EM / 3EM (z. B. ein Plug S) |
 
 5. **Speichern**.

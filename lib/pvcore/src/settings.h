@@ -46,6 +46,8 @@ struct Settings {
   char shellyPass[64] = "";  // geheim
   uint16_t shellyPollMs = 3000;
   ShellyGenPref shellyGen = ShellyGenPref::Auto;
+  uint8_t shellyMask = 7;  // Bit i = Phase/Kanal i zählt zur Netzsumme (Standard: alle)
+  uint8_t shellyKind = 0;  // Gen2+: 0 automatisch, 1 dreiphasig (EM), 2 Einzelkanäle (EM1)
 
   CalcSettings calc;
 

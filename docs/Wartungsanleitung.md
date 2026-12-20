@@ -124,6 +124,13 @@ Werkseinstellungen. Löscht WLAN, Passwörter, Schlüssel, Einstellungen, Tagesw
 
 Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hintertür).
 
+## Shelly hängt ab und zu
+
+Diagnose (Expertenmodus) → **Shelly-Verbindung**: Antwortzeit, Fehlschläge in Folge, Wiederholungen. Das Gerät
+wiederholt abgebrochene Antworten einmal und macht nach Fehlern steigende Pausen (bis 60 s); die Anzeige nimmt
+solange den EcoFlow-Netzwert. Wenn es oft passiert: Abfrage unter Einstellungen → Shelly → Feineinstellungen auf 5 s,
+feste IP im Router, WLAN-Empfang des Shelly prüfen (Shelly-App). Ausführlich: [Shelly.md](Shelly.md).
+
 ## Daten löschen
 
 Webinterface → Diagnose → **Daten löschen**: Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit

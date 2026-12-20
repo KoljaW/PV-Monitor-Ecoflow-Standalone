@@ -64,7 +64,11 @@ Bei mehreren verbundenen Stream-Geräten die Systemwerte des Hauptgeräts verwen
 ### 4.2 Shelly 3EM lokal (SOLL)
 
 - Direkte Abfrage im Heimnetz, alle 2 bis 5 Sekunden mit kurzem Timeout. Funktioniert auch ohne Internet.
-- Generation automatisch über /shelly erkennen: Gen1 /status (total_power), Gen2 und neuer /rpc/EM.GetStatus?id=0 (total_act_power).
+- Generation automatisch über /shelly erkennen: Gen1 /status (total_power), Gen2 und neuer /rpc/EM.GetStatus?id=0 (total_act_power), ab 0.9.7 auch Einzelkanal-Geräte (EM1: Pro EM, EM Gen3, Pro 3EM einphasig) und Shelly EM der 1. Generation.
+- Nur lesen (MUSS): ausschließlich HTTP GET, nie Einstellungen am Shelly ändern – darum kein CoIoT/MQTT-Push. Der Shelly darf zugleich in der Shelly-Cloud und in EcoFlow eingebunden sein.
+- Nie hängen (MUSS): Adresse einmal auflösen, Zeitlimits für jede Anfrage, eine Wiederholung bei Abbruch, steigende Pausen; Gen1 höchstens alle 2 s. Webserver und Anzeige laufen unabhängig weiter.
+- Alle Messwerte anzeigen (SOLL, ab 0.9.7, Expertenmodus): je Phase Leistung, Spannung, Strom, Leistungsfaktor, Frequenz, Zählerstände; Phasen/Kanäle für die Summe abwählbar. Meldet der Shelly einen Messfehler, wird der Wert nicht genommen.
+- Ist der Shelly auch in EcoFlow eingebunden: nie doppelt zählen, Netzwert aus genau einer Quelle; Plausibilitätswarnung bei entgegengesetzter Richtung (SOLL). Einzelheiten: [Shelly.md](Shelly.md).
 - Passwortschutz des Shelly unterstützen (Gen1 Basic, ab Gen2 Digest).
 - Suche per mDNS, alternativ IP von Hand. Im Router eine feste IP vergeben.
 - Bei der Installation prüfen: Misst der Shelly wirklich am Hausanschluss, und stimmt die Richtung?

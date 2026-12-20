@@ -331,6 +331,10 @@ void jobTask(void*) {
       d["model"] = r.model;
       d["authNeeded"] = r.authNeeded;
       d["totalW"] = r.totalW;
+      d["mode"] = r.mode;
+      d["rttMs"] = r.rttMs;
+      JsonArray ph = d["phaseW"].to<JsonArray>();
+      for (int i = 0; i < r.phases && i < 3; ++i) ph.add(lroundf(r.phaseW[i]));
       d["message"] = r.message;
       serializeJson(d, out);
     }
@@ -551,8 +555,35 @@ void handleStatus() {
   d["tip"] = g.tipActive;
   srcJson(d["ecoflow"].to<JsonObject>(), g.ef, now);
   srcJson(d["shelly"].to<JsonObject>(), g.shelly, now);
-  d["shelly"]["model"] = g.shellyModel;
-  d["shelly"]["gen"] = g.shellyGen;
+  {
+    JsonObject so = d["shelly"];
+    so["model"] = g.shellyModel;
+    so["gen"] = g.shellyGen;
+    so["mode"] = g.shellyMode;
+    so["ip"] = g.shellyIp;
+    so["rttMs"] = g.shellyRttMs;
+    so["fails"] = g.shellyFails;
+    so["retries"] = g.shellyRetries;
+    if (g.shellyHasR) {
+      const pv::ShellyReading& r = g.shellyR;
+      JsonArray ph = so["phases"].to<JsonArray>();
+      for (int i = 0; i < r.n && i < 3; ++i) {
+        JsonObject p = ph.add<JsonObject>();
+        p["w"] = lroundf(r.w[i]);
+        p["v"] = roundf(r.v[i] * 10) / 10;
+        p["a"] = roundf(r.a[i] * 100) / 100;
+        p["pf"] = roundf(r.pf[i] * 100) / 100;
+        p["ok"] = r.ok[i];
+        p["used"] = (g.cfg.shellyMask >> i) & 1;
+      }
+      if (r.freq > 0) so["freq"] = roundf(r.freq * 10) / 10;
+      if (r.hasEnergy) {
+        so["importKwh"] = roundf(static_cast<float>(r.importWh / 100.0)) / 10;
+        so["exportKwh"] = roundf(static_cast<float>(r.exportWh / 100.0)) / 10;
+      }
+      if (r.note[0]) so["note"] = r.note;
+    }
+  }
   JsonObject w = d["wifi"].to<JsonObject>();
   w["connected"] = g.staConnected;
   w["ssid"] = g.cfg.wifiSsid;

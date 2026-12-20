@@ -145,7 +145,11 @@ Abgleich mit unserer Feldtabelle:
 
 ## Shelly
 
-* Gen1 (3EM): `GET /status` → `total_power` (Summe, + = Bezug), Basic-Auth.
-* Gen2+ (Pro 3EM, 3EM-63): `GET /rpc/EM.GetStatus?id=0` → `total_act_power`, Digest-Auth SHA-256, Benutzer `admin`.
+* Gen1 (3EM, EM): `GET /status` → `emeters[]` (`power`, `voltage`, `current`, `pf`, `is_valid`, `total`,
+  `total_returned`) und `total_power` (Summe, + = Bezug), Basic-Auth.
+* Gen2+ dreiphasig (Pro 3EM, 3EM-63): `GET /rpc/EM.GetStatus?id=0` → `a_/b_/c_act_power` …, `total_act_power`;
+  Zähler `GET /rpc/EMData.GetStatus?id=0` → `total_act`, `total_act_ret`. Digest-Auth SHA-256, Benutzer `admin`.
+* Gen2+ Einzelkanäle (Pro EM, EM Gen3, Pro 3EM einphasig, ab 0.9.7): `GET /rpc/Shelly.GetStatus` → `em1:N`,
+  `em1data:N`.
 * Erkennung: `GET /shelly` (immer ohne Anmeldung): mit `gen` → Gen2+, mit `type` → Gen1.
-* Nicht unterstützt: 3EM im Einphasen-Profil (`EM1`-Komponenten) – dann „nur EcoFlow“ nutzen.
+* Ausführlich mit Quellen und Vergleich zu Home Assistant/ioBroker: [Shelly.md](Shelly.md).

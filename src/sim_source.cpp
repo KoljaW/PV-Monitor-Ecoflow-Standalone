@@ -15,6 +15,10 @@ static void clearAllValues() {
   for (int f = 0; f < pv::kFieldCount; ++f) g.ds.clear(static_cast<pv::Field>(f));
   g.ef = SourceStatus();
   g.shelly = SourceStatus();
+  g.shellyHasR = false;
+  g.shellyMode[0] = 0;
+  g.shellyIp[0] = 0;
+  g.shellyFails = 0;
 }
 
 void simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin) {
@@ -97,6 +101,7 @@ class SimSource : public EcoflowSource {
       if (f.shellyDown) {
         g.shelly.state = SrcState::Error;
         strcpy(g.shelly.detail, "Simulation: Shelly antwortet nicht");
+        g.shellyHasR = false;
       } else {
         g.ds.set(pv::Field::ShellyGrid, o.grid, now, wallClock());
         g.shelly.state = SrcState::Online;
@@ -106,6 +111,25 @@ class SimSource : public EcoflowSource {
         g.shelly.lastDataEpoch = wallClock();
         strcpy(g.shellyModel, "simuliert");
         g.shellyGen = 2;
+        pv::ShellyReading& sr = g.shellyR;
+        sr = pv::ShellyReading();
+        sr.n = 3;
+        for (int i = 0; i < 3; ++i) {
+          sr.w[i] = o.phaseW[i];
+          sr.v[i] = o.phaseV[i];
+          sr.a[i] = fabsf(o.phaseW[i]) / o.phaseV[i] / 0.97f;
+          sr.pf[i] = o.phaseW[i] < 0 ? -0.97f : 0.97f;
+          sr.ok[i] = true;
+        }
+        sr.freq = 50.0f;
+        sr.totalW = o.grid;
+        sr.hasEnergy = true;
+        sr.importWh = o.importWh;
+        sr.exportWh = o.exportWh;
+        g.shellyHasR = true;
+        strcpy(g.shellyMode, "EM");
+        strcpy(g.shellyIp, "simuliert");
+        g.shellyRttMs = 40;
       }
     }
     // EcoFlow: Störungen wie bei echten Quellen melden

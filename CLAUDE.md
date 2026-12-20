@@ -74,6 +74,14 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Neue Messgrößen bekommen auch einen simulierten Wert (`lib/pvcore/src/simulator.*`, `src/sim_source.cpp`).
 - Das Modell ist eine Annahme, kein Abbild des echten Geräts – in Texten nie als „echtes Verhalten“ ausgeben.
 
+## Shelly (`docs/Shelly.md`)
+- Nur HTTP GET, nie Einstellungen am Shelly ändern (kein CoIoT-/MQTT-Ziel setzen). Der Shelly kann zugleich in der
+  Shelly-Cloud und in EcoFlow hängen.
+- Nie hängen: Adresse gemerkt, Zeitlimit je Anfrage, höchstens eine Wiederholung, steigende Pausen; Gen1 ≥ 2 s.
+  Langsame Prüfungen aus dem Webinterface nur als Auftrag in `webjob`.
+- Netzwert immer aus genau einer Quelle (Shelly oder EcoFlow), nie addieren. Meldet der Shelly einen Messfehler,
+  Wert verwerfen. Neue Shelly-Felder: Parser in `api_parsers` mit Test, Feldnamen nur aus Doku/Mitschnitt.
+
 ## Daten löschen
 - Nur auf Knopfdruck mit Bestätigungswort (`/api/data/delete`, `confirm: "LOESCHEN"`). Archivdateien löscht die
   Aufgabe `log`, NVS-Tageswerte die Aufgabe `ui` (`g.reqDataDelete`). Einstellungen bleiben.

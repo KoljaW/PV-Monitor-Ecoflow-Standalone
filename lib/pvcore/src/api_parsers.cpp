@@ -75,6 +75,157 @@ bool parseShellyEmStatus(const char* json, size_t len, float& w) {
   return true;
 }
 
+namespace {
+void noteFrom(JsonVariantConst errs, ShellyReading& out) {
+  if (!errs.is<JsonArrayConst>()) return;
+  for (JsonVariantConst e : errs.as<JsonArrayConst>()) {
+    const char* s = e | "";
+    if (!s[0]) continue;
+    if (!std::strcmp(s, "power_meter_failure")) out.meterFailure = true;
+    if (!out.note[0]) copyStr(out.note, sizeof out.note, s);
+  }
+}
+float num(JsonVariantConst v, float def = 0) { return v.is<float>() ? v.as<float>() : def; }
+}  // namespace
+
+bool parseShellyGen1Full(const char* json, size_t len, uint8_t mask, ShellyReading& out) {
+  out = ShellyReading();
+  JsonDocument filter;
+  filter["total_power"] = true;
+  JsonObject fe = filter["emeters"][0].to<JsonObject>();
+  for (const char* k : {"power", "voltage", "current", "pf", "is_valid", "total", "total_returned"}) fe[k] = true;
+  JsonDocument doc;
+  if (deserializeJson(doc, json, len, DeserializationOption::Filter(filter))) return false;
+  JsonArrayConst em = doc["emeters"];
+  bool hasTotal = doc["total_power"].is<float>();
+  if (em.isNull() && !hasTotal) return false;
+  bool allMasked = true, haveSum = false;
+  float sum = 0;
+  int i = 0;
+  bool energy = true;
+  for (JsonVariantConst e : em) {
+    if (i >= 3) break;
+    if (!e["power"].is<float>()) {
+      ++i;
+      continue;
+    }
+    out.w[i] = e["power"].as<float>();
+    out.v[i] = num(e["voltage"]);
+    out.a[i] = num(e["current"]);
+    out.pf[i] = num(e["pf"]);
+    bool valid = e["is_valid"] | true;  // fehlt das Feld, gilt der Wert
+    out.ok[i] = valid;
+    bool use = mask & (1u << i);
+    if (use) {
+      sum += out.w[i];
+      haveSum = true;
+      if (!valid) out.meterFailure = true;
+      if (e["total"].is<double>() && e["total_returned"].is<double>()) {
+        out.importWh += e["total"].as<double>();
+        out.exportWh += e["total_returned"].as<double>();
+      } else {
+        energy = false;
+      }
+    }
+    ++i;
+  }
+  out.n = i;
+  for (int k = 0; k < out.n; ++k)
+    if (!(mask & (1u << k))) allMasked = false;
+  out.hasEnergy = haveSum && energy;
+  if (out.meterFailure) copyStr(out.note, sizeof out.note, "is_valid=false");
+  if (hasTotal && allMasked) out.totalW = doc["total_power"].as<float>();
+  else if (haveSum) out.totalW = sum;
+  else return false;
+  return true;
+}
+
+bool parseShellyEmFull(const char* json, size_t len, uint8_t mask, ShellyReading& out) {
+  out = ShellyReading();
+  JsonDocument doc;
+  if (deserializeJson(doc, json, len)) return false;
+  if (!doc["total_act_power"].is<float>()) return false;
+  static const char* const ph[3] = {"a_", "b_", "c_"};
+  float sum = 0;
+  bool all = true;
+  out.n = 3;
+  for (int i = 0; i < 3; ++i) {
+    char k[24];
+    std::snprintf(k, sizeof k, "%sact_power", ph[i]);
+    bool has = doc[k].is<float>();
+    out.w[i] = num(doc[k]);
+    std::snprintf(k, sizeof k, "%svoltage", ph[i]);
+    out.v[i] = num(doc[k]);
+    std::snprintf(k, sizeof k, "%scurrent", ph[i]);
+    out.a[i] = num(doc[k]);
+    std::snprintf(k, sizeof k, "%spf", ph[i]);
+    out.pf[i] = num(doc[k]);
+    std::snprintf(k, sizeof k, "%sfreq", ph[i]);
+    if (!out.freq) out.freq = num(doc[k]);
+    std::snprintf(k, sizeof k, "%serrors", ph[i]);
+    out.ok[i] = has && doc[k].isNull();
+    if (!doc[k].isNull()) noteFrom(doc[k], out);
+    if (mask & (1u << i)) sum += out.w[i];
+    else all = false;
+  }
+  noteFrom(doc["errors"], out);
+  out.totalW = all ? doc["total_act_power"].as<float>() : sum;
+  return true;
+}
+
+bool parseShellyEmData(const char* json, size_t len, ShellyReading& out) {
+  JsonDocument doc;
+  if (deserializeJson(doc, json, len)) return false;
+  if (!doc["total_act"].is<double>() || !doc["total_act_ret"].is<double>()) return false;
+  out.importWh = doc["total_act"].as<double>();
+  out.exportWh = doc["total_act_ret"].as<double>();
+  out.hasEnergy = true;
+  return true;
+}
+
+bool parseShellyEm1Full(const char* json, size_t len, uint8_t mask, ShellyReading& out) {
+  out = ShellyReading();
+  JsonDocument filter;
+  for (int i = 0; i < 3; ++i) {
+    char k[12];
+    std::snprintf(k, sizeof k, "em1:%d", i);
+    filter[k] = true;
+    std::snprintf(k, sizeof k, "em1data:%d", i);
+    filter[k] = true;
+  }
+  JsonDocument doc;
+  if (deserializeJson(doc, json, len, DeserializationOption::Filter(filter))) return false;
+  bool any = false, energy = true, haveSum = false;
+  for (int i = 0; i < 3; ++i) {
+    char k[12];
+    std::snprintf(k, sizeof k, "em1:%d", i);
+    JsonObjectConst c = doc[k];
+    if (c.isNull() || !c["act_power"].is<float>()) continue;
+    any = true;
+    out.n = i + 1;
+    out.w[i] = c["act_power"].as<float>();
+    out.v[i] = num(c["voltage"]);
+    out.a[i] = num(c["current"]);
+    out.pf[i] = num(c["pf"]);
+    if (!out.freq) out.freq = num(c["freq"]);
+    out.ok[i] = c["errors"].isNull();
+    noteFrom(c["errors"], out);
+    if (!(mask & (1u << i))) continue;
+    out.totalW += out.w[i];
+    haveSum = true;
+    std::snprintf(k, sizeof k, "em1data:%d", i);
+    JsonObjectConst d = doc[k];
+    if (d["total_act_energy"].is<double>() && d["total_act_ret_energy"].is<double>()) {
+      out.importWh += d["total_act_energy"].as<double>();
+      out.exportWh += d["total_act_ret_energy"].as<double>();
+    } else {
+      energy = false;
+    }
+  }
+  out.hasEnergy = haveSum && energy;
+  return any && haveSum;
+}
+
 bool parseDigestChallenge(const char* h, DigestChallenge& out) {
   out = DigestChallenge();
   while (*h == ' ') ++h;

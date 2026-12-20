@@ -21,6 +21,31 @@ bool parseShellyInfo(const char* json, size_t len, ShellyInfo& out);
 bool parseShellyGen1Status(const char* json, size_t len, float& totalW);
 bool parseShellyEmStatus(const char* json, size_t len, float& totalW);
 
+// Alle Messwerte eines Shelly-Energiemessers (bis 3 Phasen bzw. Kanäle). Feldnamen:
+//  Gen1 (3EM, EM): /status -> emeters[i].power/voltage/current/pf/is_valid/total/total_returned, total_power
+//  Gen2+ 3-phasig (Pro 3EM, 3EM-63): /rpc/EM.GetStatus?id=0 -> a_/b_/c_act_power, _voltage, _current, _pf,
+//        _freq, _errors, total_act_power, errors; /rpc/EMData.GetStatus?id=0 -> total_act, total_act_ret [Wh]
+//  Gen2+ Einzelkanäle (Pro EM, EM Gen3, Pro 3EM „monophase“): /rpc/Shelly.GetStatus -> "em1:N" act_power,
+//        voltage, current, pf, freq, errors; "em1data:N" total_act_energy, total_act_ret_energy [Wh]
+// Quelle: offizielle Shelly-API-Dokumentation (EM, EM1, EMData, EM1Data) und ioBroker/Home Assistant, docs/Shelly.md
+struct ShellyReading {
+  int n = 0;                 // Anzahl Phasen/Kanäle
+  float w[3] = {}, v[3] = {}, a[3] = {}, pf[3] = {};
+  bool ok[3] = {};           // Kanal gemessen und ohne Fehlermeldung
+  float freq = 0;            // Hz (0 = unbekannt)
+  float totalW = 0;          // Summe der gewählten Kanäle (+ = Bezug)
+  bool hasEnergy = false;
+  double importWh = 0, exportWh = 0;  // Zählerstände des Shelly (Summe der gewählten Kanäle)
+  bool meterFailure = false;  // Shelly meldet Messfehler (power_meter_failure / is_valid=false) -> Wert nicht nehmen
+  char note[48] = "";         // erste Fehlermeldung des Shelly (z. B. out_of_range:current)
+};
+// mask: Bit i = Kanal i zählt zur Summe (Standard 7 = alle)
+bool parseShellyGen1Full(const char* json, size_t len, uint8_t mask, ShellyReading& out);
+bool parseShellyEmFull(const char* json, size_t len, uint8_t mask, ShellyReading& out);
+bool parseShellyEmData(const char* json, size_t len, ShellyReading& out);  // ergänzt importWh/exportWh
+// Shelly.GetStatus mit em1:N (und em1data:N). false, wenn kein em1-Kanal enthalten ist.
+bool parseShellyEm1Full(const char* json, size_t len, uint8_t mask, ShellyReading& out);
+
 struct DigestChallenge {
   char realm[64] = "";
   char nonce[96] = "";

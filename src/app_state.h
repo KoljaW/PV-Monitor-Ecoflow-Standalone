@@ -4,6 +4,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
+#include "api_parsers.h"
 #include "calc.h"
 #include "datalog.h"
 #include "datastore.h"
@@ -53,6 +54,14 @@ struct AppState {
   SourceStatus ef, shelly;
   char shellyModel[24] = "";
   int shellyGen = 0;
+  // Shelly: alle Messwerte der letzten Abfrage (Anzeige im Webinterface) und Verbindungsgüte
+  pv::ShellyReading shellyR;
+  bool shellyHasR = false;
+  char shellyMode[8] = "";   // "Gen1", "EM", "EM1"
+  char shellyIp[16] = "";    // aufgelöste Adresse
+  uint16_t shellyRttMs = 0;  // Antwortzeit der letzten Abfrage
+  uint32_t shellyFails = 0;  // Fehlschläge in Folge
+  uint32_t shellyRetries = 0;  // abgebrochene Antworten, die beim 2. Versuch klappten
 
   // WLAN
   bool staConnected = false, apActive = false;

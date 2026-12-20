@@ -47,6 +47,9 @@ struct SimOutput {
   float schuko1 = 0, schuko2 = 0;  // Steckdosen der Stream [W]
   int rssi = -60;        // WLAN der Stream [dBm]
   uint8_t chgState = 0;  // 0 ruht, 1 entlädt, 2 lädt
+  float phaseW[3] = {};  // Netz je Phase [W] (Shelly; Stream speist auf L1 ein)
+  float phaseV[3] = {};  // Spannung je Phase [V]
+  double importWh = 0, exportWh = 0;  // Zählerstände des Shelly
   float cloud = 0;       // Bewölkung 0..1 (für die Anzeige im Web)
   const char* device = "";  // größter laufender Verbraucher (für die Anzeige im Web)
 };
@@ -86,6 +89,8 @@ class Simulator {
   float out_ = 0;  // geregelte Ausgangsleistung (träge)
   float soc_ = 50;
   float rssiDrift_ = 0;
+  float ph_[3] = {};  // Hauslast je Phase (houseLoad)
+  double imp_ = 0, exp_ = 0;
   Load loads_[kMaxLoads];
   SimOutput o_;
 };

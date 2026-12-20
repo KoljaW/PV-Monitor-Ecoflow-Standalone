@@ -1345,6 +1345,8 @@ TEST(backup_roundtrip_keeps_every_setting) {
   std::strcpy(a.shellyUser, "ich");
   a.shellyPollMs = 2500;
   a.shellyGen = ShellyGenPref::Gen2Plus;
+  a.shellyMask = 5;
+  a.shellyKind = 2;
   a.calc.gridSource = GridSource::ShellyOnly;
   a.calc.houseMode = HouseMode::Calculated;
   a.calc.invertShelly = a.calc.invertBattery = a.calc.invertStream = a.calc.invertEfGrid = true;
@@ -1436,9 +1438,11 @@ TEST(backup_roundtrip_keeps_every_setting) {
   bad["shelly"]["gen"] = 9;
   bad["display"]["addr"] = 0x50;
   bad["led"]["nightPct"] = 99;
+  bad["shelly"]["mask"] = 8;
+  bad["shelly"]["kind"] = 9;
   bad["bright"]["ldrAssist"] = 7;
   settingsFromJson(bad.as<JsonObjectConst>(), b2, false);
-  CHECK(b2.shellyGen == ShellyGenPref::Auto && b2.lcdAddr == 0 && b2.led.nightPct == 30 && b2.bright.ldrAssist == 2);
+  CHECK(b2.shellyGen == ShellyGenPref::Auto && b2.lcdAddr == 0 && b2.led.nightPct == 30 && b2.shellyMask == 7 && b2.shellyKind == 0 && b2.bright.ldrAssist == 2);
 }
 
 TEST(led_night_light_glows_when_display_off) {
@@ -1488,6 +1492,8 @@ TEST(simulator_energy_balance_and_limits) {
       CHECK(std::fabs(sum - o.pvSum) < 1);
       CHECK(std::fabs(o.pvSum - o.stream - o.batt - o.schuko1 - o.schuko2) < 2);  // Leistung geht nicht verloren
       CHECK(std::fabs(o.grid - (o.house - o.stream)) < 10);
+      CHECK(std::fabs(o.phaseW[0] + o.phaseW[1] + o.phaseW[2] - o.grid) < 1);  // Phasen ergeben die Summe
+      CHECK(o.phaseV[0] > 215 && o.phaseV[0] < 245);
       for (float p : o.pv) CHECK(p >= 0 && p <= 500);
       CHECK(o.stream >= 0 && o.stream <= 800.5f);
       CHECK(o.batt <= 1200.5f);
@@ -1559,6 +1565,60 @@ TEST(lcd_shows_simulation_clearly) {
   c.simMinute = 5;
   renderPage(PageId::Info, c, s);
   CHECK(row(s, 0).find("SIMULATION  14:05") != std::string::npos);
+}
+
+TEST(shelly_full_readings_all_generations) {
+  ShellyReading r;
+  // Gen1 3EM: emeters wie /status (Feldnamen wie die MQTT-Themen emeter/N/power, total, total_returned …)
+  const char* g1 = R"({"emeters":[{"power":100.5,"pf":0.9,"current":0.5,"voltage":230.1,"is_valid":true,"total":1000.5,"total_returned":200},
+    {"power":-50,"pf":0.8,"current":0.3,"voltage":231,"is_valid":true,"total":500,"total_returned":100},
+    {"power":10,"pf":1,"current":0.1,"voltage":229,"is_valid":true,"total":10,"total_returned":0}],"total_power":60.5})";
+  CHECK(parseShellyGen1Full(g1, std::strlen(g1), 7, r));
+  CHECK(r.n == 3 && r.ok[0] && r.ok[2] && !r.meterFailure);
+  CHECK_NEAR(r.totalW, 60.5, 0.01);
+  CHECK_NEAR(r.v[1], 231, 0.01);
+  CHECK(r.hasEnergy);
+  CHECK_NEAR(r.importWh, 1510.5, 0.01);
+  CHECK_NEAR(r.exportWh, 300, 0.01);
+  CHECK(parseShellyGen1Full(g1, std::strlen(g1), 1 | 4, r));  // nur L1 und L3
+  CHECK_NEAR(r.totalW, 110.5, 0.01);
+  CHECK_NEAR(r.importWh, 1010.5, 0.01);
+  // Gen1 Shelly EM (2 Kanäle, ohne total_power): Summe selbst bilden; is_valid=false -> Messfehler
+  const char* em1 = R"({"emeters":[{"power":200,"voltage":230,"is_valid":true},{"power":30,"voltage":230,"is_valid":false}]})";
+  CHECK(parseShellyGen1Full(em1, std::strlen(em1), 7, r));
+  CHECK(r.n == 2 && r.meterFailure && !r.hasEnergy);
+  CHECK_NEAR(r.totalW, 230, 0.01);
+  CHECK(parseShellyGen1Full(em1, std::strlen(em1), 1, r) && !r.meterFailure);  // nur Kanal 1 zählt
+  CHECK(!parseShellyGen1Full("{\"uptime\":5}", 12, 7, r));
+  // Gen2 EM.GetStatus: Beispiel aus der offiziellen Doku (dort steht für Phase C "c_active_power")
+  const char* em = R"({"id":0,"a_current":4.029,"a_voltage":236.1,"a_act_power":951.2,"a_aprt_power":951.9,"a_pf":1,"a_freq":50,
+    "b_current":4.027,"b_voltage":236.201,"b_act_power":-951.1,"b_aprt_power":951.8,"b_pf":1,"b_freq":50,
+    "c_current":3.03,"c_voltage":236.402,"c_active_power":715.4,"c_aprt_power":716.2,"c_pf":1,"c_freq":50,
+    "n_current":11.029,"total_current":11.083,"total_act_power":2484.782,"total_aprt_power":2486.7,"user_calibrated_phase":[],"errors":["phase_sequence"]})";
+  CHECK(parseShellyEmFull(em, std::strlen(em), 7, r));
+  CHECK_NEAR(r.totalW, 2484.782, 0.001);  // alle Phasen: Summe des Shelly
+  CHECK(r.ok[0] && r.ok[1] && !r.ok[2]);
+  CHECK_NEAR(r.freq, 50, 0.01);
+  CHECK(!r.meterFailure);
+  CHECK_STR(r.note, "phase_sequence");
+  CHECK(parseShellyEmFull(em, std::strlen(em), 3, r));
+  CHECK_NEAR(r.totalW, 0.1, 0.001);
+  const char* bad = R"({"id":0,"a_act_power":0,"total_act_power":0,"errors":["power_meter_failure"]})";
+  CHECK(parseShellyEmFull(bad, std::strlen(bad), 7, r) && r.meterFailure);
+  const char* ed = R"({"id":0,"a_total_act_energy":1,"total_act":12345.6,"total_act_ret":789.1})";
+  CHECK(parseShellyEmData(ed, std::strlen(ed), r) && r.hasEnergy);
+  CHECK_NEAR(r.importWh, 12345.6, 0.01);
+  // Gen2 EM1-Kanäle in Shelly.GetStatus (Pro EM, EM Gen3, Pro 3EM einphasig)
+  const char* st = R"({"sys":{"uptime":5},"em1:0":{"id":0,"current":2.1,"voltage":230,"act_power":-480,"pf":0.99,"freq":50},
+    "em1:1":{"id":1,"current":0.4,"voltage":230,"act_power":90,"errors":["out_of_range:current"]},
+    "em1data:0":{"id":0,"total_act_energy":5000,"total_act_ret_energy":7000},"em1data:1":{"id":1,"total_act_energy":10,"total_act_ret_energy":0}})";
+  CHECK(parseShellyEm1Full(st, std::strlen(st), 7, r));
+  CHECK(r.n == 2 && r.ok[0] && !r.ok[1] && r.hasEnergy);
+  CHECK_NEAR(r.totalW, -390, 0.01);
+  CHECK_NEAR(r.exportWh, 7000, 0.01);
+  CHECK(parseShellyEm1Full(st, std::strlen(st), 1, r));
+  CHECK_NEAR(r.totalW, -480, 0.01);
+  CHECK(!parseShellyEm1Full(R"({"sys":{}})", 10, 7, r));
 }
 
 int main() { return tt::runAll(); }
