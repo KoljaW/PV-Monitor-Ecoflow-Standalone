@@ -113,7 +113,7 @@ Siehe Phase 4, D1. Kurz wiederholen.
 2. 10 Minuten beobachten.
 
 > **Erwartet:**
-> * Nach einigen Minuten Meldung **„Akku meldet sich nicht. Stream prüfen“ E04** im Wechsel mit den Werten.
+> * Nach einigen Minuten Meldung **„Akku meldet sich nicht. Speicher prüfen“ E04** im Wechsel mit den Werten.
 > * EcoFlow-Werte mit Sanduhr, später „-- seit hh:mm“.
 > * Der **Shelly-Netzwert** bleibt aktuell.
 > * Kein Neustart des PV Monitors.

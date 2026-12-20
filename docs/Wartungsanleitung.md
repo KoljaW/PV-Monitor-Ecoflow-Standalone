@@ -17,8 +17,10 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
    (außer der häufigen Statusabfrage, wenn sie schnell war) und alle 20 s eine Zustandsaufnahme (Speicher, Stapel aller Aufgaben, Verbindungen, Werte). Geheimnisse werden wie immer
    geschwärzt, E-Mail und Seriennummer stehen nicht drin. Stürzt das Gerät während der Aufzeichnung ab, läuft sie
    nach dem Neustart für die Restzeit weiter. Danach „Ausführliches Protokoll herunterladen“ und die Datei
-   `pv-monitor-protokoll-ausfuehrlich.txt` schicken. Sie bleibt bis zur nächsten Aufzeichnung im Datenbereich
-   (höchstens 128 KB, sonst endet die Aufzeichnung früher; braucht das Archiv den Platz, wird sie zuerst gelöscht).
+   `pv-monitor-protokoll-ausfuehrlich.txt` schicken. Sie bleibt nach dem Herunterladen absichtlich im Datenbereich
+   (falls der Download abbricht), bis zur nächsten Aufzeichnung oder bis Sie **„Löschen“** drücken (ab 0.9.14; gibt den
+   Platz sofort frei). Höchstens 128 KB, sonst endet die Aufzeichnung früher; ab 0.9.14 nennt die Meldung dann die
+   Dateigröße. Braucht das Archiv den Platz, wird sie zuerst gelöscht – sie verdrängt nie Verlaufsdaten.
    Weil sie gebündelt schreibt (ab 3 KB, spätestens nach 30 s), können bei einem Absturz die letzten Sekunden fehlen.
    Dafür gibt es den Absturzbericht. Höchstens 128 KB und 80 Schreibvorgänge pro Tag (Flash schonen).
 4. Alternativ Foto der Diagnoseseite: Neustartgrund, Laufzeit, WLAN-Stärke, letzter Datenempfang, Version.
@@ -33,7 +35,7 @@ Version, Fehlercodes.
 | E01 | Kein WLAN, bitte Router prüfen | WLAN seit > 30 s weg | Router prüfen. Gerät versucht endlos neu (Pausen 5 s … 60 s). Nach 5 min öffnet es zusätzlich den Hotspot `PV-Monitor-XXXX` (z. B. nach Routertausch: dort neues WLAN eintragen). |
 | E02 | Keine Verbindung zu EcoFlow | WLAN da, EcoFlow-Server nicht erreichbar, Werte veraltet | Internet prüfen. Shelly-Wert läuft lokal weiter. Neue Versuche mit wachsenden Pausen. Die genaue Ursache steht unter Diagnose → EcoFlow (siehe [EcoFlow nicht erreichbar](#ecoflow-nicht-erreichbar)). |
 | E03 | EcoFlow-Zugang abgelehnt | Login (Passwort) bzw. Open-API-Schlüssel abgelehnt | Zugangsdaten im Webinterface neu eingeben. Nach **3 Ablehnungen** wartet das Gerät 6 h (keine Login-Schleife, kein Konto-Sperren). Neue Zugangsdaten heben die Sperre sofort auf. |
-| E04 | Akku meldet sich nicht | Stream ist offline (Cloud meldet offline bzw. keine Daten mehr) | Stream eingeschaltet? Stream-WLAN ok (EcoFlow-App)? **Kein** Neustart des Monitors deswegen. |
+| E04 | Akku meldet sich nicht (LCD: „Speicher prüfen“) | Speicher (EcoFlow Stream) ist offline (Cloud meldet offline bzw. keine Daten mehr) | Speicher eingeschaltet? Sein WLAN ok (EcoFlow-App)? **Kein** Neustart des Monitors deswegen. |
 | E05 | (kleiner Hinweis) | Shelly antwortet nicht | IP geändert? Im Router feste IP vergeben. Rest läuft weiter. |
 | E06 | (kleiner Hinweis) | Shelly-Passwort falsch | Passwort im Webinterface neu setzen. Wiederholung nur alle 60 s. |
 | E07 | Keine Daten vom Akku – Seriennummer prüfen | Verbunden, aber seit 5 min keine Daten zu dieser Seriennummer | Seriennummer (Hauptgerät!) prüfen, Groß-/Kleinschreibung egal. |
@@ -101,7 +103,7 @@ Ein Tipp auf das Muster im Tabellenkopf lässt die LED es 5 s lang zeigen.
 | Einspeisung | Einspeisung über „Einspeisung ab“ (Standard 100 W) | aus |
 | Strombezug | Bezug über „an ab“ (50 W), aus unter „aus unter“ (20 W) | aus |
 | Sonne liefert | Sonne über „Sonne liefert ab“ (50 W) | aus |
-| Akku lädt / liefert | Lade-/Entladezustand der Stream | aus |
+| Akku lädt / liefert | Lade-/Entladezustand des Speichers | aus |
 | Akku fast leer | unter „fast leer unter“ (20 %), aus ab +3 % | aus |
 | Akku voll | ab „voll ab“ (98 %) | aus |
 | Hoher Verbrauch | Haus über „Hoher Verbrauch ab“ (2500 W) | aus |
@@ -124,7 +126,7 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | 3 min nichts | MQTT neu verbinden |
 | 10 min nichts | neu anmelden; danach nur noch alle 10 min anfordern, stündlich neu anmelden |
 | WLAN da, aber 60 min **kein** erfolgreicher Verbindungsaufbau **und** auch der Shelly antwortet nicht | Neustart (höchstens 1× pro Stunde) |
-| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
+| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Ab 0.9.14 steht vor „Letzte Störung“ in eckigen Klammern Datum, Uhrzeit und Version – ältere Einträge ohne Klammern stammen von einer früheren Version. Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |

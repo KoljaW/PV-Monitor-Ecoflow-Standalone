@@ -176,7 +176,7 @@ class OpenApiSource : public EcoflowSource {
     backoff_.reset();
     if (online_ == 0) {
       // Gerät offline: Cloud liefert zuletzt bekannte Werte -> nicht als aktuell übernehmen
-      efSetState(SrcState::DeviceOffline, "Stream offline");
+      efSetState(SrcState::DeviceOffline, "Speicher offline");
       StateLock l;
       g.ef.deviceOffline = true;
       g.ef.messages++;

@@ -190,6 +190,13 @@ void traceTick() {
     start(static_cast<uint32_t>(req) * 60, false);
   } else if (req == 0) {
     stop("auf Wunsch");
+  } else if (req == -2) {  // löschen: Platz im Datenbereich sofort frei
+    if (g_on) stop("gelöscht");
+    dlog::traceDelete();
+    LOGI("trace", "Ausführliches Protokoll gelöscht");
+    StateLock l;
+    strcpy(g.trace.end, "gelöscht");
+    g.trace.bytes = 0;
   }
   if (!g_on) return;
   uint64_t now = nowMs();

@@ -70,9 +70,9 @@ float cloudTarget(uint8_t sc) {
 const char* simScenarioName(uint8_t sc) {
   static const char* const n[] = {"wechselhaft",          "sonniger Tag",       "trüber Tag",
                                   "Akku fast leer",       "Akku voll",          "viel Verbrauch",
-                                  "Störung: EcoFlow-Werte veralten", "Störung: Stream offline",
+                                  "Störung: EcoFlow-Werte veralten", "Störung: Speicher offline",
                                   "Störung: EcoFlow-Zugang abgelehnt", "Störung: Shelly antwortet nicht",
-                                  "Stream als Nebengerät"};
+                                  "Speicher als Nebengerät"};
   return sc < kSimScenarios ? n[sc] : "?";
 }
 

@@ -55,7 +55,7 @@ Das Feld **Zugang** steht schon auf „EcoFlow-Login (E-Mail und Passwort wie in
 >   * EcoFlow-Login: Daten kommen alle paar Sekunden.
 >   * Open API: Daten kommen alle **15 s** (die Zahl „vor x s“ läuft bis ca. 15 hoch und springt dann auf 0).
 > * Die Kacheln **Sonne, Haus, Akku, Netz** zeigen Zahlen.
-> * Unter **Weitere Werte**: Modul 1 … 4, „Stream ans Hausnetz: liefert … W“.
+> * Unter **Weitere Werte**: Modul 1 … 4, „Speicher ans Hausnetz: liefert … W“.
 > * Das **LCD** zeigt dieselben Werte.
 >
 > Im seriellen Monitor (falls angeschlossen) beim EcoFlow-Login z. B.:

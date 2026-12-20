@@ -136,7 +136,7 @@ struct AppState {
   // Ausführliches Protokoll (Fernhilfe, src/trace.cpp)
   struct {
     bool active = false;
-    volatile int16_t reqMin = -1;  // Anforderung aus dem Webinterface: >0 Minuten, 0 = beenden
+    volatile int16_t reqMin = -1;  // Anforderung aus dem Webinterface: >0 Minuten, 0 = beenden, -2 = Datei löschen
     uint32_t leftS = 0, bytes = 0, dropped = 0;
     char end[56] = "";  // warum es zuletzt endete
   } trace;

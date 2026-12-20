@@ -12,7 +12,7 @@ const char* errorShortText(ErrorCode e) {
     case E_WIFI: return "Kein WLAN";
     case E_CLOUD: return "EcoFlow-Cloud nicht erreichbar";
     case E_AUTH: return "EcoFlow-Zugang abgelehnt";
-    case E_STREAM_OFFLINE: return "Stream meldet sich nicht";
+    case E_STREAM_OFFLINE: return "Speicher meldet sich nicht";
     case E_SHELLY: return "Shelly nicht erreichbar";
     case E_SHELLY_AUTH: return "Shelly-Passwort falsch";
     case E_SN: return "Keine Daten zur Seriennummer";
@@ -227,7 +227,7 @@ const char* bigFieldName(BigField f) {
     case BigField::Grid: return "Netz (Bezug/Einspeisung)";
     case BigField::Soc: return "Akkustand";
     case BigField::BattPower: return "Akku-Leistung";
-    case BigField::Stream: return "Stream ans Haus";
+    case BigField::Stream: return "Speicher ans Haus";
     case BigField::Surplus: return "Überschuss";
     case BigField::Clock: return "Uhrzeit";
     case BigField::SunToday: return "Sonne heute (kWh)";
@@ -409,7 +409,7 @@ void renderBig(const UiContext& c, LcdScreen& s) {
       if (m.soc.shown()) std::snprintf(x2, sizeof x2, "%d %%", static_cast<int>(std::lround(m.soc.w)));
       break;
     case BigField::Stream:
-      label = "Stream";
+      label = "Speicher";
       power(m.stream);
       std::snprintf(x1, sizeof x1, "ans Haus");
       break;
@@ -530,7 +530,7 @@ void renderMessage(const UiContext& c, LcdScreen& s) {
     case E_WIFI: l0 = "Kein WLAN"; l1 = "Bitte Router prüfen"; l2 = "Ich versuche weiter"; break;
     case E_CLOUD: l0 = "Keine Verbindung"; l1 = "zu EcoFlow."; l2 = "Ich versuche weiter"; break;
     case E_AUTH: l0 = "EcoFlow-Zugang"; l1 = "abgelehnt."; l2 = "Passwort prüfen"; break;
-    case E_STREAM_OFFLINE: l0 = "Akku meldet sich"; l1 = "nicht."; l2 = "Stream prüfen"; break;
+    case E_STREAM_OFFLINE: l0 = "Akku meldet sich"; l1 = "nicht."; l2 = "Speicher prüfen"; break;
     case E_SN: l0 = "Keine Daten vom"; l1 = "Akku. Seriennummer"; l2 = "prüfen"; break;
     case E_SLAVE: l0 = "Nebengerät gewählt:"; l1 = "Seriennummer des"; l2 = "Hauptgeräts nehmen"; break;
     case E_NOCONFIG: l0 = "Bitte einrichten:"; l1 = "Taste 5 s halten"; l2 = ""; break;

@@ -277,9 +277,22 @@ static void logStacks() {
   LOGI("sys", "%s", line);
 }
 
+// „Letzte Störung“ mit Zeit und Version speichern: so ist erkennbar, ob ein Eintrag alt ist (z. B. von einer früheren Version)
+static void saveStampedError(const char* what) {
+  char e[240], ts[24] = "";
+  if (g.timeValid) {
+    time_t t = wallClock();
+    struct tm tmv;
+    localtime_r(&t, &tmv);
+    strftime(ts, sizeof ts, "%d.%m.%Y %H:%M, ", &tmv);
+  }
+  snprintf(e, sizeof e, "[%sVersion %s] %s", ts, PV_FW_VERSION, what);  // vorn, damit lange Texte ihn nicht abschneiden
+  store::saveLastError(e);
+}
+
 static void restartNow(const char* why) {
   LOGW("sys", "Neustart: %s", why);
-  store::saveLastError(why);
+  saveStampedError(why);
   saveEnergy();
   flushCurve();
   delay(300);
@@ -894,7 +907,7 @@ void setup() {
     if (crashed && diag::lastCrash()[0])
       snprintf(e, sizeof e, "%s %s", resetReasonText(g.resetReason), diag::lastCrash());
     else snprintf(e, sizeof e, "Letzter Neustart: %s", resetReasonText(g.resetReason));
-    store::saveLastError(e);
+    saveStampedError(e);
   }
 
   // Watchdog: 30 s (TLS-Aufbau darf die UI-Aufgabe nie betreffen)

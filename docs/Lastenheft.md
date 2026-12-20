@@ -84,6 +84,15 @@ Bei mehreren verbundenen Stream-Geräten die Systemwerte des Hauptgeräts verwen
 
 ## 5. Anzeige
 
+**Begriffe (ab 0.9.14):** In Anzeige und Webinterface allgemeine Wörter statt Produktnamen: „Speicher“ für das
+Speichersystem (heute EcoFlow Stream), „Akku“ für seinen Ladestand. Produktnamen nur dort, wo sie zum Einrichten
+nötig sind (z. B. Seriennummer in der EcoFlow-App). So passen spätere Geräte anderer Hersteller ohne neue Texte.
+
+**Webinterface (ab 0.9.14):** Die Netz-Kachel der Übersicht zeigt farbig, ob eingespeist („↑ ins Netz“, grün) oder
+bezogen wird („↓ aus dem Netz“, orange), ohne das Layout zu verschieben (SOLL). Die Tageskurve im Verlauf lässt sich
+zoomen (Knöpfe, zwei Finger, Strg + Mausrad), verschieben und antippen (Werte zur Uhrzeit); das rechnet nur der
+Browser (KANN).
+
 ### 5.1 Hauptwerte (MUSS; bis 0.9.12 „Standardseite“)
 
 ```

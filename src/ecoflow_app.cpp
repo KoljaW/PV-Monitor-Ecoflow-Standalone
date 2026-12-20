@@ -435,10 +435,10 @@ class AppSource : public EcoflowSource {
       localOk = g.shelly.lastDataMs && now - g.shelly.lastDataMs < 120000;
       if (mqtt_.connected() && !g.ef.lastDataMs && now - connectedAt_ > 300000) {
         g.ef.state = g.ef.deviceOffline ? SrcState::DeviceOffline : SrcState::NoData;
-        strcpy(g.ef.detail, g.ef.deviceOffline ? "Stream offline" : "keine Daten - Seriennummer prüfen");
+        strcpy(g.ef.detail, g.ef.deviceOffline ? "Speicher offline" : "keine Daten - Seriennummer prüfen");
       } else if (g.ef.deviceOffline && mqtt_.connected()) {
         g.ef.state = SrcState::DeviceOffline;
-        strcpy(g.ef.detail, "Stream offline");
+        strcpy(g.ef.detail, "Speicher offline");
       }
     }
     in.nowMs = now;

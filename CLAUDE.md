@@ -75,6 +75,9 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - LCD-Seitenfolge (ab 0.9.13): `display.order` mit Platz-Codes aus `pages.h` (0–4 Seiten, 16+BigField einzelne
   Großwerte), erste = Startseite, `normalizePageOrder` bereinigt. Neue LCD-Seite: Code, Name in `PGN` (`index.html`),
   Vorschau-Katalog. Nummern nur im Webinterface, nie auf dem LCD.
+- Sichtbare Texte allgemein halten: „Speicher“ statt „Stream“, „Akku“ für den Ladestand. Produktnamen nur, wo sie
+  zum Einrichten nötig sind. Interne Namen (`invertStream`, `E_STREAM_OFFLINE`) bleiben, damit Sicherungen passen.
+- Diagramme rechnen im Browser (Zoom, Wertanzeige); dafür keine zusätzlichen Anfragen ans Gerät.
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und

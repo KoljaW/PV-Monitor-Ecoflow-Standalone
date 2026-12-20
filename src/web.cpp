@@ -864,13 +864,13 @@ void handleTraceSet() {
   if (!guard(true)) return;
   JsonDocument in;
   if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
-  int m = in["min"] | -1;
-  if (m != 0 && m != 5 && m != 15 && m != 30) return sendMsg(400, "Dauer 5, 15 oder 30 Minuten");
+  int m = (in["delete"] | false) ? -2 : (in["min"] | -1);
+  if (m != -2 && m != 0 && m != 5 && m != 15 && m != 30) return sendMsg(400, "Dauer 5, 15 oder 30 Minuten");
   {
     StateLock l;
     g.trace.reqMin = static_cast<int16_t>(m);
   }
-  sendMsg(200, m ? "Ausführliches Protokoll startet" : "Ausführliches Protokoll wird beendet");
+  sendMsg(200, m == -2 ? "Ausführliches Protokoll wird gelöscht" : m ? "Ausführliches Protokoll startet" : "Ausführliches Protokoll wird beendet");
 }
 
 // Ausführliches Protokoll herunterladen (stückweise aus dem Datenbereich, Sperre nur je Stück)

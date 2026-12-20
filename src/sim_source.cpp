@@ -148,7 +148,7 @@ class SimSource {
       StateLock l;
       g.ef.deviceOffline = true;
       g.ef.state = SrcState::DeviceOffline;
-      strcpy(g.ef.detail, "Simulation: Stream offline");
+      strcpy(g.ef.detail, "Simulation: Speicher offline");
       return;
     }
     if (f.efStale && now - startedMs_ > 30000) return efSetState(SrcState::NoData, "Simulation: keine neuen Werte", true);

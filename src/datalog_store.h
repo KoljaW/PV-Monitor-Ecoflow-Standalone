@@ -75,6 +75,7 @@ bool traceBegin(bool append);                  // neu (alte Datei weg) oder anh�
 // Hängt an; false = Grenze erreicht (why sagt welche)
 bool traceWrite(const char* p, size_t n, const char** why);
 size_t traceSize();
+void traceDelete();  // Datei löschen (Knopf im Webinterface), gibt den Platz sofort frei
 size_t traceReadAt(size_t off, uint8_t* buf, size_t n);  // für den Download, stückweise unter Sperre
 
 struct Info {

@@ -369,7 +369,13 @@ bool traceWrite(const char* p, size_t n, const char** why) {
     return false;
   }
   size_t have = f.size();
-  if (have + n > kTraceMax) *why = "Dateigrenze 128 KB erreicht";
+  static char msg[72];  // nur die Aufgabe log schreibt hier
+  if (have + n > kTraceMax) {
+    // mit Zahlen: so ist erkennbar, ob die Datei wirklich voll war
+    snprintf(msg, sizeof msg, "Dateigrenze 128 KB erreicht (Datei %u B, dazu %u B)", static_cast<unsigned>(have),
+             static_cast<unsigned>(n));
+    *why = msg;
+  }
   else if (g_traceDay + n > kTraceDayMax || g_traceDayWrites >= kTraceDayWrites)
     *why = "Tagesgrenze erreicht (Flash schonen), morgen wieder";
   else if (freeBytes() < kReserveBytes + n + 16 * 1024) *why = "Datenbereich fast voll";
@@ -387,6 +393,13 @@ bool traceWrite(const char* p, size_t n, const char** why) {
     return false;
   }
   return true;
+}
+
+void traceDelete() {
+  if (!g_ok) return;
+  Lock l;
+  if (LittleFS.exists(kTracePath)) LittleFS.remove(kTracePath);
+  g_traceBytes = 0;
 }
 
 size_t traceSize() {
