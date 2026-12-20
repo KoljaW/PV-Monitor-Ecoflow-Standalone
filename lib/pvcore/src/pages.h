@@ -107,7 +107,7 @@ struct PageTiming {
   uint16_t msgOnS = 5;          // Vollbildmeldung so lange zeigen ...
   uint16_t msgOffS = 5;         // ... dann so lange die Werte
   uint16_t tipAltS = 10;        // ohne Durchblättern: Tipp/Standardseite im Wechsel je ... s
-  uint16_t manualReturnS = 120; // nach Tastendruck so lange auf der Seite bleiben
+  uint16_t manualReturnS = 120; // nach Blättern so lange auf der Seite bleiben; 0 = bleiben, bis fortgesetzt wird
 };
 
 class PageRotator {
@@ -121,6 +121,10 @@ class PageRotator {
   // Blättern aus dem Webinterface: dir = +1/-1; all = auch ausgeschaltete Seiten (Vorschau)
   void step(int dir, bool tipActive, bool all);
   PageId current() const { return cur_; }
+  // Automatik nach manuellem Blättern wieder aufnehmen (Knopf „Weiter“ im Webinterface)
+  void resume();
+  // Pause nach manuellem Blättern: -1 = keine, -2 = angehalten bis resume(), sonst Restsekunden
+  int holdLeftS() const;
   void toMain() { cur_ = PageId::Main; t_ = 0; }
 
  private:

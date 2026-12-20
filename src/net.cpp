@@ -10,6 +10,7 @@
 
 #include "app_state.h"
 #include "control.h"
+#include "diag.h"
 #include "logger.h"
 #include "web.h"
 
@@ -88,7 +89,8 @@ static void applyTxPower(uint8_t q) {
 }
 
 void netLoop() {
-  pv::Settings cfg;
+  static pv::Settings cfg;  // 1 KB nicht auf dem Stapel (nur diese Aufgabe)
+  diag::mark(diag::kNet, "Einstellungen (Sperre)");
   bool wantAp, setupMode;
   {
     StateLock l;
@@ -106,6 +108,7 @@ void netLoop() {
   }
   uint64_t now = nowMs();
   bool configured = cfg.wifiSsid[0] != 0;
+  diag::mark(diag::kNet, "WLAN-Status");
   bool connected = WiFi.status() == WL_CONNECTED;
 
   if (wantAp) {
@@ -113,12 +116,14 @@ void netLoop() {
     g.setupMode = true;
     setupMode = true;
   }
+  diag::mark(diag::kNet, "Hotspot prüfen");
   if (!configured || setupMode) openAp(configured ? "Taster" : "Ersteinrichtung");
 
   // STA verbinden / endlos neu versuchen mit wachsenden Pausen
   if (configured && !connected) {
     if (strcmp(curSsid, cfg.wifiSsid) != 0 || now - lastBeginMs >= nextBeginDelay) {
       strcpy(curSsid, cfg.wifiSsid);
+      diag::mark(diag::kNet, "WLAN verbinden");
       WiFi.setHostname(cfg.hostname);
       WiFi.begin(cfg.wifiSsid, cfg.wifiPass);
       txApplied = 255;
@@ -131,6 +136,7 @@ void netLoop() {
     if (now - staLostMs > 5 * 60 * 1000UL && !apUp) openAp("WLAN seit 5 min weg");
   }
 
+  diag::mark(diag::kNet, "Zustand (Sperre)");
   {
     StateLock l;
     bool was = g.staConnected;
@@ -156,6 +162,7 @@ void netLoop() {
     staLostMs = 0;
     wifiBackoff.reset();
     nextBeginDelay = 0;
+    diag::mark(diag::kNet, "mDNS/NTP");
     if (!mdnsUp && MDNS.begin(cfg.hostname)) {
       MDNS.addService("http", "tcp", 80);
       mdnsUp = true;
@@ -165,10 +172,12 @@ void netLoop() {
     if (apUp && !setupMode) closeAp();
     if (apUp && setupMode && now - apOpenedMs > 15 * 60 * 1000UL && WiFi.softAPgetStationNum() == 0) closeAp();
   } else if (mdnsUp) {
+    diag::mark(diag::kNet, "mDNS beenden");
     MDNS.end();
     mdnsUp = false;
   }
 
+  diag::mark(diag::kNet, "Uhrzeit");
   if (ntpUp) {
     time_t t = time(nullptr);
     StateLock l;
@@ -194,7 +203,11 @@ void netTask(void*) {
         LOGW("wifi", "Zu wenig Speicher im WLAN-Ablauf (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
       }
     }
-    if (apUp) dns.processNextRequest();
+    if (apUp) {
+      diag::mark(diag::kNet, "Hotspot-DNS");
+      dns.processNextRequest();
+    }
+    diag::mark(diag::kNet, "wartet");
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }

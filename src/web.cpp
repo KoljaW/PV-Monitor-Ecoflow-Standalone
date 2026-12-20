@@ -691,8 +691,7 @@ void handleStatus() {
   s["dlog"] = dlog::statusText();
   JsonObject lc = d["lcd"].to<JsonObject>();
   lc["rom"] = g.lcdRom;
-  lc["on"] = g.displayOn && g.pwmPct > 0;
-  lc["pct"] = g.pwmPct;
+  lc["hold"] = g.lcdHold;  // Pause nach Blättern: -1 keine, -2 angehalten, sonst Sekunden
   // Zeilen und Sonderzeichen als Hex-Text (eine Zeichenkette statt 20 bzw. 8 Zahlen: spart ca. 2 KB je Abfrage)
   static const char kHex[] = "0123456789abcdef";
   JsonArray rows = lc["rows"].to<JsonArray>();
@@ -1345,6 +1344,10 @@ void handlePage() {
   JsonDocument in;
   if (!parseBody(in)) return sendMsg(400, "Ungültige Anfrage");
   int dir = in["dir"] | 0;
+  if (dir == 0) {  // Automatik fortsetzen: immer erlaubt
+    g.webPageCmd = 2;
+    return sendMsg(200, "ok");
+  }
   bool allowed;
   {
     StateLock l;
@@ -1535,7 +1538,7 @@ void webBegin() {
   c.lru_purge_enable = true;  // bei Bedarf älteste Verbindung schließen statt neue abzuweisen
   c.recv_wait_timeout = 5;
   c.send_wait_timeout = 5;
-  c.stack_size = 8192;
+  c.stack_size = 7168;  // gemessen 0.9.10: ca. 5,2 KB von 8 KB frei
   c.task_priority = 2;
   c.keep_alive_enable = true;  // tote Verbindungen (Handy weg) nach ~15 s erkennen
   c.keep_alive_idle = 5;

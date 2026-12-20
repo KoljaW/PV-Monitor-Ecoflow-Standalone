@@ -42,8 +42,8 @@ struct TaskDef {
 };
 // Stapelgrößen wie bei xTaskCreate (main.cpp, net.cpp, ecoflow_task.cpp, shelly_client.cpp, web.cpp)
 // "webjob" und "sim" gibt es nur zeitweise (Auftrag bzw. Simulation)
-const TaskDef kTasks[] = {{"ui", 8192},    {"net", 8192},    {"ecoflow", 10240}, {"shelly", 7168},
-                          {"httpd", 8192}, {"webjob", 6144}, {"log", 6144},     {"sim", 4096}};
+const TaskDef kTasks[] = {{"ui", 7168},    {"net", 8192},    {"ecoflow", 8192}, {"shelly", 7168},
+                          {"httpd", 7168}, {"webjob", 6144}, {"log", 6144},    {"sim", 4096}};
 constexpr int kTaskCount = sizeof kTasks / sizeof kTasks[0];
 
 }  // namespace
@@ -55,6 +55,15 @@ void mark(Slot s, const char* what) {
   for (; what && what[i] && what[i] != '?' && i < kWhat - 1; ++i) rtc.what[s][i] = what[i];
   rtc.what[s][i] = 0;
   rtc.since[s] = static_cast<uint32_t>(millis() / 1000);
+}
+
+void describe(Slot s, char* out, size_t cap) {
+  if (s >= kSlots || !rtc.what[s][0]) {
+    snprintf(out, cap, "unbekannt");
+    return;
+  }
+  uint32_t now = static_cast<uint32_t>(millis() / 1000);
+  snprintf(out, cap, "%s (seit %lu s)", rtc.what[s], static_cast<unsigned long>(now - rtc.since[s]));
 }
 
 void sample(uint64_t uptimeMs) {

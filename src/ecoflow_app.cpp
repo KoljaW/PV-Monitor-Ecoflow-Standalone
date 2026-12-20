@@ -21,7 +21,9 @@
 
 namespace {
 
-constexpr size_t kMqttBuffer = 8192;
+// Größte gemessene EcoFlow-Nachricht (Stream Ultra, Dezember 2026): 1854 Bytes. 4 KB lassen gut das Doppelte
+// zu; die Diagnose zeigt die größte Nachricht weiter an (efMaxMsg). Größere würde PubSubClient verwerfen.
+constexpr size_t kMqttBuffer = 4096;
 // Login-Sperre überlebt das Neuerzeugen der Quelle; Reset nur bei neuen Zugangsdaten
 pv::AuthGuard g_auth;
 uint32_t g_authCredHash = 0;

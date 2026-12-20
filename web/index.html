@@ -16,7 +16,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 background:linear-gradient(120deg,#0f5c39 0%,#16794c 55%,#d48a00 140%);position:sticky;top:0;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 header h1{font-size:20px;margin:0;display:flex;align-items:center;gap:10px;letter-spacing:.2px}
 header h1 svg{width:28px;height:28px}
-header .pill{background:rgba(255,255,255,.18);color:#fff}
+header .pill{white-space:nowrap;background:rgba(255,255,255,.18);color:#fff}
 nav{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:2}
 nav button svg{width:18px;height:18px;margin-right:6px;vertical-align:-4px}
 nav button{background:none;border:0;padding:10px 14px;font:inherit;font-size:15px;color:var(--mut);border-radius:999px;white-space:nowrap;cursor:pointer;transition:.15s}
@@ -109,6 +109,15 @@ body:not(.expert) .x{display:none!important}
 .xbar input{margin:0}
 .xtag{font-size:11px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn);font-weight:700;letter-spacing:.3px;text-transform:none;vertical-align:middle}
 header .pill.warn{background:#b25e00;color:#fff}
+/* Verbindungs-LED in der Titelleiste: grün = Live-Daten, gelb = Antwort verzögert, rot = keine Verbindung, grau = pausiert */
+.mini{font:inherit;font-size:13px;font-weight:600;padding:3px 11px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer;margin-left:6px;vertical-align:1px}
+#live{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#9aa5a0;box-shadow:0 0 0 2px rgba(255,255,255,.18);transition:background .3s}
+#live.on{background:#5ee08f;box-shadow:0 0 0 2px rgba(94,224,143,.25),0 0 6px rgba(94,224,143,.8)}
+#live.on.beat{animation:beat .9s ease-out}
+@keyframes beat{0%{box-shadow:0 0 0 2px rgba(94,224,143,.25),0 0 10px 3px rgba(94,224,143,.95)}100%{box-shadow:0 0 0 2px rgba(94,224,143,.25),0 0 6px rgba(94,224,143,.8)}}
+#live.slow{background:#ffc94d;box-shadow:0 0 0 2px rgba(255,201,77,.25)}
+#live.off{background:#ff6b5e;box-shadow:0 0 0 2px rgba(255,107,94,.3)}
+@media (prefers-reduced-motion:reduce){#live.on.beat{animation:none}}
 header{flex-wrap:wrap}
 #simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:14px}
 #safecard{border:2px solid var(--err)}#safecard h2{color:var(--err)}#safecard ol{margin:6px 0 10px;padding-left:22px}#safecard li{margin:4px 0}
@@ -156,7 +165,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 </style>
 </head>
 <body>
-<header><h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd35c" stroke="#ffd35c"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#ffd35c"/></svg>PV Monitor</h1><span id="hdr" class="pill"></span>
+<header><h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd35c" stroke="#ffd35c"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" stroke="#ffd35c"/></svg>PV Monitor</h1><span id="hdrp" class="pill" role="status" aria-live="polite"><i id="live" title="Live-Daten: wird verbunden …"></i><span id="hdr"></span></span>
 <div id="simbar" class="hidden"><span><b>Simulation</b> – Werte erfunden, nichts wird gespeichert<span id="simleft"></span></span><button id="simoff2">Beenden</button></div></header>
 <nav id="nav" class="hidden">
   <button data-v="ov" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg><span>Übersicht</span></button>
@@ -239,7 +248,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     </svg>
   </div>
   <div class="card"><h2>Display am Gerät</h2><div class="lcdnav"><button id="lcdp" class="hidden" aria-label="Vorige Seite">‹</button><div class="lcd"><canvas id="lcdc" width="404" height="140"></canvas></div><button id="lcdn" class="hidden" aria-label="Nächste Seite">›</button></div>
-    <p class="hint" id="lcdh" style="text-align:center">Zeigt live, was das LCD gerade anzeigt.</p></div>
+    <p class="hint" style="text-align:center"><span id="lcdh">Live-Bild des LCD</span> <button id="lcdgo" class="mini hidden">Weiter blättern</button></p></div>
   <div class="card" style="margin-top:16px"><h2>Verbindungen</h2><table id="conn"></table></div>
   <div class="card"><h2>Weitere Werte</h2><table id="more"></table></div>
 </section>
@@ -270,8 +279,9 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <!-- Einstellungen -->
 <section id="v-set" class="hidden">
   <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Zeigt alle Feineinstellungen und Diagnosewerte. Für die normale Nutzung nicht nötig.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
-  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-led">Status-LED</a><a href="#c-br">Helligkeit</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-pw">Passwort</a></div>
+  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-pw">Passwort</a></div>
   <div class="card" id="c-wifi"><h2>WLAN</h2>
+    <p class="hint">Das Heimnetz, über das das Gerät EcoFlow-Cloud und Shelly erreicht. Nur 2,4-GHz-Netze.</p>
     <label for="s_ssid">Netzwerkname</label><input id="s_ssid">
     <label for="s_wpass">WLAN-Passwort</label><input id="s_wpass" type="password" placeholder="unverändert">
     <div class="x"><label for="s_tx">Sendeleistung <span class="xtag">Experte</span></label><select id="s_tx"><option value="0">Standard (Maximum, 19,5 dBm)</option><option value="68">17 dBm</option><option value="60">15 dBm</option><option value="52">13 dBm</option><option value="44">11 dBm</option><option value="34">8,5 dBm (hilft oft bei ESP32-C3 Super Mini)</option><option value="20">5 dBm</option></select>
@@ -281,34 +291,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <button class="b sec" id="eftest2">Verbindung testen</button><button class="b" data-save="ecoflow">Speichern</button><div class="m"></div></div>
   <div class="card" id="c-sh"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
   <div class="card" id="c-disp"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-led"><h2>Weiße Status-LED</h2>
-    <label>Vorlage</label><select id="ledpre"></select>
-    <p class="hint" id="ledpreh">Eine Vorlage wählen, dann „Speichern“. Im Expertenmodus lässt sich jede Bedingung einzeln festlegen.</p>
-    <div class="x"><h3>Zuordnung <span class="xtag">Experte</span></h3>
-    <p class="hint">Jede Zeile ist eine Bedingung, jede Spalte ein Leuchtmuster. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten <b>Vorrang</b>.
-    Auf ein Muster im Tabellenkopf tippen: die LED zeigt es 5 Sekunden lang. <span class="dot" style="background:var(--acc)"></span>= gerade erfüllt.</p>
-    <div class="mx"><table id="ledmx"></table></div>
-    </div>
-    <p class="hint" id="lednow"></p>
-    <h3>Helligkeit</h3>
-    <div class="grid2"><div><label>Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100"></div>
-    <div><label>Muster „schwach“ (% davon)</label><input id="l_dimPct" type="number" min="1" max="100"></div></div>
-    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
-    <div class="grid2"><div><label>Nachtlicht im Taster (%)</label><input id="l_nightPct" type="number" min="0" max="30"></div><div></div></div>
-    <p class="hint">Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED im Taster ganz schwach – so finden Sie den Knopf im Dunkeln. 0 = aus. Gilt nur mit „mitdimmen“. Empfehlung: 2–5 %.</p>
-    <label class="chk x"><input type="checkbox" id="l_nightPattern">Muster auch nachts zeigen (z. B. Störung) – nur schwach, im Takt des Musters</label>
-    <div class="x"><h3>Schwellen der Bedingungen <span class="xtag">Experte</span></h3>
-    <div class="grid2">
-    <div><label>Netzbezug: an ab (W)</label><input id="l_importOnW" type="number" min="1"></div>
-    <div><label>… aus unter (W)</label><input id="l_importOffW" type="number" min="0"></div>
-    <div><label>Einspeisung ab (W)</label><input id="l_exportW" type="number" min="1"></div>
-    <div><label>Sonne liefert ab (W)</label><input id="l_sunW" type="number" min="1"></div>
-    <div><label>Hoher Verbrauch ab (W)</label><input id="l_houseHighW" type="number" min="1"></div>
-    <div><label>Akku fast leer unter (%)</label><input id="l_socLowPct" type="number" min="1" max="99"></div>
-    <div><label>Akku voll ab (%)</label><input id="l_socFullPct" type="number" min="50" max="100"></div></div>
-    <p class="hint">„Viel Sonne“ nutzt die Tipp-Einstellungen unter „Anzeige“. Alle Schwellen haben eine kleine Hysterese, damit nichts flackert.</p></div>
-    <button class="b sec" id="ltest">LED testen</button><button class="b" data-save="led">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-br"><h2>Helligkeit und Lichtsensor</h2>
+  <div class="card" id="c-br"><h2>Helligkeit und Lichtsensor</h2><p class="hint" style="margin-top:0">Steuert die Beleuchtung des Displays nach dem Raumlicht.</p>
     <p class="hint">Jetzt gemessen: <b id="luxnow">–</b> · Beleuchtung <b id="blnow">–</b><span class="x"> · Sensor <b id="mvnow">–</b></span><br>
     Am einfachsten: Raum so dunkel machen, wie die Anzeige ausgehen soll, und „Jetzt-Wert übernehmen“ drücken. Die Lux-Werte sind eine Schätzung – wichtig ist nur, dass „dunkel“ und „hell“ deutlich verschiedene Werte ergeben.</p>
     <div id="ldrwarn"></div>
@@ -345,23 +328,55 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint">Diese Werte rechnen die Spannung in Lux um (KY-018: Festwiderstand 10 kΩ, Fotowiderstand GL55xx: 10–20 kΩ bei 10 Lux, Gamma ≈ 0,7). Sie verschieben nur die Lux-Skala – danach die Schwellen oben neu übernehmen.</p>
     </div>
     <button class="b" data-save="bright">Speichern</button><div class="m"></div></div>
+  <div class="card" id="c-led"><h2>Weiße Status-LED</h2>
+    <label>Vorlage</label><select id="ledpre"></select>
+    <p class="hint" id="ledpreh">Eine Vorlage wählen, dann „Speichern“. Im Expertenmodus lässt sich jede Bedingung einzeln festlegen.</p>
+    <div class="x"><h3>Zuordnung <span class="xtag">Experte</span></h3>
+    <p class="hint">Jede Zeile ist eine Bedingung, jede Spalte ein Leuchtmuster. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten <b>Vorrang</b>.
+    Auf ein Muster im Tabellenkopf tippen: die LED zeigt es 5 Sekunden lang. <span class="dot" style="background:var(--acc)"></span>= gerade erfüllt.</p>
+    <div class="mx"><table id="ledmx"></table></div>
+    </div>
+    <p class="hint" id="lednow"></p>
+    <h3>Helligkeit</h3>
+    <div class="grid2"><div><label>Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100"></div>
+    <div><label>Muster „schwach“ (% davon)</label><input id="l_dimPct" type="number" min="1" max="100"></div></div>
+    <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
+    <div class="grid2"><div><label>Nachtlicht im Taster (%)</label><input id="l_nightPct" type="number" min="0" max="30"></div><div></div></div>
+    <p class="hint">Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED im Taster ganz schwach – so finden Sie den Knopf im Dunkeln. 0 = aus. Gilt nur mit „mitdimmen“. Empfehlung: 2–5 %.</p>
+    <label class="chk x"><input type="checkbox" id="l_nightPattern">Muster auch nachts zeigen (z. B. Störung) – nur schwach, im Takt des Musters</label>
+    <div class="x"><h3>Schwellen der Bedingungen <span class="xtag">Experte</span></h3>
+    <div class="grid2">
+    <div><label>Netzbezug: an ab (W)</label><input id="l_importOnW" type="number" min="1"></div>
+    <div><label>… aus unter (W)</label><input id="l_importOffW" type="number" min="0"></div>
+    <div><label>Einspeisung ab (W)</label><input id="l_exportW" type="number" min="1"></div>
+    <div><label>Sonne liefert ab (W)</label><input id="l_sunW" type="number" min="1"></div>
+    <div><label>Hoher Verbrauch ab (W)</label><input id="l_houseHighW" type="number" min="1"></div>
+    <div><label>Akku fast leer unter (%)</label><input id="l_socLowPct" type="number" min="1" max="99"></div>
+    <div><label>Akku voll ab (%)</label><input id="l_socFullPct" type="number" min="50" max="100"></div></div>
+    <p class="hint">„Viel Sonne“ nutzt die Tipp-Einstellungen unter „Anzeige“. Alle Schwellen haben eine kleine Hysterese, damit nichts flackert.</p></div>
+    <button class="b sec" id="ltest">LED testen</button><button class="b" data-save="led">Speichern</button><div class="m"></div></div>
   <div class="card x" id="c-calc"><h2>Berechnung <span class="xtag">Experte</span></h2>
     <p class="hint">Netzwert: Ist der Shelly auch in EcoFlow eingebunden, liefern beide denselben Zähler. Es wird immer nur <b>eine</b> Quelle genommen, nie addiert. „Automatisch“ nimmt den Shelly (schneller, jede Sekunde bis 3 s) und fällt auf EcoFlow zurück, wenn der Shelly ausfällt. Vergleich: Diagnose → Vergleich.</p>
-    <label>Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
-    <label>Hausverbrauch</label><select id="c_houseMode"><option value="0">Automatisch (EcoFlow, sonst berechnet)</option><option value="1">EcoFlow-Wert</option><option value="2">Berechnet: Netz + Stream</option></select>
+    <label for="c_gridSource">Netzwert kommt von</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
+    <label for="c_houseMode">Hausverbrauch</label><select id="c_houseMode"><option value="0">Automatisch (EcoFlow, sonst berechnet)</option><option value="1">EcoFlow-Wert</option><option value="2">Berechnet: Netz + Stream</option></select>
     <p class="hint">Vergleich der beiden Hauswerte: Seite „Diagnose“.</p>
+    <h3>Vorzeichen</h3><p class="hint">Nur ändern, wenn ein Wert in die falsche Richtung zeigt, z. B. Einspeisung als Bezug.</p>
     <label class="chk"><input type="checkbox" id="c_invertShelly">Shelly-Vorzeichen umkehren</label>
     <label class="chk"><input type="checkbox" id="c_invertStream">Stream-Vorzeichen umkehren</label>
     <label class="chk"><input type="checkbox" id="c_invertBattery">Akku-Vorzeichen umkehren</label>
     <label class="chk"><input type="checkbox" id="c_invertEfGrid">EcoFlow-Netzwert umkehren</label>
     <label class="chk"><input type="checkbox" id="c_schukoInHouse">Steckdosen der Stream zum Hausverbrauch zählen</label>
-    <label>Glättung (0 = aus, 0,9 = stark)</label><input id="c_smoothing" type="number" step="0.05" min="0" max="0.95">
+    <p class="hint">Steckdosen an der Stream: zählen, wenn dort Geräte im Haus hängen (z. B. Kühlschrank).</p>
+    <h3>Glättung und Aktualität</h3>
+    <label for="c_smoothing">Glättung (0 = aus, 0,9 = stark)</label><input id="c_smoothing" type="number" step="0.05" min="0" max="0.95">
+    <p class="hint">Beruhigt springende Anzeigewerte. Höher = ruhiger, aber träger.</p>
     <label>EcoFlow: „alt“ nach (s)</label><input id="c_efOldS" type="number">
     <label>EcoFlow: „--“ nach (s)</label><input id="c_efMissingS" type="number">
     <label>Shelly: „alt“ nach (s)</label><input id="c_shOldS" type="number">
     <label>Shelly: „--“ nach (s)</label><input id="c_shMissingS" type="number">
+    <p class="hint">Kommt so lange kein neuer Wert, wird er als „alt“ markiert bzw. durch „--“ ersetzt. So zeigt das Display nie veraltete Zahlen als aktuell.</p>
     <button class="b" data-save="calc">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-pw"><h2>Webpasswort ändern</h2>
+  <div class="card" id="c-pw"><h2>Webpasswort ändern</h2><p class="hint" style="margin-top:0">Schützt dieses Webinterface. 8 bis 64 Zeichen. Gut aufbewahren: Vergessen heißt Werkseinstellungen (absichtlich keine Hintertür).</p>
     <label>Bisheriges Passwort</label><input id="op" type="password" autocomplete="current-password">
     <label>Neues Passwort</label><input id="np3" type="password" autocomplete="new-password">
     <button class="b" id="pwchg">Ändern</button><div id="pwm"></div></div>
@@ -378,7 +393,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
   <div class="card" id="c-help"><h2>Fernhilfe</h2>
     <p class="hint">Beide Protokolle enthalten keine Passwörter, Schlüssel oder E-Mail-Adressen.</p>
     <h3>Kurzes Protokoll</h3>
-    <p class="hint">Die letzten 120 wichtigen Meldungen (Verbindungen, Fehler, Neustarts) und oben eine Zusammenfassung.</p>
+    <p class="hint">Die letzten 100 wichtigen Meldungen (Verbindungen, Fehler, Neustarts) und oben eine Zusammenfassung.</p>
     <button class="b" onclick="location.href='/api/log'">Protokoll herunterladen</button>
     <h3>Ausführliches Protokoll</h3>
     <p class="hint">Zeichnet für die gewählte Zeit <b>alles</b> auf: jeden Schritt der Verbindungen zu EcoFlow und Shelly, jede
@@ -467,6 +482,13 @@ setExpert(EXPERT);
 // Nach-oben-Knopf und aktive Sprungmarke
 addEventListener('scroll',()=>{$('#totop').classList.toggle('show',scrollY>500);markJump()},{passive:true});
 $('#totop').onclick=()=>scrollTo({top:0,behavior:'smooth'});
+// Sprungleiste: per Skript scrollen, ohne die Adresse (#…) zu ändern. So kann kein Browser die Sprungmarke
+// als Seitenwechsel deuten (Handy: zurück zur Übersicht), und „Zurück“ verlässt nicht die Seite
+document.addEventListener('click',e=>{const a=e.target.closest('.jump a');if(!a)return;e.preventDefault();
+  const t=document.getElementById(a.getAttribute('href').slice(1));if(!t)return;
+  const lim=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stick'))||0,bar=a.parentNode.offsetHeight||0;
+  scrollTo({top:t.getBoundingClientRect().top+scrollY-lim-bar-8,behavior:'smooth'})});
+if(location.hash)history.replaceState(null,'',location.pathname);
 function markJump(){const sec=$('#v-'+view);if(!sec)return;const links=[...sec.querySelectorAll('.jump a')].filter(a=>a.offsetParent);if(!links.length)return;
   const lim=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stick'))+90;let cur=links[0];
   links.forEach(a=>{const t=document.getElementById(a.getAttribute('href').slice(1));if(t&&t.getBoundingClientRect().top<=lim)cur=a});
@@ -485,6 +507,7 @@ function efFormHtml(p){return `
    <label>EcoFlow-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
    <label class="chk"><input type="checkbox" id="${p}consent">Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu, dass das EcoFlow-Passwort verschlüsselt auf diesem Gerät gespeichert wird.</label></div>
   <label>Seriennummer der Stream (Hauptgerät)</label><input id="${p}sn" autocomplete="off" placeholder="z. B. BK11Z…">
+  <p class="hint">EcoFlow-App → Stream antippen → Zahnrad → Geräteinformationen. Bei mehreren Geräten die des Hauptgeräts.</p>
   <div class="x"><label>Server <span class="xtag">Experte</span></label><p class="hint">EcoFlow-Server, bei dem das Konto geführt wird. Für Deutschland/Europa „api-e“ lassen. Nur ändern, wenn die Anmeldung scheitert und das Konto z. B. in Amerika angelegt wurde („api-a“).</p><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select></div>`}
 function efFormBind(p){const f=()=>{const m=$('#'+p+'mode').value;$('#'+p+'oa').classList.toggle('hidden',m!=='2');$('#'+p+'app').classList.toggle('hidden',m!=='1')};$('#'+p+'mode').onchange=f;
   const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||1);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;$('#'+p+'poll').value=e.pollS;
@@ -493,6 +516,7 @@ function efFormBind(p){const f=()=>{const m=$('#'+p+'mode').value;$('#'+p+'oa').
 function efFormRead(p){return {mode:+$('#'+p+'mode').value,sn:$('#'+p+'sn').value.trim(),host:$('#'+p+'host').value,consent:$('#'+p+'consent').checked,
   accessKey:$('#'+p+'ak').value.trim(),secretKey:$('#'+p+'sk').value.trim(),pollS:+$('#'+p+'poll').value||15,email:$('#'+p+'mail').value.trim(),password:$('#'+p+'pw').value}}
 function shFormHtml(p){return `
+  <p class="hint">Optional: Ein Shelly-Stromzähler am Hausanschluss liefert den Netzwert schneller (alle paar Sekunden) als die EcoFlow-Cloud.</p>
   <label class="chk"><input type="checkbox" id="${p}en">Shelly benutzen</label>
   <button class="b sec" id="${p}find">Im Netz suchen</button><div id="${p}list"></div>
   <label>Adresse (IP oder Name)</label><input id="${p}host" placeholder="z. B. 192.168.178.50">
@@ -532,28 +556,36 @@ function ledPreApply(i){const pre=LEDPRE[i][1];LEDC.forEach((c,r)=>{const v=pre[
 function ledPreMatch(rules){return LEDPRE.findIndex(([n,pre])=>rules.every((x,r)=>(pre[r]?pre[r][0]:0)==x[0]))}
 function ledMxRead(){return LEDC.map((c,r)=>{const x=document.querySelector(`input[name=lp${r}]:checked`);return [x?+x.value:0,+$('#lpr'+r).value||r+1]})}
 const PAGES=[['Standardseite (immer an)',0],['Heute (kWh)',1],['Großanzeige',2],['Tipp bei viel Sonne',3],['Info (Uhrzeit, IP, Fehler)',4]];
-function dispFormHtml(p){return PAGES.map(([n,i])=>`<label class="chk"><input type="checkbox" id="${p}pg${i}" ${i==0?'disabled':''}>${n}</label>`).join('')+`
-  <label>Automatisch weiterblättern alle … Sekunden (0 = nein)</label><input id="${p}rot" type="number" min="0" max="600">
+function selVal(el,v,txt){if(![...el.options].some(o=>o.value==v)){const o=document.createElement('option');o.value=v;o.textContent=txt(v);el.insertBefore(o,el.lastElementChild)}el.value=v}
+function dispFormHtml(p){return `<h3>Seiten</h3><p class="hint">Welche Seiten das Display nacheinander zeigt. Die Standardseite ist immer dabei.</p>`+PAGES.map(([n,i])=>`<label class="chk"><input type="checkbox" id="${p}pg${i}" ${i==0?'disabled':''}>${n}</label>`).join('')+`
+  <h3>Blättern</h3>
+  <label for="${p}rot">Automatisch weiterblättern alle … Sekunden</label><input id="${p}rot" type="number" min="0" max="600">
+  <p class="hint">0 = nicht automatisch blättern, das Display bleibt auf der Standardseite.</p>
+  <label for="${p}mret">Nach dem Blättern von Hand (Taster oder Webinterface)</label><select id="${p}mret"><option value="30">nach 30 Sekunden automatisch weiter</option><option value="60">nach 1 Minute automatisch weiter</option><option value="120">nach 2 Minuten automatisch weiter</option><option value="300">nach 5 Minuten automatisch weiter</option><option value="900">nach 15 Minuten automatisch weiter</option><option value="0">auf der Seite bleiben (anhalten)</option></select>
+  <p class="hint">„Anhalten“: Die gewählte Seite bleibt stehen, bis Sie in der Übersicht unter dem Display-Bild „Weiter blättern“ tippen. Kurz auf den Taster drücken blättert weiter von Hand.</p>
   <h3>Großanzeige</h3><p class="hint">Gewählte Werte erscheinen in großen Ziffern, im Wechsel. Rechts daneben stehen Zusatzinfos (z. B. „heute 12,3 kWh“, „lädt“ oder ein Akkubalken).</p>
   <div class="bigsel">${BIGF.map((n,i)=>`<label class="chk"><input type="checkbox" id="${p}bf${i}">${n}</label>`).join('')}</div>
-  <label>Wechsel alle … Sekunden (0 = kein Wechsel)</label><input id="${p}bcy" type="number" min="0" max="600">
+  <label for="${p}bcy">Wert wechseln alle … Sekunden</label><input id="${p}bcy" type="number" min="0" max="600">
+  <p class="hint">0 = immer derselbe (erste gewählte) Wert.</p>
   <label class="chk"><input type="checkbox" id="${p}bsk">Unwichtiges überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
-  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Standardseite (wenn Platz)</label>
-  <label>Tipp ab Überschuss (W)</label><input id="${p}tw" type="number">
-  <label>Tipp nach … Minuten Überschuss</label><input id="${p}tm" type="number">
-  <h3>Display-Spiegel im Webinterface</h3>
-  <label class="chk"><input type="checkbox" id="${p}wnav">Mit den Pfeilen am Display-Spiegel blättern (Übersicht)</label>
-  <label class="chk"><input type="checkbox" id="${p}wwake">Blättern schaltet die Anzeige im Dunkeln kurz ein</label>
-  <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch ausgeschaltete Seiten zeigen (Vorschau)</label>
+  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Standardseite zeigen (wenn Platz ist)</label>
+  <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne länger mehr, als im Haus verbraucht wird, zeigt das Display einen Tipp (z. B. „Jetzt Waschmaschine“).</p>
+  <div class="grid2"><div><label for="${p}tw">ab Überschuss (W)</label><input id="${p}tw" type="number" min="0"></div>
+  <div><label for="${p}tm">seit mindestens (Minuten)</label><input id="${p}tm" type="number" min="0"></div></div>
+  <h3>Display-Spiegel in der Übersicht</h3>
+  <label class="chk"><input type="checkbox" id="${p}wnav">Pfeile unter dem Display-Bild zum Blättern zeigen</label>
+  <label class="chk"><input type="checkbox" id="${p}wwake">Blättern schaltet das Display im Dunkeln kurz ein</label>
+  <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch abgewählte Seiten zeigen (Vorschau)</label>
+  <h3>Zeichensatz</h3>
+  <label for="${p}rom">Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
+  <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>
   <details class="x"><summary>Zeiten (Feineinstellung, Experte)</summary>
-  <label>Meldung zeigen für (Sekunden)</label><input id="${p}mon" type="number" min="1">
-  <label>… danach Werte zeigen für (Sekunden, 0 = nur Meldung)</label><input id="${p}moff" type="number" min="0">
-  <label>Tipp im Wechsel mit der Standardseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3">
-  <label>Nach Tastendruck zurück zur Standardseite nach (Sekunden)</label><input id="${p}mret" type="number" min="10"></details>
-  <label>Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
-  <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>`}
+  <label for="${p}mon">Meldung zeigen für (Sekunden)</label><input id="${p}mon" type="number" min="1">
+  <label for="${p}moff">… danach Werte zeigen für (Sekunden, 0 = nur Meldung)</label><input id="${p}moff" type="number" min="0">
+  <p class="hint">Bei einer Störung wechselt das Display zwischen Meldung und Werten, damit beides lesbar bleibt.</p>
+  <label for="${p}talt">Tipp im Wechsel mit der Standardseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3"></details>`}
 function dispFormBind(p){const d=CFG.display;PAGES.forEach(([n,i])=>$('#'+p+'pg'+i).checked=!!(d.pagesMask&(1<<i))||i==0);
-  $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;$('#'+p+'mret').value=d.manualReturnS;$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll}
+  $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll}
 function dispFormRead(p){let m=1;PAGES.forEach(([n,i])=>{if($('#'+p+'pg'+i).checked)m|=1<<i});
   return {pagesMask:m,rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked}}
 
@@ -587,10 +619,21 @@ function startPoll(ms){stopPoll();pollMs=ms;pollLoop()}
 function stopPoll(){clearTimeout(pollT);pollT=null}
 async function pollLoop(){pollT=null;if(!document.hidden)await refresh();if(view==='ov'||view==='diag'||view==='set')pollT=setTimeout(pollLoop,document.hidden?5000:pollMs)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pollT){stopPoll();pollLoop()}});
-function connState(ok){const h=$('#hdr');if(ok){fails=0;h.classList.remove('warn');h.textContent=h.dataset.v||''}else if(++fails>=2){h.classList.add('warn');h.textContent='Verbindung unterbrochen …'}}
+// Verbindungs-LED: Zustand der Live-Daten (Statusabfrage) in der Titelleiste
+let lastOk=0;
+function liveLed(st,tip){const l=$('#live');l.className=st;l.title=tip;l.setAttribute('aria-label',tip);
+  if(st==='on'){void l.offsetWidth;l.classList.add('beat')}}
+function connState(ok){const h=$('#hdr'),p=$('#hdrp');
+  if(ok){fails=0;lastOk=Date.now();p.classList.remove('warn');h.textContent=h.dataset.v||'';liveLed('on','Live-Daten: verbunden, zuletzt '+new Date().toLocaleTimeString('de-DE'))}
+  else if(++fails>=2){p.classList.add('warn');h.textContent='getrennt';liveLed('off','Keine Verbindung zum Gerät')}
+  else liveLed('slow','Antwort verzögert …')}
+// Pausiert (Seite ohne Live-Daten oder Tab im Hintergrund) bzw. lange keine Antwort: LED anpassen
+setInterval(()=>{const l=$('#live');if(!l||l.classList.contains('off'))return;
+  if(document.hidden||!pollT&&!inflight){liveLed('','Live-Daten pausiert (diese Seite zeigt keine Live-Werte)');return}
+  if(lastOk&&Date.now()-lastOk>pollMs*2+4000&&l.classList.contains('on'))liveLed('slow','Antwort verzögert …')},2000);
 // Display-Spiegel: Blättern per Pfeil oder Wischen
 async function lcdStep(d){try{await api('/api/page',{method:'POST',body:{dir:d}});await sleep(250);await refresh()}catch(e){$('#lcdh').textContent=e.message}}
-$('#lcdp').onclick=()=>lcdStep(-1);$('#lcdn').onclick=()=>lcdStep(1);
+$('#lcdp').onclick=()=>lcdStep(-1);$('#lcdn').onclick=()=>lcdStep(1);$('#lcdgo').onclick=()=>lcdStep(0);
 {let x0=null;const c=$('#lcdc');c.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
  c.addEventListener('touchend',e=>{if(x0===null||!CFG||CFG.display.webPageNav===false)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)lcdStep(dx<0?1:-1)},{passive:true})}
 
@@ -608,12 +651,14 @@ function flow(v){const ok=q=>q.fresh!=2;
 const A00={0xE1:'ä',0xEF:'ö',0xF5:'ü',0xE2:'ß',0xDF:'°',0xE4:'µ'};
 const hexb=s=>typeof s=='string'?s.match(/../g).map(h=>parseInt(h,16)):s;
 function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows||L.rows.length<4)return;L={...L,rows:L.rows.map(hexb),glyphs:(L.glyphs||[]).map(hexb)};const x=c.getContext('2d'),cw=20,ch=34;
-  const on=L.on,bg=on?'#9fd23b':'#5a7d22',fg=on?'#0f2306':'#3e5a16',dim=on?'#94c537':'#557720';x.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
+  const bg='#9fd23b',fg='#0f2306',dim='#94c537';  // immer wie bei voller Beleuchtungx.fillStyle=bg;x.fillRect(0,0,c.width,c.height);
   x.font='bold 27px ui-monospace,Consolas,monospace';x.textBaseline='middle';x.textAlign='center';
   for(let r=0;r<4;r++)for(let i=0;i<20;i++){const k=L.rows[r][i],X=2+i*cw,Y=2+r*ch;x.fillStyle=dim;x.fillRect(X+1,Y+1,cw-2,ch-2);
     if(k<8&&L.glyphs[k]){const g=L.glyphs[k],pw=(cw-2)/5,ph=(ch-2)/8;x.fillStyle=fg;for(let yy=0;yy<8;yy++)for(let xx=0;xx<5;xx++)if(g[yy]>>(4-xx)&1)x.fillRect(X+1+xx*pw,Y+1+yy*ph,pw-.6,ph-.6);continue}
     if(k==32)continue;let t=k>=32&&k<127?String.fromCharCode(k):(L.rom==1?String.fromCharCode(k):(A00[k]||'?'));if(k==0x7E&&L.rom==0)t='→';x.fillStyle=fg;x.fillText(t,X+cw/2,Y+ch/2+1)}
-  $('#lcdh').textContent=on?'Live-Bild des LCD (Beleuchtung '+L.pct+' %)':'Display ist gerade aus (dunkel) – das wäre angezeigt:'}
+  const h=L.hold===undefined?-1:L.hold;
+  $('#lcdh').textContent=h===-1?'Live-Bild des LCD':h===-2?'Automatisches Blättern angehalten':'Automatisches Blättern pausiert – weiter in '+Math.floor(h/60)+':'+String(h%60).padStart(2,'0');
+  $('#lcdgo').classList.toggle('hidden',h===-1)}
 async function refresh(){
   if(inflight)return;inflight=true;
   try{ST=await api('/api/status',{timeout:8000});connState(true)}catch(e){connState(false);return}finally{inflight=false}

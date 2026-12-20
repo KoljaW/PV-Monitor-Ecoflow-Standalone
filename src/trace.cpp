@@ -15,8 +15,8 @@ constexpr uint32_t kMagic = 0x54524331;  // "TRC1"
 RTC_NOINIT_ATTR uint32_t rtcMagic;
 RTC_NOINIT_ATTR uint32_t rtcLeftS;  // Restzeit, übersteht einen Absturz (nicht den Stromausfall)
 
-constexpr size_t kBuf = 4096;             // je Puffer (zwei im Wechsel), nur solange das Protokoll läuft
-constexpr size_t kFlushAt = 3072;         // ab so viel gesammelten Bytes schreiben ...
+constexpr size_t kBuf = 2048;             // je Puffer (zwei im Wechsel), nur solange das Protokoll läuft
+constexpr size_t kFlushAt = 1536;         // ab so viel gesammelten Bytes schreiben ...
 constexpr uint32_t kFlushMs = 30000;      // ... spätestens nach 30 s (jedes Anhängen = 1 Block-Löschung)
 constexpr uint32_t kSnapshotMs = 20000;   // Zustandsaufnahme (5 Zeilen); 30 min passen so in 128 KB
 

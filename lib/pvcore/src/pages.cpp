@@ -663,18 +663,28 @@ void PageRotator::next(bool tipActive) {
   manualHoldS_ = 1;
 }
 
+void PageRotator::resume() {
+  if (!manualHoldS_) return;
+  manualHoldS_ = 0;
+  if (preview_ || rotS_ == 0) cur_ = PageId::Main;
+  preview_ = false;
+  t_ = 0;
+}
+
+int PageRotator::holdLeftS() const {
+  if (!manualHoldS_) return -1;
+  if (tm_.manualReturnS == 0) return -2;
+  float left = tm_.manualReturnS - manualT_;
+  return left > 0 ? static_cast<int>(left + 0.5f) : 0;
+}
+
 PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   t_ += dtS;
   if (!enabled(cur_, tipActive) && !(preview_ && manualHoldS_)) cur_ = PageId::Main;
   if (manualHoldS_) {
     manualT_ += dtS;
-    if (manualT_ > tm_.manualReturnS) {  // nach dem letzten Tastendruck zurück zur Standardseite
-      manualHoldS_ = 0;
-      if (preview_) cur_ = PageId::Main;
-      preview_ = false;
-      if (rotS_ == 0) cur_ = PageId::Main;
-      t_ = 0;
-    }
+    // nach dem letzten Blättern: Automatik wieder aufnehmen (0 = angehalten, bis resume())
+    if (tm_.manualReturnS > 0 && manualT_ > tm_.manualReturnS) resume();
   } else if (rotS_ > 0 && t_ >= rotS_) {
     next(tipActive);
     manualHoldS_ = 0;

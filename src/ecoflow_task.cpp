@@ -140,4 +140,4 @@ static void ecoflowTask(void*) {
   }
 }
 
-void startEcoflowTask() { xTaskCreate(ecoflowTask, "ecoflow", 10240, nullptr, 1, nullptr); }
+void startEcoflowTask() { xTaskCreate(ecoflowTask, "ecoflow", 8192, nullptr, 1, nullptr); }

@@ -8,7 +8,7 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
 2. **Diagnose → Protokoll herunterladen** → Datei `pv-monitor-protokoll.txt` per Mail/Messenger schicken lassen.
    Das Protokoll enthält **keine** Passwörter, Schlüssel, E-Mail-Adressen oder Token
    (werden nie protokolliert und zusätzlich vor dem Speichern geschwärzt).
-   Oben steht eine Zusammenfassung (Speicher, letzte Störung, letzter Absturz), darunter die letzten 120 wichtigen
+   Oben steht eine Zusammenfassung (Speicher, letzte Störung, letzter Absturz), darunter die letzten 100 wichtigen
    Meldungen. Läuft alles normal, kommen kaum neue Zeilen dazu – das ist Absicht.
 3. **Ausführliches Protokoll** (ab 0.9.9), wenn das kurze nicht reicht: Diagnose → Fernhilfe → Dauer wählen
    (5, 15 oder 30 min) → „Aufzeichnung starten“. Am besten kurz bevor das Problem meist auftritt. Aufgezeichnet wird
@@ -124,7 +124,7 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | 3 min nichts | MQTT neu verbinden |
 | 10 min nichts | neu anmelden; danach nur noch alle 10 min anfordern, stündlich neu anmelden |
 | WLAN da, aber 60 min **kein** erfolgreicher Verbindungsaufbau **und** auch der Shelly antwortet nicht | Neustart (höchstens 1× pro Stunde) |
-| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde) |
+| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |
@@ -238,6 +238,16 @@ Der Flash ist auf 10 Jahre Dauerbetrieb ausgelegt, auch wenn ein Fehler dauernd 
 
 ## Webinterface reagiert langsam
 
+**Verbindungs-Lämpchen oben rechts** (ab 0.9.11, neben der Versionsnummer):
+
+| Lämpchen | Bedeutung |
+|---|---|
+| grün, blinkt kurz bei jeder neuen Abfrage | verbunden, Werte sind live |
+| gelb | verbunden, aber die letzten Antworten kamen verspätet |
+| grau | pausiert (Tab im Hintergrund) – lädt weiter, sobald die Seite wieder sichtbar ist |
+| rot, Text „getrennt“ | keine Antwort vom Gerät (WLAN weg, Gerät startet neu) |
+
+
 Ab 0.9.5 bedient der Webserver mehrere Geräte gleichzeitig (Handy und PC). Langsame Vorgänge laufen im Hintergrund.
 
 1. Steht oben „Verbindung unterbrochen …“: Die Seite versucht es selbst weiter. Meist ist kurz das WLAN schwach
@@ -245,6 +255,14 @@ Ab 0.9.5 bedient der Webserver mehrere Geräte gleichzeitig (Handy und PC). Lang
 2. Seite neu laden. Ein Neustart des Geräts sollte nicht mehr nötig sein.
 3. Wenn doch: vorher Diagnose → **Protokoll herunterladen** und an den Entwickler schicken (zeigt freien Speicher
    und Neustartgründe).
+
+## Display blättert nicht mehr von selbst
+
+Nach dem Blättern von Hand (Taster oder Pfeile im Webinterface) hält das Display kurz an. Wie lange, steht unter
+**Einstellungen → Anzeige → „Nach dem Blättern von Hand“** (30 s bis 15 min, oder „anhalten“). In der Übersicht steht
+unter dem Display-Bild „Automatisches Blättern pausiert – weiter in m:ss“ bzw. „angehalten“, daneben der Knopf
+**„Weiter blättern“**. Automatisch geblättert wird nur, wenn unter „Automatisch weiterblättern alle … Sekunden“ mehr als
+0 steht und mehr als eine Seite gewählt ist.
 
 ## Lichtsensor im Dunkeln
 

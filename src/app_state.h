@@ -124,7 +124,8 @@ struct AppState {
   volatile bool reqShellyReconnect = false;
   volatile bool reqWifiReconnect = false;
   volatile bool reqSaveEnergy = false;
-  volatile int8_t webPageCmd = 0;  // Blättern aus dem Webinterface: +1 / -1
+  volatile int8_t webPageCmd = 0;  // Blättern aus dem Webinterface: +1 / -1, 2 = Automatik fortsetzen
+  int16_t lcdHold = -1;            // Pause nach manuellem Blättern (PageRotator::holdLeftS)
   volatile uint8_t reqDataDelete = 0;  // Daten löschen: Bits kDelCurves | kDelDays | kDelRecent
 
   SimState sim;

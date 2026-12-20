@@ -495,9 +495,14 @@ static void uiTask(void*) {
     int8_t webCmd = g.webPageCmd;
     if (webCmd) {
       g.webPageCmd = 0;
-      rotator.step(webCmd, g.tipActive, cfg.webPageAll);
-      if (cfg.webPageWake) wakeUntil = now + cfg.bright.wakeS * 1000UL;
+      if (webCmd == 2) {
+        rotator.resume();
+      } else {
+        rotator.step(webCmd, g.tipActive, cfg.webPageAll);
+        if (cfg.webPageWake) wakeUntil = now + cfg.bright.wakeS * 1000UL;
+      }
     }
+    g.lcdHold = static_cast<int16_t>(rotator.holdLeftS());
 
     // --- Helligkeit (10 Hz)
     if (now - lastBright >= 100) {
@@ -772,9 +777,23 @@ static void uiTask(void*) {
     }
     if (!g.safeMode && rtcSafeRounds && now > 6 * 3600 * 1000ULL) rtcSafeRounds = 0;  // lange stabil
     if (now > 3600 * 1000ULL) {  // Neustart wegen Hängern höchstens 1x pro Stunde
-      if (now - g.hbNet > 120000) restartNow("Netz-Aufgabe hängt");
-      if (now - g.hbEf > 10 * 60 * 1000UL) restartNow("EcoFlow-Aufgabe hängt");
-      if (now - g.hbShelly > 10 * 60 * 1000UL) restartNow("Shelly-Aufgabe hängt");
+      // Mit Ort des Hängers (diag::mark), damit die Fernhilfe die Ursache sieht
+      char where[48], why[96];
+      if (now - g.hbNet > 120000) {
+        diag::describe(diag::kNet, where, sizeof where);
+        snprintf(why, sizeof why, "Netz-Aufgabe hängt bei: %s", where);
+        restartNow(why);
+      }
+      if (now - g.hbEf > 10 * 60 * 1000UL) {
+        diag::describe(diag::kEf, where, sizeof where);
+        snprintf(why, sizeof why, "EcoFlow-Aufgabe hängt bei: %s", where);
+        restartNow(why);
+      }
+      if (now - g.hbShelly > 10 * 60 * 1000UL) {
+        diag::describe(diag::kShelly, where, sizeof where);
+        snprintf(why, sizeof why, "Shelly-Aufgabe hängt bei: %s", where);
+        restartNow(why);
+      }
     }
 
     vTaskDelay(pdMS_TO_TICKS(fast ? 10 : 40));
@@ -867,11 +886,12 @@ void setup() {
   esp_task_wdt_reconfigure(&wdt);
 
   dlog::begin();
-  xTaskCreate(uiTask, "ui", 8192, nullptr, 3, nullptr);
+  xTaskCreate(uiTask, "ui", 7168, nullptr, 3, nullptr);
   xTaskCreate(logTask, "log", 6144, nullptr, 1, nullptr);
   startNetTask();
   startEcoflowTask();
   startShellyTask();
 }
 
-void loop() { vTaskDelay(pdMS_TO_TICKS(1000)); }
+// Die Arduino-Aufgabe "loopTask" (8 KB Stapel) wird nach setup() nicht mehr gebraucht: beenden gibt 8 KB frei
+void loop() { vTaskDelete(nullptr); }

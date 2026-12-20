@@ -53,6 +53,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Keine großen festen Puffer (`static` > 1 KB) für seltene Vorgänge: bei Bedarf mit `new (std::nothrow)` belegen,
   Fehlschlag sauber behandeln. TLS braucht ca. 40 KB frei, ca. 17 KB am Stück (`diag::tlsHeapOk`). Vor jedem neuen
   TLS-Aufbau prüfen. Statischen RAM nach dem Build mit dem Vorgänger vergleichen (`pio run` zeigt „RAM: … bytes“).
+- `loop()` beendet die Arduino-Aufgabe `loopTask` (8 KB) sofort: dort nichts mehr einbauen, eigene Aufgaben nutzen.
 - Stapelgrößen nie ohne Messung verkleinern. Freier Stapel je Aufgabe: Diagnose (Experte) und stündlich im Protokoll.
   Neue Aufgabe: auch in `kTasks` in `src/diag.cpp` eintragen.
 - Jede Aufgabe behält gemessen mindestens 1,5 KB freien Stapel. Große Objekte (`pv::Settings` ≈ 1 KB, Parse-Ergebnisse)
@@ -69,9 +70,11 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 ## Webinterface
 - **Handy zuerst:** Jede Seite ab 360 px Breite voll bedienbar. Navigation auf dem Handy unten; lange Seiten
   bekommen eine Sprungleiste (`.jump`, bleibt oben stehen). Vor dem Commit mit Playwright bei 390 px ansehen.
+- Titelleiste: Verbindungs-Lämpchen `#live` (grün/gelb/grau/rot) zeigt, ob live Werte kommen. Display-Spiegel immer
+  in voller Helligkeit (nicht die echte Beleuchtung). Sprungleisten nur per Skript scrollen, nie die Adresse ändern.
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
-  - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten und
+  - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und
     Großanzeige, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
     LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Daten löschen, Update, Neustart,
     Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).

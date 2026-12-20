@@ -25,14 +25,14 @@ Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
 
 | Aufgabe | Prio | Takt | Inhalt |
 |---|---|---|---|
-| ui | 3 | 25 Hz / 1 Hz | (Stapel 8 KB) Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
+| ui | 3 | 25 Hz / 1 Hz | (Stapel 7 KB, ab 0.9.11) Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
 | net | 2 | 100 Hz | (Stapel 8 KB) WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP; startet den Webserver |
-| httpd | 2 | bei Anfrage | Webserver (`esp_http_server` aus dem ESP-IDF): bis 6 Verbindungen gleichzeitig, Keep-Alive, älteste wird bei Bedarf geschlossen, Zeitlimits 5 s |
+| httpd | 2 | bei Anfrage | Webserver (`esp_http_server` aus dem ESP-IDF): (Stapel 7 KB) bis 4 Verbindungen gleichzeitig, Keep-Alive, älteste wird bei Bedarf geschlossen, Zeitlimits 5 s |
 | webjob | 1 | bei Auftrag | entsteht nur für einen Auftrag und beendet sich danach (ab 0.9.9); langsame Web-Aufträge (Shelly suchen/testen), damit keine Anfrage andere blockiert; die Seite fragt nach dem Ergebnis |
-| ecoflow | 1 | ständig | gewählte Quelle; darf bei TLS-Aufbau blockieren |
+| ecoflow | 1 | ständig | (Stapel 8 KB, ab 0.9.11) gewählte Quelle; darf bei TLS-Aufbau blockieren |
 | shelly | 1 | 3 s | (Stapel 7 KB) Shelly-Abfrage mit 1,5 s Timeout |
 | sim | 1 | 1 s | nur solange die Simulation läuft (ab 0.9.9, 4 KB Stapel): unabhängig von EcoFlow, Shelly, abgesichertem Modus |
-| log | 1 | 1 s | ausführliches Protokoll (`src/trace.cpp`), Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv, „Daten löschen“ im Archiv ausführen |
+| log | 1 | 1 s | (Stapel 6 KB) ausführliches Protokoll (`src/trace.cpp`), Tageskurve (5-min-Mittel) aufzeichnen, alle 30 min ins Archiv anhängen, Tagesabschluss ins Archiv, „Daten löschen“ im Archiv ausführen |
 
 **Simulation** (ab 0.9.6, [Simulation.md](Simulation.md)): `SimState` in `g` (nur Arbeitsspeicher). Ist sie an, ruht die echte
 Quelle in `ecoflow`, und die eigene Aufgabe `sim` (ab 0.9.9) schreibt EcoFlow- **und** Shelly-Werte in den
@@ -47,7 +47,7 @@ tut (RTC-Speicher, übersteht einen Absturz). `ui` nimmt jede Sekunde eine Speic
 einem Panic-/Watchdog-Neustart baut `diag::bootCheck()` daraus den Bericht (Protokoll, „Letzte Störung“,
 `/api/status` → `system.crash`). Vor jedem TLS-Aufbau prüft `diag::tlsHeapOk()` den Speicher (40 KB frei, 17 KB am
 Stück); währenddessen ist `g.efTlsBusy` gesetzt und `shelly` pausiert. Große Puffer (Protokoll-Ausgabe, Kurven,
-Update, Simulationskurve) werden nur bei Bedarf belegt. Freier Stapel je Aufgabe: `diag::stacks()`.
+Update, Simulationskurve) werden nur bei Bedarf belegt. Freier Stapel je Aufgabe: `diag::stacks()`. Die Arduino-Aufgabe `loopTask` (8 KB) wird ab 0.9.11 gleich beim Start beendet (`loop()` löscht sich selbst), alle Arbeit läuft in den Aufgaben oben.
 
 Gemeinsamer Zustand `AppState g` wird nur mit `StateLock` (rekursiver Mutex) gelesen/geschrieben.
 Einstellungsänderungen erhöhen `g.cfgGen`; jede Aufgabe lädt dann ihre Kopie neu. Die EcoFlow-Quelle wird nur neu

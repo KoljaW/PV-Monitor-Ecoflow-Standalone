@@ -117,7 +117,7 @@ bool skipOnly(const uint8_t* d, size_t l) {  // nur Struktur prüfen
   return r.ok();
 }
 
-constexpr size_t kScratch = 8192;
+constexpr size_t kScratch = 4096;  // passt zum MQTT-Puffer (4 KB): größere Nutzdaten kommen gar nicht an
 uint8_t g_scratch[kScratch];  // nicht reentrant: nur aus der EcoFlow-Aufgabe nutzen
 
 }  // namespace

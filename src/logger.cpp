@@ -6,8 +6,8 @@
 #include "app_state.h"
 
 namespace {
-constexpr int kLines = 120;
-constexpr int kLineLen = 112;   // Zeile im Ring (RAM)
+constexpr int kLines = 100;     // 0.9.11: 120 -> 100 (alles Weitere zeigt das ausführliche Protokoll)
+constexpr int kLineLen = 104;   // Zeile im Ring (RAM)
 constexpr int kMsgLen = 168;    // Zeile im ausführlichen Protokoll (darf länger sein)
 constexpr int kMaxSecrets = 12;  // 8 aus der Konfiguration + 4 zur Laufzeit (rollierend)
 constexpr int kCfgSecrets = 8;

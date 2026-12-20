@@ -15,6 +15,8 @@ enum Slot : uint8_t { kUi, kNet, kEf, kShelly, kWeb, kLog, kSlots };
 
 // Was die Aufgabe gerade tut (fester Text oder kurzer Name, wird gekürzt). Billig, ohne Sperre.
 void mark(Slot s, const char* what);
+// Was die Aufgabe zuletzt eingetragen hat, z. B. "MDNS starten (seit 130 s)" – für Hänger-Meldungen
+void describe(Slot s, char* out, size_t cap);
 // Speicher-Stichprobe, einmal pro Sekunde aus der Anzeige-Aufgabe
 void sample(uint64_t uptimeMs);
 // Beim Start (setup), nach dem Lesen des Neustartgrunds: Absturzbericht bilden, Spuren leeren

@@ -68,7 +68,7 @@ void Settings::clampAll() {
   clampv<uint16_t>(pageTiming.msgOnS, 1, 120);
   clampv<uint16_t>(pageTiming.msgOffS, 0, 120);
   clampv<uint16_t>(pageTiming.tipAltS, 3, 600);
-  clampv<uint16_t>(pageTiming.manualReturnS, 10, 3600);
+  if (pageTiming.manualReturnS) clampv<uint16_t>(pageTiming.manualReturnS, 10, 3600);  // 0 = anhalten
   clampv<uint8_t>(bright.minPct, 1, 100);
   clampv<uint8_t>(bright.maxPct, 1, 100);
   if (bright.maxPct < bright.minPct) bright.maxPct = bright.minPct;

@@ -584,6 +584,35 @@ TEST(main_page_matches_spec_layout) {
   CHECK_STR(row(s, 2).c_str(), "Akku: 87% ladt 200W ");
 }
 
+TEST(page_rotator_resumes_after_manual_or_holds) {
+  PageRotator r;
+  PageTiming t;
+  t.manualReturnS = 20;
+  r.setTiming(t);
+  r.configure((1 << 0) | (1 << 1) | (1 << 4), 5);
+  CHECK(r.holdLeftS() == -1);
+  r.step(1, false, false);
+  PageId held = r.current();
+  CHECK(r.holdLeftS() == 20);
+  for (int i = 0; i < 15; ++i) CHECK(r.tick(1, false, E_NONE) == held);  // pausiert
+  CHECK(r.holdLeftS() == 5);
+  for (int i = 0; i < 30; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.holdLeftS() == -1);  // Automatik läuft wieder
+  PageId a = r.current();
+  for (int i = 0; i < 6; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() != a);  // blättert wieder
+  t.manualReturnS = 0;  // anhalten
+  r.setTiming(t);
+  r.step(1, false, false);
+  held = r.current();
+  for (int i = 0; i < 500; ++i) CHECK(r.tick(1, false, E_NONE) == held);
+  CHECK(r.holdLeftS() == -2);
+  r.resume();
+  CHECK(r.holdLeftS() == -1);
+  for (int i = 0; i < 6; ++i) r.tick(1, false, E_NONE);
+  CHECK(r.current() != held);
+}
+
 TEST(safe_mode_lcd_explains_itself) {
   UiContext c;
   c.message = E_SAFE;
@@ -899,7 +928,9 @@ TEST(settings_new_fields_roundtrip_and_clamp) {
   t.bright.lightLux = 2;  // kleiner als "aus": wird angehoben
   t.led.importOffW = 500;
   t.bright.wakeS = 1;
+  t.pageTiming.manualReturnS = 0;  // 0 = anhalten bleibt erhalten
   t.clampAll();
+  CHECK(t.pageTiming.manualReturnS == 0);
   CHECK(t.bright.lightLux >= t.bright.darkLux);
   CHECK(t.led.importOffW <= t.led.importOnW);
   CHECK(t.bright.wakeS == 5);
