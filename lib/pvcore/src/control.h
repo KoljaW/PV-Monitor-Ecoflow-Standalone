@@ -91,6 +91,8 @@ class RecoveryPolicy {
   int stage_ = 0;  // 0 normal, 1 angefordert, 2 neu verbunden, 3 neu angemeldet
   uint64_t lastActionMs_ = 0;
   uint64_t stageStartMs_ = 0;
+  uint64_t linkSinceMs_ = 0;  // seit wann WLAN da ist (längere Zeit ohne WLAN zählt nicht für den Neustart)
+  uint64_t downSinceMs_ = 0;
   uint32_t relogins_ = 0;
 };
 
@@ -118,6 +120,7 @@ class HealthGuard {
 
  private:
   uint64_t lowSince_ = 0, lastReset_ = 0;
+  uint64_t webFrom_ = 0, netFrom_ = 0;  // Alter zählt frühestens ab hier (Ende von Update bzw. Beginn der Verbindung)
   bool noted_ = false;  // höchstens eine Notiz je Start (Flash schonen)
   HealthCause cause_ = HealthCause::None;
 };

@@ -124,7 +124,8 @@ void start(uint32_t seconds, bool resume) {
     strcpy(g.trace.end, "nicht möglich: Datenbereich fehlt");
     return;
   }
-  if (!logTraceOn(kBuf)) {
+  // Nicht anfangen, wenn der Speicher schon knapp ist (Grenze etwas über E14)
+  if (ESP.getFreeHeap() < 26000 || !logTraceOn(kBuf)) {
     StateLock l;
     strcpy(g.trace.end, "nicht möglich: zu wenig Arbeitsspeicher");
     return;

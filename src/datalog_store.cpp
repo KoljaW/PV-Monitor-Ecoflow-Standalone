@@ -411,15 +411,9 @@ void traceDelete() {
   g_traceBytes = 0;
 }
 
-size_t traceSize() {
-  if (!g_ok) return 0;
-  Lock l;
-  File f = LittleFS.open(kTracePath, "r");
-  if (!f) return 0;
-  size_t n = f.size();
-  f.close();
-  return n;
-}
+// Gemerkte Größe: wird beim Start und bei jedem Schreiben gesetzt. Bis 0.9.21 wurde die Datei dafür geöffnet, während
+// der Aufzeichnung jede Sekunde (unnötige Speicher- und Flash-Zugriffe).
+size_t traceSize() { return g_ok ? g_traceBytes : 0; }
 
 size_t traceReadAt(size_t off, uint8_t* buf, size_t n) {
   if (!g_ok) return 0;

@@ -1,5 +1,7 @@
 #include "control.h"
 
+#include <algorithm>
+
 namespace pv {
 
 // ---------------------------------------------------------------- Taster
@@ -66,13 +68,24 @@ RecoveryAction RecoveryPolicy::step(const RecoveryInput& in) {
   if (!in.wifiUp || in.authLocked) {
     stage_ = 0;
     stageStartMs_ = in.nowMs;
+    if (in.authLocked) linkSinceMs_ = in.nowMs;
+    else if (!downSinceMs_) downSinceMs_ = in.nowMs;
     return RecoveryAction::None;
   }
+  if (downSinceMs_) {
+    // Kurze Trennungen (auch der WLAN-Neustart des Gesundheitswächters) setzen die 60 min nicht zurück
+    if (in.nowMs - downSinceMs_ >= 5 * 60000) linkSinceMs_ = in.nowMs;
+    downSinceMs_ = 0;
+  }
+  if (!linkSinceMs_) linkSinceMs_ = in.nowMs;
 
   // Letzte Rettung (S6): WLAN da, aber seit langem kein einziger erfolgreicher
   // TLS-Aufbau/Login und auch das Heimnetz antwortet nicht -> Netzwerk-Stack hängt
   // vermutlich. Nie wegen "Akku offline", nie wenn nur das Internet fehlt.
-  uint64_t transportAge = in.lastTransportOkMs ? in.nowMs - in.lastTransportOkMs : in.nowMs;
+  // Gezählt frühestens ab WLAN-Verbindung bzw. Beginn der Überwachung: sonst Neustart direkt nach jedem
+  // Router-Ausfall über 60 min, z. B. nächtlicher WLAN-Abschaltung (bis 0.9.21)
+  uint64_t okRef = in.lastTransportOkMs > linkSinceMs_ ? in.lastTransportOkMs : linkSinceMs_;
+  uint64_t transportAge = in.nowMs > okRef ? in.nowMs - okRef : 0;
   if (!in.deviceReportedOffline && !in.localNetOk && transportAge >= t_.rebootMs && in.nowMs >= t_.minUptimeForRebootMs)
     return RecoveryAction::Reboot;
 
@@ -116,13 +129,18 @@ RecoveryAction RecoveryPolicy::step(const RecoveryInput& in) {
 HealthAction HealthGuard::step(const HealthInput& in) {
   if (in.busy) {
     lowSince_ = 0;
+    webFrom_ = netFrom_ = in.nowMs;
     cause_ = HealthCause::None;
     return HealthAction::None;
   }
+  if (!in.netExpected || !netFrom_) netFrom_ = in.nowMs;
   if (in.freeHeap >= kLowHeap) lowSince_ = 0;  // nur dauerhafter Mangel zählt, kurze Spitzen sind normal
   else if (!lowSince_) lowSince_ = in.nowMs;
   uint64_t low = lowSince_ ? in.nowMs - lowSince_ : 0;
-  uint64_t web = in.webAgeMs, net = in.netExpected ? in.netAgeMs : 0;
+  // Während Update, Einrichtung oder WLAN-Ausfall gealterte Zeitstempel nicht mitzählen: sonst würde z. B. eine
+  // gerade zurückgekehrte Verbindung sofort wieder getrennt (bis 0.9.21)
+  uint64_t web = std::min(in.webAgeMs, in.nowMs - webFrom_);
+  uint64_t net = in.netExpected ? std::min(in.netAgeMs, in.nowMs - netFrom_) : 0;
 
   constexpr uint64_t kMin = 60000;
   cause_ = low >= kMin ? HealthCause::Memory : web >= kMin ? HealthCause::Web

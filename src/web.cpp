@@ -117,6 +117,10 @@ void sendJsonChunked(int code, JsonDocument& doc);
 // Kleine Antworten am Stück; große (z. B. /api/status) stückweise über einen 1,4-KB-Puffer, damit nie
 // die ganze Antwort als Zeichenkette im Arbeitsspeicher liegt (Speicher für TLS frei halten)
 void sendJson(int code, JsonDocument& doc) {
+  if (doc.overflowed()) {  // Speicher reichte nicht für alle Felder: ehrlich ablehnen statt halbe Werte zeigen
+    static const char kNoMem[] = "{\"ok\":false,\"message\":\"Gerät ist beschäftigt (zu wenig freier Speicher)\"}";
+    return sendRaw(503, "application/json", kNoMem, sizeof kNoMem - 1);
+  }
   if (measureJson(doc) > 1200) return sendJsonChunked(code, doc);
   std::string out;
   serializeJson(doc, out);
@@ -141,6 +145,7 @@ bool readBody(std::string& out, size_t maxLen) {
     int r = httpd_req_recv(R, &out[got], len - got);
     if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
     if (r <= 0) return false;
+    g.hbWeb = nowMs();
     got += r;
   }
   return true;
@@ -678,6 +683,7 @@ void handleStatus() {
   JsonDocument d;
   uint64_t now = nowMs();
   const char* lastErr = lastErrorCached();
+  int txPower = static_cast<int>(WiFi.getTxPower());  // Treiberabfrage nicht unter der Zustandssperre
   StateLock l;
   JsonObject v = d["values"].to<JsonObject>();
   const pv::Model& m = g.model;
@@ -747,7 +753,7 @@ void handleStatus() {
   w["ip"] = g.ip;
   w["rssi"] = g.rssi;
   w["rssiAvg"] = lroundf(g.rssiAvg);
-  w["txQdBm"] = static_cast<int>(WiFi.getTxPower());
+  w["txQdBm"] = txPower;
   w["ap"] = g.apActive;
   w["apSsid"] = g.apSsid;
   JsonArray errs = d["errors"].to<JsonArray>();
@@ -1093,6 +1099,7 @@ void handleArchiveRestore() {
       break;
     }
     left -= r;
+    g.hbWeb = nowMs();
     ok = imp.feed(reinterpret_cast<uint8_t*>(buf), r);
   }
   if (left) closeAfter = true;
@@ -1575,6 +1582,7 @@ void handleUpdate() {
       break;
     }
     timeouts = 0;
+    g.hbWeb = nowMs();
     if (Update.write(buf, r) != static_cast<size_t>(r)) {
       err = "Schreibfehler";
       break;
@@ -1656,14 +1664,14 @@ void webHashPassword(const char* pass, const char* salt, char out[65]) {
 }
 
 void webHeartbeat() {
-  if (!srv) return;
+  if (!srv) return webBegin();  // Start war nicht möglich (Speicher): alle 10 s erneut versuchen
   // Läuft in der Server-Aufgabe, über denselben Weg wie jede Anfrage: hängt sie oder fehlt lwIP der Speicher, bleibt
   // das Lebenszeichen aus. Belegt keine Verbindung.
   httpd_queue_work(srv, [](void*) { g.hbWeb = nowMs(); }, nullptr);
 }
 
 void webBegin() {
-  job.m = xSemaphoreCreateMutex();
+  if (!job.m) job.m = xSemaphoreCreateMutex();
   // Hilfsaufgabe "webjob" entsteht erst mit einem Auftrag (jobLaunch)
 
   httpd_config_t c = HTTPD_DEFAULT_CONFIG();

@@ -71,6 +71,10 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - WLAN-Zustand nur über `linkUp()` (`net.cpp`) bzw. `g.staConnected`, nie `WiFi.status()` allein: bleibt bei
   Trennungsgrund 2 auf „verbunden“ (Hänger bis 0.9.20).
+- WLAN-Treiberabfragen (`WiFi.RSSI()`, `getTxPower()` …) nie unter `StateLock`. WLAN-Puffer sind über
+  `__wrap_esp_wifi_init` (`net.cpp`, `platformio.ini`) auf 16/16 begrenzt; nach Bibliothekswechsel prüfen, ob es greift.
+- Überwachungen zählen das Alter erst ab Beginn der Verbindung bzw. Ende von Update/Einrichtung (ab 0.9.22). Lange
+  Web-Handler setzen je Stück `g.hbWeb = nowMs()`.
 - Gesundheitswächter (ab 0.9.20, `pv::HealthGuard`, `healthTick`): Speicher, Webserver-Lebenszeichen (`g.hbWeb`),
   Datenverkehr. Web-Handler dürfen die Server-Aufgabe nie über 2 min belegen (Ausnahme Update), sonst greift er.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).

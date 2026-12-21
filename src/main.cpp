@@ -335,7 +335,7 @@ static void healthTick() {
     rssi = g.rssi;
   }
   in.busy = in.busy || Update.isRunning();
-  if (g.wifiResetFailed) restartNow("WLAN ließ sich nicht neu starten");
+  if (g.wifiResetFailed && !Update.isRunning()) restartNow("WLAN ließ sich nicht neu starten");
   pv::HealthAction a = guard.step(in);
   if (a == pv::HealthAction::None) return;
   // Ein Bericht, der die Ursache zeigt; überlebt als „Letzte Störung“ auch das Ziehen des Steckers
@@ -350,8 +350,10 @@ static void healthTick() {
            static_cast<unsigned long>(efAge / 1000), rssi, g.trace.active ? "; Fernhilfe an" : "");
   if (a == pv::HealthAction::Reboot) restartNow(why);
   LOGW("sys", "%s", why);
-  if (a == pv::HealthAction::Note) saveStampedError(why);
-  else g.reqWifiReset = true;
+  if (a == pv::HealthAction::Note) {
+    // Einen frischen Absturzbericht nicht mit einer Netzmeldung kurz nach dem Start überschreiben
+    if (!diag::lastCrash()[0] || now > 3600 * 1000ULL) saveStampedError(why);
+  } else g.reqWifiReset = true;
 }
 
 // ------------------------------------------------------------ UI-Aufgabe
@@ -827,9 +829,13 @@ static void uiTask(void*) {
     // --- Überwachung der anderen Aufgaben (S3/S6)
     if (now - lastHeapLog >= 3600 * 1000ULL) {
       lastHeapLog = now;
-      StateLock l;
+      uint32_t minFree;
+      {
+        StateLock l;
+        minFree = g.minFreeHeap;
+      }
       LOGI("sys", "Laufzeit %llu h, freier Speicher %u (min %u, Block %u)", static_cast<unsigned long long>(now / 3600000),
-           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(g.minFreeHeap),
+           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(minFree),
            static_cast<unsigned>(ESP.getMaxAllocHeap()));
       logStacks();
     }

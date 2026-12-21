@@ -97,6 +97,9 @@ class AppSource : public EcoflowSource {
     }
     if (!wifiUp()) {
       if (mqtt_.connected()) mqtt_.disconnect();
+      pv::RecoveryInput off;  // Zeit ohne WLAN nicht als „Netzwerk hängt“ zählen
+      off.nowMs = nowMs();
+      policy_.step(off);
       vTaskDelay(pdMS_TO_TICKS(500));
       return;
     }
@@ -443,6 +446,7 @@ class AppSource : public EcoflowSource {
     }
     in.nowMs = now;
     in.wifiUp = true;
+    in.authLocked = !g_auth.mayTry(now);  // falsches Passwort heilt kein Neustart
     in.connected = mqtt_.connected();
     in.localNetOk = localOk;
     // Verbindung als Transport-Erfolg werten, solange MQTT steht
@@ -468,10 +472,10 @@ class AppSource : public EcoflowSource {
         nextLoginMs_ = 0;
         break;
       case pv::RecoveryAction::Reboot: {
+        LOGE("ecoflw", "Netzwerk hängt seit 60 min: Neustart angefordert");
         StateLock l;
         g.rebootWhy = "60 min keine Netzverbindung (weder EcoFlow noch Shelly)";
         g.reqReboot = true;
-        LOGE("ecoflw", "Netzwerk hängt seit 60 min: Neustart angefordert");
         break;
       }
       default: break;

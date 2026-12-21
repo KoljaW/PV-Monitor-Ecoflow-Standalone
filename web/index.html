@@ -718,10 +718,11 @@ function go(v){
 }
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 // Statusabfrage: die nächste erst, wenn die vorige fertig ist (kein Anfragestau), Pause im Hintergrund
-let pollT=null,pollMs=3000,inflight=false,fails=0;
+let pollT=null,pollMs=3000,pollN=0,inflight=false,fails=0;
 function startPoll(ms){stopPoll();pollMs=ms;pollLoop()}
-function stopPoll(){clearTimeout(pollT);pollT=null}
-async function pollLoop(){pollT=null;if(!document.hidden)await refresh();if(view==='ov'||view==='diag'||view==='set')pollT=setTimeout(pollLoop,document.hidden?5000:pollMs)}
+// pollN: eine Schleife, deren Abfrage beim Seitenwechsel noch lief, endet danach (sonst liefen mehrere nebeneinander)
+function stopPoll(){pollN++;clearTimeout(pollT);pollT=null}
+async function pollLoop(){const n=pollN;pollT=null;if(!document.hidden)await refresh();if(n===pollN&&(view==='ov'||view==='diag'||view==='set'))pollT=setTimeout(pollLoop,document.hidden?5000:pollMs)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pollT){stopPoll();pollLoop()}});
 // Verbindungs-LED: Zustand der Live-Daten (Statusabfrage) in der Titelleiste
 let lastOk=0;
@@ -995,7 +996,7 @@ function wizShow(n){wizStep=n;for(let i=1;i<=5;i++)$('#w'+i).classList.toggle('h
 async function startWizard(s){setNav(false);show('wiz');
   $('#efform').innerHTML=efFormHtml('e1');efFormBind('e1');$('#shform').innerHTML=shFormHtml('s1');shFormBind('s1');$('#dispform').innerHTML=dispFormHtml('d1');dispFormBind('d1');
   if(!CFG.wifi.ssid||(s.setup&&s.apActive&&!ST?.wifi?.connected))wizShow(1);else if(s.needPassword)wizShow(2);else wizShow(3);scan()}
-async function scan(){$('#nets').textContent='Suche läuft …';for(let i=0;i<15;i++){try{const r=await fetch('/api/wifi/scan',{credentials:'same-origin'}).then(r=>r.json());
+async function scan(){$('#nets').textContent='Suche läuft …';for(let i=0;i<15;i++){try{const r=await api('/api/wifi/scan');
   if(r.networks){r.networks.sort((a,b)=>b.rssi-a.rssi);$('#nets').innerHTML=r.networks.map(n=>`<div class="net" data-s="${esc(n.ssid)}"><span>${esc(n.ssid)}</span><span>${n.rssi>-60?'▮▮▮▮':n.rssi>-70?'▮▮▮▯':n.rssi>-80?'▮▮▯▯':'▮▯▯▯'} ${n.secure?'🔒':''}</span></div>`).join('')||'Keine Netze gefunden.';
   $$('#nets .net').forEach(e=>e.onclick=()=>{$('#wssid').value=e.dataset.s;$('#wpass').focus()});return}}catch(e){}await new Promise(r=>setTimeout(r,1000))}$('#nets').textContent='Suche fehlgeschlagen.'}
 $('#wscan').onclick=scan;

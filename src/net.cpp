@@ -15,6 +15,20 @@
 #include "logger.h"
 #include "web.h"
 
+// WLAN-Puffer begrenzen (per Linker um den Aufruf in der Arduino-Bibliothek gelegt, siehe platformio.ini): erlaubt sind
+// dort je 32 Pakete zu ca. 1,6 KB, zusammen ca. 100 KB bei nur ca. 45 KB freiem Speicher. Staut sich das WLAN, wäre der
+// ganze Speicher weg. 16/16 ist eine von Espressif dokumentierte Stufe (ESP-IDF, api-guides/wifi, ESP32-C3).
+extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t* c);
+extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* c) {
+  wifi_init_config_t s = *c;
+  if (s.dynamic_rx_buf_num > 16) s.dynamic_rx_buf_num = 16;
+  if (s.dynamic_tx_buf_num > 16) s.dynamic_tx_buf_num = 16;
+  esp_err_t e = __real_esp_wifi_init(&s);
+  if (e == ESP_OK) return e;
+  LOGW("wifi", "WLAN-Start mit kleinen Puffern nicht möglich (%s), nehme Standard", esp_err_to_name(e));
+  return __real_esp_wifi_init(c);
+}
+
 namespace {
 
 DNSServer dns;
@@ -64,8 +78,10 @@ void openAp(const char* why) {
   dns.start(53, "*", kApIp);
   apUp = true;
   apOpenedMs = nowMs();
-  StateLock l;
-  g.apActive = true;
+  {
+    StateLock l;
+    g.apActive = true;
+  }
   LOGI("wifi", "Hotspot %s geöffnet (%s)", ssid, why);
 }
 
@@ -75,9 +91,11 @@ void closeAp() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   apUp = false;
-  StateLock l;
-  g.apActive = false;
-  g.setupMode = false;
+  {
+    StateLock l;
+    g.apActive = false;
+    g.setupMode = false;
+  }
   LOGI("wifi", "Hotspot geschlossen");
 }
 
@@ -188,20 +206,29 @@ void netLoop() {
       applyTxPower(cfg.wifiTxQdBm);
       lastBeginMs = now;
       nextBeginDelay = wifiBackoff.next((esp_random() & 0xFFFF) / 65536.0f);
+      connected = false;  // auch beim Wechsel aus einem bestehenden WLAN: erst der nächste Durchlauf prüft neu
     }
     if (!connected && !staLostMs) staLostMs = now;
     // Nach 5 min ohne WLAN zusätzlich Hotspot (z. B. Routertausch)
     if (staLostMs && now - staLostMs > 5 * 60 * 1000UL && !apUp) openAp("WLAN seit 5 min weg");
   }
 
+  // Treiberabfragen ohne Zustandssperre: antwortet der WLAN-Treiber nicht, dürfen Anzeige und Webserver nicht mitwarten
+  char ip[sizeof g.ip] = "";
+  int rssi = 0;
+  if (connected) {
+    snprintf(ip, sizeof ip, "%s", WiFi.localIP().toString().c_str());
+    rssi = WiFi.RSSI();
+  }
   diag::mark(diag::kNet, "Zustand (Sperre)");
+  bool was;
   {
     StateLock l;
-    bool was = g.staConnected;
+    was = g.staConnected;
     g.staConnected = connected;
     if (connected) {
-      strncpy(g.ip, WiFi.localIP().toString().c_str(), sizeof g.ip - 1);
-      g.rssi = WiFi.RSSI();
+      memcpy(g.ip, ip, sizeof g.ip);
+      g.rssi = rssi;
       // gleitender Mittelwert (~30 s), die Einzelwerte springen um mehrere dB
       g.rssiAvg = g.rssiAvg == 0 ? g.rssi : g.rssiAvg * 0.97f + g.rssi * 0.03f;
       g.wifiLostSinceMs = 0;
@@ -211,9 +238,9 @@ void netLoop() {
       g.rssiAvg = 0;
       if (!g.wifiLostSinceMs && configured) g.wifiLostSinceMs = now ? now : 1;
     }
-    if (connected && !was) LOGI("wifi", "Verbunden mit %s, IP %s, %d dBm", cfg.wifiSsid, g.ip, g.rssi);
-    if (!connected && was) LOGW("wifi", "WLAN-Verbindung verloren");
   }
+  if (connected && !was) LOGI("wifi", "Verbunden mit %s, IP %s, %d dBm", cfg.wifiSsid, ip, rssi);
+  if (!connected && was) LOGW("wifi", "WLAN-Verbindung verloren");
 
   if (cfg.wifiTxQdBm != txApplied) applyTxPower(cfg.wifiTxQdBm);  // geändert im Webinterface
   if (connected) {

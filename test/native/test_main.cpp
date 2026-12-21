@@ -1187,9 +1187,62 @@ TEST(health_web_hang_and_first_hour) {
   in.busy = true;  // Update läuft
   in.nowMs = 2 * 3600000;
   CHECK(h.step(in) == HealthAction::None);
-  in.busy = false;
+  in.busy = false;  // direkt nach dem Update: altes Lebenszeichen zählt nicht (Antwort wird gerade gesendet)
+  CHECK(h.step(in) == HealthAction::None);
+  in.nowMs += 4 * 60000;
+  in.webAgeMs += 4 * 60000;
   CHECK(h.step(in) == HealthAction::Reboot);
   CHECK(h.cause() == HealthCause::Web);
+}
+
+TEST(health_no_reset_right_after_router_outage) {
+  HealthGuard h;
+  HealthInput in;
+  in.nowMs = 7200000;
+  in.netAgeMs = 3600000;  // Router war 1 h aus
+  in.netExpected = false;
+  CHECK(h.step(in) == HealthAction::None);
+  in.netExpected = true;  // WLAN gerade zurück: Shelly und EcoFlow brauchen noch ein paar Sekunden
+  for (int s = 1; s <= 119; ++s) {
+    in.nowMs += 1000;
+    in.netAgeMs += 1000;
+    CHECK(h.step(in) == HealthAction::None);
+  }
+  in.nowMs += 2000;  // kommt danach wirklich nichts, greift der Wächter
+  in.netAgeMs += 2000;
+  CHECK(h.step(in) == HealthAction::Note);
+}
+
+TEST(recovery_no_reboot_right_after_router_outage) {
+  // Bis 0.9.21: nach über 60 min ohne WLAN (z. B. Nachtabschaltung) sofort Neustart beim Wiederverbinden
+  RecoveryPolicy p;
+  RecoveryInput in;
+  in.lastTransportOkMs = 5000000;
+  in.nowMs = 5000000;
+  in.wifiUp = false;
+  p.step(in);
+  in.nowMs = 5000000 + 8 * 3600000ULL;
+  p.step(in);
+  in.wifiUp = true;
+  in.nowMs += 1000;
+  CHECK(p.step(in) == RecoveryAction::None);
+  in.nowMs += 3601000;  // eine Stunde mit WLAN, aber ohne jeden Erfolg
+  CHECK(p.step(in) == RecoveryAction::Reboot);
+  // kurze Trennungen alle 30 min (WLAN-Neustart des Wächters) verhindern den Neustart nicht
+  RecoveryPolicy k;
+  RecoveryAction last = RecoveryAction::None;
+  int afterMin = -1;
+  for (int m = 0; m < 90 && afterMin < 0; ++m) {
+    in.nowMs += 60000;
+    in.wifiUp = m % 30 != 29;
+    last = k.step(in);
+    if (last == RecoveryAction::Reboot) afterMin = m;
+  }
+  CHECK(afterMin == 60);
+  in.wifiUp = true;
+  RecoveryPolicy q;  // falsches Passwort: nie Neustart
+  in.authLocked = true;
+  CHECK(q.step(in) == RecoveryAction::None);
 }
 
 TEST(health_network_dead_resets_wifi_never_reboots) {
@@ -1226,6 +1279,8 @@ TEST(recovery_reboot_only_as_last_resort_s6) {
   in.deviceReportedOffline = true;  // Akku offline -> nie Neustart
   CHECK(p.step(in) != RecoveryAction::Reboot);
   in.deviceReportedOffline = false;
+  CHECK(p.step(in) != RecoveryAction::Reboot);  // Überwachung hat gerade erst begonnen
+  in.nowMs += 3600 * 1000ULL;
   CHECK(p.step(in) == RecoveryAction::Reboot);
   in.nowMs = 3000 * 1000ULL;  // < 1 h Laufzeit -> nein
   in.lastTransportOkMs = 0;
