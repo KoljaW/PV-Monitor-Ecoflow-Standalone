@@ -327,7 +327,9 @@ static void healthTick() {
     in.netExpected = g.staConnected && !g.sim.active && !g.safeMode && g.cfg.shellyEnabled && g.cfg.shellyHost[0] &&
                      g.cfg.efMode != pv::EcoflowMode::Off;
     in.netAgeMs = ageMs(now, ok);
-    in.busy = g.apActive;
+    // Zugang abgelehnt heißt: Netz geht, nur das Passwort stimmt nicht
+    if (g.shelly.state == SrcState::AuthError || g.ef.state == SrcState::AuthError) in.netExpected = false;
+    in.busy = g.setupMode;  // bewusste Einrichtung; ein wegen WLAN-Ausfall offener Hotspot zählt nicht
     fails = g.shellyFails;
     efAge = g.ef.lastDataMs ? ageMs(now, g.ef.lastDataMs) : now;
     rssi = g.rssi;
@@ -846,7 +848,7 @@ static void uiTask(void*) {
       delay(1500);
       esp_restart();
     }
-    if (reboot) restartNow("auf Anforderung");
+    if (reboot) restartNow(g.rebootWhy ? g.rebootWhy : "auf Anforderung");
     // Abgesicherter Modus: nach der Wartezeit selbst normal neu starten (Gerät heilt sich, wenn die
     // Ursache vorbei ist, z. B. ein vorübergehender Server- oder Netzfehler)
     if (g.safeMode && now > static_cast<uint64_t>(safeRetryMinutes()) * 60000ULL) {

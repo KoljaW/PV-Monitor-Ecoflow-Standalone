@@ -69,6 +69,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Jeder gewollte Neustart sichert vorher Tageswerte und Kurve (`saveEnergy`, `flushCurve`). Der tägliche Neustart
   (ab 0.9.18) trägt keine „Letzte Störung“ ein, sondern setzt den RTC-Merker für „Täglicher Neustart (geplant)“.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
+- WLAN-Zustand nur über `linkUp()` (`net.cpp`) bzw. `g.staConnected`, nie `WiFi.status()` allein: bleibt bei
+  Trennungsgrund 2 auf „verbunden“ (Hänger bis 0.9.20).
 - Gesundheitswächter (ab 0.9.20, `pv::HealthGuard`, `healthTick`): Speicher, Webserver-Lebenszeichen (`g.hbWeb`),
   Datenverkehr. Web-Handler dürfen die Server-Aufgabe nie über 2 min belegen (Ausnahme Update), sonst greift er.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).

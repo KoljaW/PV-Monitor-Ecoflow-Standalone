@@ -192,6 +192,7 @@ class Chunk {
  private:
   void flush() {
     if (n_ && ok_) ok_ = httpd_resp_send_chunk(R, buf_, n_) == ESP_OK;
+    g.hbWeb = nowMs();  // langer Download: der Server arbeitet, er hängt nicht
     n_ = 0;
   }
   char buf_[1400];
@@ -1630,6 +1631,7 @@ void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
 #define H(fn)                          \
   [](httpd_req_t* r) -> esp_err_t {    \
     Scope sc(r);                       \
+    g.hbWeb = nowMs();                 \
     diag::mark(diag::kWeb, r->uri);    \
     uint32_t t0_ = millis();           \
     try {                              \
@@ -1637,6 +1639,7 @@ void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
     } catch (...) {                    \
       webOutOfMemory(r);               \
     }                                  \
+    g.hbWeb = nowMs();                 \
     webTrace(r, millis() - t0_);       \
     diag::mark(diag::kWeb, "frei");    \
     return closeAfter ? ESP_FAIL : ESP_OK; \

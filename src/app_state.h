@@ -120,6 +120,7 @@ struct AppState {
   // Anforderungen zwischen den Aufgaben
   volatile bool reqOpenAp = false;
   volatile bool reqReboot = false;
+  const char* rebootWhy = nullptr;  // fester Text, wenn das Gerät selbst den Neustart anfordert
   volatile bool reqFactory = false;
   volatile bool reqEfReconnect = false;
   volatile bool reqShellyReconnect = false;

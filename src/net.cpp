@@ -23,6 +23,14 @@ uint64_t apOpenedMs = 0, lastBeginMs = 0, staLostMs = 0;
 pv::Backoff wifiBackoff(5000, 60000);
 uint32_t nextBeginDelay = 0;
 char curSsid[33] = "";
+uint64_t lastResetMs = 0;
+volatile uint8_t dropReason = 0;    // letzter Trennungsgrund (wifi_err_reason_t), vom WLAN-Ereignis gesetzt
+volatile uint32_t dropCount = 0;
+
+// Echter Verbindungszustand. WiFi.status() allein reicht nicht: Trennt der Router mit Grund 2 („Anmeldung abgelaufen“),
+// ändert Arduino (STA.cpp, _onStaArduinoEvent) den Status nicht – er bleibt „verbunden“, obwohl nichts mehr geht. Bis
+// 0.9.20 wurde deshalb nie neu verbunden: Webinterface tot, Shelly E05, Anzeige läuft weiter.
+bool linkUp() { return WiFi.status() == WL_CONNECTED && WiFi.STA.connected() && WiFi.STA.hasIP(); }
 const IPAddress kApIp(192, 168, 4, 1);
 
 void makeApCredentials() {
@@ -93,7 +101,7 @@ static void applyTxPower(uint8_t q) {
 // Webserver bleiben bestehen, die Verbindung baut netLoop() danach neu auf.
 static void resetWifi() {
   diag::mark(diag::kNet, "WLAN-Neustart");
-  LOGW("wifi", "WLAN wird neu gestartet (Gesundheitswächter)");
+  LOGW("wifi", "WLAN-Treiber wird neu gestartet");
   WiFi.disconnect(false, false, 1000);
   esp_wifi_stop();
   vTaskDelay(pdMS_TO_TICKS(200));
@@ -129,14 +137,35 @@ void netLoop() {
       wifiBackoff.reset();
     }
   }
-  if (g.reqWifiReset) {
-    g.reqWifiReset = false;
-    if (!apUp) resetWifi();
-  }
   uint64_t now = nowMs();
+  // WLAN-Treiber neu starten: auf Wunsch des Gesundheitswächters oder nach 10 min ohne WLAN (alle 30 min). Ein nur
+  // wegen des Ausfalls geöffneter Hotspot wird dafür kurz geschlossen, außer jemand benutzt ihn gerade.
+  bool lostLong = staLostMs && now - staLostMs > 10 * 60 * 1000UL && now - lastResetMs > 30 * 60 * 1000UL;
+  if (g.reqWifiReset || lostLong) {
+    g.reqWifiReset = false;
+    if (!setupMode && cfg.wifiSsid[0] && (!apUp || WiFi.softAPgetStationNum() == 0)) {
+      closeAp();
+      resetWifi();
+      lastResetMs = now = nowMs();
+    }
+  }
   bool configured = cfg.wifiSsid[0] != 0;
   diag::mark(diag::kNet, "WLAN-Status");
-  bool connected = WiFi.status() == WL_CONNECTED;
+  bool connected = linkUp();
+  {
+    static uint32_t seenDrops = 0;
+    uint32_t d = dropCount;
+    if (d != seenDrops) {
+      // Eigene Versuche während eines Ausfalls (z. B. Router aus) nicht jedes Mal melden
+      static uint64_t lastLog = 0;
+      if (g.staConnected || !lastLog || now - lastLog > 10 * 60 * 1000UL) {
+        lastLog = now;
+        LOGW("wifi", "WLAN getrennt, Grund %u%s", static_cast<unsigned>(dropReason),
+             WiFi.status() == WL_CONNECTED && !connected ? " (Status blieb auf verbunden)" : "");
+      }
+      seenDrops = d;
+    }
+  }
 
   if (wantAp) {
     StateLock l;
@@ -147,7 +176,9 @@ void netLoop() {
   if (!configured || setupMode) openAp(configured ? "Taster" : "Ersteinrichtung");
 
   // STA verbinden / endlos neu versuchen mit wachsenden Pausen
-  if (configured && !connected) {
+  // Neue Zugangsdaten (curSsid geleert) auch dann übernehmen, wenn das alte WLAN noch verbunden ist
+  bool rejoin = connected && configured && strcmp(curSsid, cfg.wifiSsid) != 0;
+  if (configured && (!connected || rejoin)) {
     if (strcmp(curSsid, cfg.wifiSsid) != 0 || now - lastBeginMs >= nextBeginDelay) {
       strcpy(curSsid, cfg.wifiSsid);
       diag::mark(diag::kNet, "WLAN verbinden");
@@ -158,9 +189,9 @@ void netLoop() {
       lastBeginMs = now;
       nextBeginDelay = wifiBackoff.next((esp_random() & 0xFFFF) / 65536.0f);
     }
-    if (!staLostMs) staLostMs = now;
+    if (!connected && !staLostMs) staLostMs = now;
     // Nach 5 min ohne WLAN zusätzlich Hotspot (z. B. Routertausch)
-    if (now - staLostMs > 5 * 60 * 1000UL && !apUp) openAp("WLAN seit 5 min weg");
+    if (staLostMs && now - staLostMs > 5 * 60 * 1000UL && !apUp) openAp("WLAN seit 5 min weg");
   }
 
   diag::mark(diag::kNet, "Zustand (Sperre)");
@@ -215,6 +246,10 @@ void netLoop() {
 void netTask(void*) {
   WiFi.persistent(false);  // Zugangsdaten liegen verschlüsselt in unserem Speicher, nicht im WLAN-NVS
   WiFi.setAutoReconnect(false);
+  WiFi.onEvent([](arduino_event_t* e) {
+    dropReason = e->event_info.wifi_sta_disconnected.reason;
+    dropCount = dropCount + 1;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // stabilere Verbindung, Webinterface reagiert schneller
   webBegin();

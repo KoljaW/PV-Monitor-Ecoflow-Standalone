@@ -469,6 +469,7 @@ class AppSource : public EcoflowSource {
         break;
       case pv::RecoveryAction::Reboot: {
         StateLock l;
+        g.rebootWhy = "60 min keine Netzverbindung (weder EcoFlow noch Shelly)";
         g.reqReboot = true;
         LOGE("ecoflw", "Netzwerk hängt seit 60 min: Neustart angefordert");
         break;
