@@ -6,6 +6,7 @@
 #include <WiFi.h>
 #include <esp_random.h>
 #include <esp_sntp.h>
+#include <esp_wifi.h>
 #include <esp_task_wdt.h>
 
 #include "app_state.h"
@@ -88,6 +89,28 @@ static void applyTxPower(uint8_t q) {
   }
 }
 
+// WLAN-Treiber stoppen und starten (Gesundheitswächter). Gibt festhängende Puffer frei; die Netzschnittstelle und der
+// Webserver bleiben bestehen, die Verbindung baut netLoop() danach neu auf.
+static void resetWifi() {
+  diag::mark(diag::kNet, "WLAN-Neustart");
+  LOGW("wifi", "WLAN wird neu gestartet (Gesundheitswächter)");
+  WiFi.disconnect(false, false, 1000);
+  esp_wifi_stop();
+  vTaskDelay(pdMS_TO_TICKS(200));
+  esp_err_t e = esp_wifi_start();
+  if (e != ESP_OK) {
+    LOGE("wifi", "WLAN startet nicht wieder (%s)", esp_err_to_name(e));
+    g.wifiResetFailed = true;
+    return;
+  }
+  vTaskDelay(pdMS_TO_TICKS(200));
+  WiFi.setSleep(false);
+  curSsid[0] = 0;  // sofort neu verbinden
+  lastBeginMs = 0;
+  nextBeginDelay = 0;
+  wifiBackoff.reset();
+}
+
 void netLoop() {
   static pv::Settings cfg;  // 1 KB nicht auf dem Stapel (nur diese Aufgabe)
   diag::mark(diag::kNet, "Einstellungen (Sperre)");
@@ -105,6 +128,10 @@ void netLoop() {
       nextBeginDelay = 0;
       wifiBackoff.reset();
     }
+  }
+  if (g.reqWifiReset) {
+    g.reqWifiReset = false;
+    if (!apUp) resetWifi();
   }
   uint64_t now = nowMs();
   bool configured = cfg.wifiSsid[0] != 0;
@@ -191,7 +218,7 @@ void netTask(void*) {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // stabilere Verbindung, Webinterface reagiert schneller
   webBegin();
-  uint64_t lastNet = 0;
+  uint64_t lastNet = 0, lastWeb = 0;
   for (;;) {
     g.hbNet = nowMs();
     uint64_t now = nowMs();
@@ -202,6 +229,11 @@ void netTask(void*) {
       } catch (...) {  // Speichermangel: nächster Durchlauf in 0,5 s, kein Absturz
         LOGW("wifi", "Zu wenig Speicher im WLAN-Ablauf (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
       }
+    }
+    if (now - lastWeb >= 10000) {
+      lastWeb = now;
+      diag::mark(diag::kNet, "Webserver-Lebenszeichen");
+      webHeartbeat();
     }
     if (apUp) {
       diag::mark(diag::kNet, "Hotspot-DNS");

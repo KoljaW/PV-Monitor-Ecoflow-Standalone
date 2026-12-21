@@ -124,6 +124,8 @@ struct AppState {
   volatile bool reqEfReconnect = false;
   volatile bool reqShellyReconnect = false;
   volatile bool reqWifiReconnect = false;
+  volatile bool reqWifiReset = false;      // Gesundheitswächter: WLAN-Treiber stoppen und neu starten
+  volatile bool wifiResetFailed = false;   // ... ging nicht -> Gerät neu starten
   volatile bool reqSaveEnergy = false;
   volatile int8_t webPageCmd = 0;  // Blättern aus dem Webinterface: +1 / -1, 2 = Automatik fortsetzen
   int16_t lcdHold = -1;            // Pause nach manuellem Blättern (PageRotator::holdLeftS)
@@ -145,6 +147,7 @@ struct AppState {
 
   // Lebenszeichen (für Überwachung)
   volatile uint64_t hbUi = 0, hbNet = 0, hbEf = 0, hbShelly = 0;
+  volatile uint64_t hbWeb = 0;  // 0 = Webserver läuft nicht (nicht überwacht)
 };
 
 extern AppState g;

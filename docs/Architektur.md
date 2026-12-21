@@ -25,7 +25,7 @@ Arduino aus und wird mit `test/native/run_tests.sh` am PC geprüft.
 
 | Aufgabe | Prio | Takt | Inhalt |
 |---|---|---|---|
-| ui | 3 | 25 Hz / 1 Hz | (Stapel 7 KB, ab 0.9.11) Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen, Hardware-Watchdog 30 s |
+| ui | 3 | 25 Hz / 1 Hz | (Stapel 7 KB, ab 0.9.11) Taster, Helligkeit (10 Hz), Berechnung + LCD (1 Hz), Tageswerte, Überwachung der anderen und Gesundheitswächter (`healthTick`, ab 0.9.20), Hardware-Watchdog 30 s |
 | net | 2 | 100 Hz | (Stapel 8 KB) WLAN-Zustandsautomat, Hotspot + DNS (Captive Portal), mDNS, NTP; startet den Webserver |
 | httpd | 2 | bei Anfrage | Webserver (`esp_http_server` aus dem ESP-IDF): (Stapel 7 KB) bis 4 Verbindungen gleichzeitig, Keep-Alive, älteste wird bei Bedarf geschlossen, Zeitlimits 5 s |
 | webjob | 1 | bei Auftrag | entsteht nur für einen Auftrag und beendet sich danach (ab 0.9.9); langsame Web-Aufträge (Shelly suchen/testen), damit keine Anfrage andere blockiert; die Seite fragt nach dem Ergebnis |

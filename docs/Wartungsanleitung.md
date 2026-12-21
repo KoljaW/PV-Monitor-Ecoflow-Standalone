@@ -48,7 +48,7 @@ unter „Alle Fehlercodes anzeigen“).
 | E11 | Bitte einrichten | Kein WLAN eingerichtet | Hotspot `PV-Monitor-XXXX` (Passwort steht auf dem LCD) → Einrichtung. |
 | E12 | Nebengerät gewählt: Seriennummer des Hauptgeräts nehmen | Seriennummer gehört zu einem Nebengerät (`distributedDeviceStatus = 2`) | Bei mehreren Geräten im EcoFlow-System die SN des **Hauptgeräts** eintragen. Bis dahin zeigt das Gerät nur den eigenen Akkustand, Sonne/Haus/Akkuleistung als „--“ (ein Nebengerät sendet dort 0). |
 | E13 | (Info-Seite) | Mehr als die Hälfte der EcoFlow-Nachrichten unlesbar | Protokoll hat sich evtl. geändert → Phase-0-Skript laufen lassen, Mitschnitt an Entwickler; Umstieg auf Open API prüfen. |
-| E14 | (Info-Seite) | Freier Speicher < 20 KB | Protokoll schicken (Speicherleck?). Gerät rettet sich ggf. selbst per Watchdog. |
+| E14 | (Info-Seite) | Freier Speicher < 20 KB | Protokoll schicken. Ab 0.9.20 hilft sich das Gerät selbst (Gesundheitswächter, siehe „Selbstheilung“); davor nicht. |
 
 Vollbildmeldungen (abwechselnd 5 s mit den Werten): E11, E01, E03, E02, E04, E07, E12 – in dieser Rangfolge.
 Alle anderen nur auf der Info-Seite und im Webinterface.
@@ -130,6 +130,8 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | 10 min nichts | neu anmelden; danach nur noch alle 10 min anfordern, stündlich neu anmelden |
 | WLAN da, aber 60 min **kein** erfolgreicher Verbindungsaufbau **und** auch der Shelly antwortet nicht | Neustart (höchstens 1× pro Stunde) |
 | Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Bis 0.9.15 löste ein Rechenfehler diesen Neustart oft fälschlich aus (erkennbar an „wartet (seit 0 s)“); ab 0.9.16 behoben. Ab 0.9.14 steht vor „Letzte Störung“ in eckigen Klammern Datum, Uhrzeit und Version – ältere Einträge ohne Klammern stammen von einer früheren Version. Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
+| **Gesundheitswächter (ab 0.9.20):** Arbeitsspeicher dauerhaft unter 20 KB **oder** Webserver antwortet intern nicht | nach 1 min Bericht unter „Letzte Störung“ sichern (übersteht auch Steckerziehen), nach 2 min WLAN neu starten, nach 5 min (Speicher) bzw. 4 min (Webserver) Neustart. Neustart nie in der ersten Stunde nach einem Start |
+| **Gesundheitswächter:** WLAN „verbunden“, aber weder Shelly noch EcoFlow kommen durch | nach 2 min Bericht, nach 3 min WLAN neu starten (höchstens alle 30 min). Deswegen allein kein Neustart, der Router oder das Internet kann weg sein |
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |

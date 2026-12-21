@@ -94,4 +94,32 @@ class RecoveryPolicy {
   uint32_t relogins_ = 0;
 };
 
+// ------------------------------ Gesundheitswächter (S22, ab 0.9.20)
+// Erkennt Zustände, in denen das Gerät zwar läuft, aber nicht mehr erreichbar ist: Speicher dauerhaft knapp,
+// Webserver antwortet nicht, WLAN „verbunden“, aber weder Shelly noch EcoFlow kommen durch.
+// Stufen: Notiz sichern (1 min) -> WLAN neu starten (2 min) -> Gerät neu starten (4-5 min, nie in der 1. Stunde).
+enum class HealthAction : uint8_t { None, Note, WifiReset, Reboot };
+enum class HealthCause : uint8_t { None, Memory, Web, Net };
+
+struct HealthInput {
+  uint64_t nowMs = 0;
+  uint32_t freeHeap = UINT32_MAX;
+  uint64_t webAgeMs = 0;     // seit dem letzten Lebenszeichen des Webservers (0 = nicht überwacht)
+  bool netExpected = false;  // WLAN verbunden und Shelly UND EcoFlow eingerichtet
+  uint64_t netAgeMs = 0;     // seit dem letzten Erfolg irgendeiner der beiden Quellen
+  bool busy = false;         // Update oder Hotspot: nichts tun
+};
+
+class HealthGuard {
+ public:
+  static constexpr uint32_t kLowHeap = 20000;  // wie E14
+  HealthAction step(const HealthInput& in);
+  HealthCause cause() const { return cause_; }
+
+ private:
+  uint64_t lowSince_ = 0, lastReset_ = 0;
+  bool noted_ = false;  // höchstens eine Notiz je Start (Flash schonen)
+  HealthCause cause_ = HealthCause::None;
+};
+
 }  // namespace pv

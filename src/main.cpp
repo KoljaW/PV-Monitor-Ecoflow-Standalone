@@ -6,6 +6,7 @@
 //   shelly  (Prio 1): Shelly lokal
 #include <Arduino.h>
 #include <Update.h>
+#include <algorithm>
 #include <Wire.h>
 #include <driver/gpio.h>
 #include <esp_ota_ops.h>
@@ -303,6 +304,52 @@ static void restartNow(const char* why) {
   flushCurve();
   delay(300);
   esp_restart();
+}
+
+// Gesundheitswächter (S22): Gerät läuft, ist aber nicht mehr erreichbar. Regeln: pv::HealthGuard (control.h)
+static void healthTick() {
+  static pv::HealthGuard guard;
+  static uint64_t last = 0;
+  uint64_t now = nowMs();
+  if (ageMs(now, last) < 1000) return;
+  last = now;
+  pv::HealthInput in;
+  in.nowMs = now;
+  in.freeHeap = ESP.getFreeHeap();
+  uint64_t web = readStamp(g.hbWeb);
+  in.webAgeMs = web ? ageMs(now, web) : 0;
+  uint32_t fails;
+  uint64_t efAge;
+  int rssi;
+  {
+    StateLock l;
+    uint64_t ok = std::max({g.shelly.lastTransportOkMs, g.ef.lastDataMs, g.ef.lastTransportOkMs});
+    in.netExpected = g.staConnected && !g.sim.active && !g.safeMode && g.cfg.shellyEnabled && g.cfg.shellyHost[0] &&
+                     g.cfg.efMode != pv::EcoflowMode::Off;
+    in.netAgeMs = ageMs(now, ok);
+    in.busy = g.apActive;
+    fails = g.shellyFails;
+    efAge = g.ef.lastDataMs ? ageMs(now, g.ef.lastDataMs) : now;
+    rssi = g.rssi;
+  }
+  in.busy = in.busy || Update.isRunning();
+  if (g.wifiResetFailed) restartNow("WLAN ließ sich nicht neu starten");
+  pv::HealthAction a = guard.step(in);
+  if (a == pv::HealthAction::None) return;
+  // Ein Bericht, der die Ursache zeigt; überlebt als „Letzte Störung“ auch das Ziehen des Steckers
+  const char* c = guard.cause() == pv::HealthCause::Memory ? "Arbeitsspeicher dauerhaft knapp"
+                  : guard.cause() == pv::HealthCause::Web  ? "Webserver antwortet nicht"
+                                                           : "WLAN verbunden, aber kein Datenverkehr";
+  char where[48], why[190];
+  diag::describe(diag::kWeb, where, sizeof where);
+  snprintf(why, sizeof why, "%s; frei %u, Block %u; Web %lu s: %s; Shelly %u Fehler; EcoFlow %lu s; %d dBm%s", c,
+           static_cast<unsigned>(in.freeHeap), static_cast<unsigned>(ESP.getMaxAllocHeap()),
+           static_cast<unsigned long>(in.webAgeMs / 1000), where, static_cast<unsigned>(fails),
+           static_cast<unsigned long>(efAge / 1000), rssi, g.trace.active ? "; Fernhilfe an" : "");
+  if (a == pv::HealthAction::Reboot) restartNow(why);
+  LOGW("sys", "%s", why);
+  if (a == pv::HealthAction::Note) saveStampedError(why);
+  else g.reqWifiReset = true;
 }
 
 // ------------------------------------------------------------ UI-Aufgabe
@@ -843,6 +890,7 @@ static void uiTask(void*) {
       }
     }
     if (!g.safeMode && rtcSafeRounds && now > 6 * 3600 * 1000ULL) rtcSafeRounds = 0;  // lange stabil
+    healthTick();
     if (now > 3600 * 1000ULL) {  // Neustart wegen Hängern höchstens 1x pro Stunde
       // Mit Ort des Hängers (diag::mark), damit die Fernhilfe die Ursache sieht
       char where[48], why[96];

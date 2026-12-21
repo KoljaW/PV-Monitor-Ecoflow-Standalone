@@ -501,7 +501,10 @@ for(let h=0;h<24;h++)$('#y_rh').add(new Option(String(h).padStart(2,'0')+':00 Uh
 let CFG=null, ST=null, view='ov', EXPERT=localStorage.getItem('pvExpert')==='1';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // Anfrage mit Zeitlimit: hängt nie endlos, auch wenn das WLAN kurz weg ist
-async function api(p,opt={}){
+// Immer nur eine Anfrage zur Zeit: parallele Verbindungen kosten im Gerät je mehrere KB Arbeitsspeicher
+let apiQ=Promise.resolve();
+async function api(p,opt){const prev=apiQ;let done;apiQ=new Promise(r=>done=r);await prev;try{return await api1(p,opt)}finally{done()}}
+async function api1(p,opt={}){
   const o={credentials:'same-origin',...opt,headers:{'X-PV':'1',...(opt.headers||{})}};
   if(o.body&&(o.body.constructor===Object||Array.isArray(o.body))){o.body=JSON.stringify(o.body);o.headers['Content-Type']='application/json';}
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),opt.timeout||10000);o.signal=ac.signal;
@@ -686,7 +689,7 @@ const ERRS=[['E01','Kein WLAN','Router prüfen. Das Gerät versucht es selbst we
 ['E11','Bitte einrichten','Noch kein WLAN eingerichtet: mit dem Hotspot „PV-Monitor-…“ verbinden (Passwort steht auf dem Display).'],
 ['E12','Seriennummer eines Nebengeräts','Bei mehreren Geräten die Seriennummer des Hauptgeräts eintragen.'],
 ['E13','Viele unlesbare EcoFlow-Nachrichten','EcoFlow hat evtl. etwas geändert. Protokoll an den Entwickler schicken.'],
-['E14','Arbeitsspeicher knapp','Protokoll an den Entwickler schicken. Das Gerät hilft sich notfalls selbst mit einem Neustart.']];
+['E14','Arbeitsspeicher knapp','Protokoll an den Entwickler schicken. Hält es an, startet das Gerät nach 2 min das WLAN und nach 5 min sich selbst neu (nicht in der ersten Stunde).']];
 function errList(){const e=$('#errl');if(!e)return;const on=new Set((ST.errors||[]).map(x=>x.code));
   const row=([c,t,w])=>`<div class="errl${on.has(c)?' on':''}"><b>${c}</b> ${t}${on.has(c)?' <span class="pill err">jetzt aktiv</span>':''}<div class="w">${w}</div></div>`;
   const act=ERRS.filter(x=>on.has(x[0])),rest=ERRS.filter(x=>!on.has(x[0])),open=e.querySelector('details')?.open;

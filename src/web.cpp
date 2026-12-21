@@ -1652,6 +1652,13 @@ void webHashPassword(const char* pass, const char* salt, char out[65]) {
   memset(key, 0, sizeof key);
 }
 
+void webHeartbeat() {
+  if (!srv) return;
+  // Läuft in der Server-Aufgabe, über denselben Weg wie jede Anfrage: hängt sie oder fehlt lwIP der Speicher, bleibt
+  // das Lebenszeichen aus. Belegt keine Verbindung.
+  httpd_queue_work(srv, [](void*) { g.hbWeb = nowMs(); }, nullptr);
+}
+
 void webBegin() {
   job.m = xSemaphoreCreateMutex();
   // Hilfsaufgabe "webjob" entsteht erst mit einem Auftrag (jobLaunch)
@@ -1714,5 +1721,6 @@ void webBegin() {
   on("/api/data/delete", HTTP_POST, H(handleDataDelete));
   on("/api/update", HTTP_POST, H(handleUpdate));
   httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, notFound);
+  g.hbWeb = nowMs();
   LOGI("web", "Webserver bereit (bis zu %u Verbindungen)", static_cast<unsigned>(c.max_open_sockets));
 }

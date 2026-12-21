@@ -1158,6 +1158,56 @@ TEST(recovery_fresh_connection_not_silent_with_old_data) {
   CHECK(p.step(in) == RecoveryAction::RequestData);
 }
 
+TEST(health_memory_note_wifi_reset_reboot) {
+  HealthGuard h;
+  HealthInput in;
+  const uint64_t t0 = 20ULL * 3600 * 1000;
+  auto at = [&](uint32_t s, uint32_t heap) { in.nowMs = t0 + s * 1000ULL; in.freeHeap = heap; return h.step(in); };
+  CHECK(at(0, 15000) == HealthAction::None);
+  CHECK(at(50, 15000) == HealthAction::None);
+  CHECK(at(55, 45000) == HealthAction::None);  // kurze Spitze: Zähler beginnt neu
+  CHECK(at(56, 15000) == HealthAction::None);
+  CHECK(at(115, 15000) == HealthAction::None);
+  CHECK(at(117, 15000) == HealthAction::Note);
+  CHECK(h.cause() == HealthCause::Memory);
+  CHECK(at(118, 15000) == HealthAction::None);  // nur eine Notiz
+  CHECK(at(177, 15000) == HealthAction::WifiReset);
+  CHECK(at(300, 15000) == HealthAction::None);
+  CHECK(at(357, 15000) == HealthAction::Reboot);
+}
+
+TEST(health_web_hang_and_first_hour) {
+  HealthGuard h;
+  HealthInput in;
+  in.nowMs = 30 * 60000;  // in der ersten Stunde nie neu starten
+  in.webAgeMs = 10 * 60000;
+  CHECK(h.step(in) == HealthAction::Note);
+  CHECK(h.step(in) == HealthAction::WifiReset);
+  CHECK(h.step(in) == HealthAction::None);
+  in.busy = true;  // Update läuft
+  in.nowMs = 2 * 3600000;
+  CHECK(h.step(in) == HealthAction::None);
+  in.busy = false;
+  CHECK(h.step(in) == HealthAction::Reboot);
+  CHECK(h.cause() == HealthCause::Web);
+}
+
+TEST(health_network_dead_resets_wifi_never_reboots) {
+  HealthGuard h;
+  HealthInput in;
+  int resets = 0, reboots = 0;
+  for (uint32_t s = 0; s < 3 * 3600; ++s) {
+    in.nowMs = 7200000ULL + s * 1000ULL;
+    in.netExpected = true;
+    in.netAgeMs = s * 1000ULL;
+    HealthAction a = h.step(in);
+    resets += a == HealthAction::WifiReset;
+    reboots += a == HealthAction::Reboot;
+  }
+  CHECK(resets == 6);
+  CHECK(reboots == 0);
+}
+
 TEST(time_age_never_underflows) {
   // Zeitstempel einer anderen Aufgabe kann neuer sein als das eigene „now“
   CHECK(ageMs(5000, 7000) == 0);

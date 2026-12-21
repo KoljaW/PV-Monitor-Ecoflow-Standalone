@@ -113,4 +113,37 @@ RecoveryAction RecoveryPolicy::step(const RecoveryInput& in) {
   return RecoveryAction::None;
 }
 
+HealthAction HealthGuard::step(const HealthInput& in) {
+  if (in.busy) {
+    lowSince_ = 0;
+    cause_ = HealthCause::None;
+    return HealthAction::None;
+  }
+  if (in.freeHeap >= kLowHeap) lowSince_ = 0;  // nur dauerhafter Mangel zählt, kurze Spitzen sind normal
+  else if (!lowSince_) lowSince_ = in.nowMs;
+  uint64_t low = lowSince_ ? in.nowMs - lowSince_ : 0;
+  uint64_t web = in.webAgeMs, net = in.netExpected ? in.netAgeMs : 0;
+
+  constexpr uint64_t kMin = 60000;
+  cause_ = low >= kMin ? HealthCause::Memory : web >= kMin ? HealthCause::Web
+         : net >= 2 * kMin ? HealthCause::Net : HealthCause::None;
+  if (cause_ == HealthCause::None) return HealthAction::None;
+
+  // Netz allein nie als Neustartgrund: Router oder Internet können weg sein (dafür RecoveryPolicy, 60 min)
+  if ((low >= 5 * kMin || web >= 4 * kMin) && in.nowMs >= 60 * kMin) {
+    if (low < 5 * kMin) cause_ = HealthCause::Web;
+    return HealthAction::Reboot;
+  }
+  if (!noted_) {
+    noted_ = true;
+    return HealthAction::Note;
+  }
+  // WLAN-Neustart gibt festhängende Sende-/Empfangspuffer des WLAN-Treibers frei; höchstens alle 30 min
+  if ((low >= 2 * kMin || web >= 2 * kMin || net >= 3 * kMin) && (!lastReset_ || in.nowMs - lastReset_ >= 30 * kMin)) {
+    lastReset_ = in.nowMs;
+    return HealthAction::WifiReset;
+  }
+  return HealthAction::None;
+}
+
 }  // namespace pv

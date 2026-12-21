@@ -69,6 +69,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Jeder gewollte Neustart sichert vorher Tageswerte und Kurve (`saveEnergy`, `flushCurve`). Der tägliche Neustart
   (ab 0.9.18) trägt keine „Letzte Störung“ ein, sondern setzt den RTC-Merker für „Täglicher Neustart (geplant)“.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
+- Gesundheitswächter (ab 0.9.20, `pv::HealthGuard`, `healthTick`): Speicher, Webserver-Lebenszeichen (`g.hbWeb`),
+  Datenverkehr. Web-Handler dürfen die Server-Aufgabe nie über 2 min belegen (Ausnahme Update), sonst greift er.
 - Aufgaben tragen mit `diag::mark()` ein, was sie gerade tun (Absturzbericht, RTC-Speicher, kein Flash).
 - Neue Verbindungs- oder Arbeitsschritte bekommen eine `LOGD`-Zeile: Sie landet im ausführlichen Protokoll
   (`src/trace.cpp`, Fernhilfe), sonst nur seriell. Keine Geheimnisse in Protokollzeilen (Schwärzung ist nur Notbremse).
@@ -98,7 +100,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   - Jede Experteneinstellung bekommt eine kurze Erklärung (`.hint`).
 - **Webserver** (`esp_http_server`): kein Handler darf lange blockieren. Alles, was über ca. 1 s dauern kann
   (Netzwerksuche, Tests anderer Geräte), läuft als Auftrag in der Hilfsaufgabe `webjob`; die Seite fragt nach
-  (`job()` in `index.html`). Antworten über ca. 2 KB stückweise (`Chunk`). Abfragen im Browser nacheinander, mit
+  (`job()` in `index.html`). Antworten über ca. 2 KB stückweise (`Chunk`). Abfragen im Browser nacheinander (`api()` reiht ein), mit
   Zeitlimit, Pause bei verdecktem Tab.
 
 ## Simulation (ab 0.9.6, `docs/Simulation.md`)
