@@ -554,6 +554,14 @@ static void uiTask(void*) {
   bool darkAtPress = false;
   uint64_t overlayUntil = 0;  // Doppelklick: diese Seite eine Zeit lang zeigen
   pv::PageId overlay = pv::PageId::Info;
+  // Einrichtungsseite: zeigt sich höchstens 5 min und lässt sich wegdrücken
+  constexpr uint32_t kSetupShowMs = 5 * 60 * 1000UL;
+  bool setupShown = false, setupHidden = false, setupByButton = false, lastAp = false;
+  bool wasConfigured = true;
+  {
+    StateLock l;
+    wasConfigured = g.cfg.wifiSsid[0] != 0;
+  }
 
   for (;;) {
     esp_task_wdt_reset();
@@ -576,6 +584,11 @@ static void uiTask(void*) {
     rotator.setTiming(cfg.pageTiming);  // Zeiten können sich jederzeit ändern
 
     // --- Taster
+    auto leaveSetup = [&] {  // zurück zum Normalbetrieb; der Hotspot schließt, wenn ihn gerade niemand benutzt
+      setupHidden = true;
+      setupShowUntil = 0;
+      g.reqCloseAp = true;
+    };
     button.setDoubleMs(cfg.buttonDouble ? 350 : 0);
     pv::ButtonEvent ev = button.update(buttonRaw(now), now);
     if (button.justPressed()) {
@@ -586,15 +599,16 @@ static void uiTask(void*) {
     }
     switch (ev) {
       case pv::ButtonEvent::Short:
-        // Startbild oder Doppelklick-Seite: beenden; dunkel/aus: nur aufwecken; hell: nächste Seite
+        // dunkel/aus: nur aufwecken; Startbild, Doppelklick- oder Einrichtungsseite: beenden; sonst nächste Seite
         if (booting) booting = false;
+        else if (darkAtPress) break;
         else if (now < overlayUntil) overlayUntil = 0;
-        else if (!darkAtPress) rotator.next(g.tipActive);
-        setupShowUntil = 0;
+        else if (setupShown && cfg.wifiSsid[0]) leaveSetup();
+        else rotator.next(g.tipActive);
         break;
       case pv::ButtonEvent::Double:
         booting = false;
-        setupShowUntil = 0;
+        if (setupShown && cfg.wifiSsid[0]) leaveSetup();
         if (cfg.buttonDouble == 3) {
           overlayUntil = 0;
           rotator.home();
@@ -611,7 +625,10 @@ static void uiTask(void*) {
       case pv::ButtonEvent::SetupRelease:
         holding = false;
         netRequestAp();
-        setupShowUntil = now + 10 * 60 * 1000UL;
+        setupShowUntil = now + kSetupShowMs;
+        setupHidden = false;
+        setupByButton = true;
+        overlayUntil = 0;
         wakeUntil = now + 60000;
         LOGI("ui", "Taster 5 s: Einrichtungs-Hotspot geöffnet");
         break;
@@ -638,7 +655,13 @@ static void uiTask(void*) {
     int8_t webCmd = g.webPageCmd;
     if (webCmd) {
       g.webPageCmd = 0;
-      if (webCmd == 2) {
+      bool special = booting || now < overlayUntil || (setupShown && cfg.wifiSsid[0]);
+      if (setupShown && cfg.wifiSsid[0]) leaveSetup();
+      booting = false;
+      overlayUntil = 0;
+      if (special) {
+        // Sonderseite beendet: erst einmal die normale Seite zeigen
+      } else if (webCmd == 2) {
         rotator.resume();
       } else {
         rotator.step(webCmd, g.tipActive, cfg.webPageAll);
@@ -830,7 +853,8 @@ static void uiTask(void*) {
         rotator.setIdle(idle);
       }
       ctx.shellyConfigured = cfg.shellyEnabled;
-      ctx.setupStaConnected = staConnected;
+      // Per Taster geöffnet, obwohl das WLAN läuft: abwechselnd die Adresse und die Hotspot-Daten zeigen
+      ctx.setupStaConnected = staConnected && !(setupByButton && apActive && now / 7000 % 2);
       ctx.holdSeconds = button.heldSeconds(now);
 
       pv::ErrorCode msg = pv::primaryMessage(ctx.errorMask);
@@ -838,15 +862,29 @@ static void uiTask(void*) {
       pv::PageId page = rotator.tick(dt, ctx.tipActive, msg);
       if (page == pv::PageId::Big && pv::slotBig(rotator.current()) >= 0)
         ctx.bigField = static_cast<pv::BigField>(pv::slotBig(rotator.current()));  // Seite mit genau einem Großwert
-      if (now < overlayUntil) page = overlay;  // Doppelklick: auch während einer Meldung (Info zeigt die Fehlercodes)
-      if (safe) page = pv::PageId::SafeMode;
-      else if (setupMode && (now < setupShowUntil || (!sim && (!cfg.wifiSsid[0] || apActive)) ||
-                             (sim && !cfg.wifiSsid[0] && now < 60000)))
-        // Simulation ohne eingerichtetes WLAN: Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten),
-        // danach simulierte Werte
-        page = pv::PageId::Setup;
-      else if (apActive && page != pv::PageId::Message && msg == pv::E_WIFI && now >= overlayUntil)
-        page = pv::PageId::Setup;  // nach Routertausch: Hotspot-Daten zeigen
+      bool configured = cfg.wifiSsid[0] != 0;
+      if (configured && !wasConfigured) {  // gerade eingerichtet: Adresse zeigen
+        setupShowUntil = now + kSetupShowMs;
+        setupHidden = setupByButton = false;
+      }
+      wasConfigured = configured;
+      if (apActive && !lastAp) setupHidden = false;
+      lastAp = apActive;
+      pv::PageChoice pc;
+      pc.safe = safe;
+      pc.overlay = now < overlayUntil;
+      pc.overlayPage = overlay;
+      pc.setupMode = setupMode;
+      pc.apActive = apActive;
+      pc.wifiConfigured = configured;
+      pc.wifiUp = staConnected;
+      pc.setupTimeLeft = now < setupShowUntil;
+      pc.setupHidden = setupHidden;
+      pc.sim = sim;
+      pc.firstMinute = now < 60000;
+      pc.msg = msg;
+      page = pv::choosePage(page, pc);
+      setupShown = page == pv::PageId::Setup;
       if (holding) page = pv::PageId::HoldCountdown;
       if (factoryPending) page = pv::PageId::FactoryReset;
       if (!booting) {

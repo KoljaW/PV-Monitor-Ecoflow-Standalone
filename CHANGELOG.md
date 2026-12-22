@@ -2,9 +2,19 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 0.9.26 – 23.12.2026
+
+- Einrichtungsseite blieb auf dem Display hängen, solange der Hotspot offen war – behoben. Ein kurzer Tastendruck oder ein
+  Pfeil im Webinterface führt zurück zum Normalbetrieb, spätestens nach 5 Minuten geht es von selbst weiter. Ein
+  unbenutzter Hotspot wird dabei gleich geschlossen.
+- Taste 5 s halten zeigt abwechselnd die Adresse und die Hotspot-Daten.
+- Startbild mit kleiner Geschichte zum Ladebalken: „Die Sonne geht auf“, „Sonne tanken ...“, „Gleich geht's los!“.
+- Zeitzone als Auswahl in Klartext.
+- „Verlauf löschen“ steht jetzt auf der Seite Verlauf, dazu „Diesen Tag löschen“ direkt unter der Tageskurve.
+
 ## 0.9.25 – 23.12.2026
 
-- Startbild für 10 Sekunden: Name, Version, „by KoljaW“ und ein Ladebalken (eine Sonne lädt einen Akku). Ein Tastendruck
+- Startbild für 10 Sekunden: Name, Version und ein Ladebalken (eine Sonne lädt einen Akku). Ein Tastendruck
   überspringt es.
 - Großansichten zeigen genau einen Wert, nie Watt und kWh gemischt. Neu: „Akku als Bild“, „Akku geladen heute“, „Akku
   geliefert heute“. „Großanzeige im Wechsel“ entfällt; die gewählten Werte werden beim Update zu einzelnen Seiten.

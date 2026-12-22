@@ -113,7 +113,7 @@ Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder
 | Tipp | Bei längerem Überschuss „Viel Sonne: jetzt waschen lohnt“, Schwelle einstellbar | SOLL |
 | Info | Uhrzeit, IP-Adresse, WLAN-Stärke, Version, Fehlercode | MUSS |
 
-**Startbild (MUSS):** Nach dem Einschalten 10 Sekunden lang Name, Version, „by KoljaW“ und ein Ladebalken. Das Gerät verbindet sich währenddessen schon; ein Tastendruck überspringt das Bild. Nach einem Neustart im Dunkeln (z. B. dem täglichen in der Nacht) bleibt das Display aus.
+**Startbild (MUSS):** Nach dem Einschalten 10 Sekunden lang Name, Version, ein kurzer Spruch und ein Ladebalken. Das Gerät verbindet sich währenddessen schon; ein Tastendruck überspringt das Bild. Nach einem Neustart im Dunkeln (z. B. dem täglichen in der Nacht) bleibt das Display aus.
 
 ### 5.3 Darstellung
 
@@ -150,7 +150,7 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 |---|---|
 | Kurz | Anzeige für 30 Sekunden aufwecken; wenn hell, nächste Seite |
 | Zweimal kurz | Info-Seite für 30 Sekunden (Adresse, WLAN-Stärke, Version, Fehlercodes) – für Hilfe am Telefon. Einstellbar: Tageswerte, Startseite oder nichts |
-| 5 Sekunden | IP-Adresse zeigen und Einrichtungs-Hotspot öffnen |
+| 5 Sekunden | Einrichtungs-Hotspot öffnen; das Display zeigt abwechselnd Adresse und Hotspot-Daten. Kurz drücken oder 5 Minuten warten: zurück zum Normalbetrieb |
 | 15 Sekunden | Werkseinstellungen, mit sichtbarem Countdown; Loslassen bricht ab |
 
 ## 7. Einrichtung und Webinterface
@@ -172,7 +172,7 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 - Übersicht mit Livewerten und Status jeder Verbindung.
 - Einstellungen: WLAN, EcoFlow, Shelly, Anzeige, Helligkeit.
 - Diagnose, Update, Sichern und Wiederherstellen der Einstellungen (ohne Passwörter) und des Datenarchivs.
-- **Daten löschen** (MUSS): aufgezeichnete echte Werte gezielt löschen – Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit 31-Tage-Liste, einen Tag oder Zeitraum, oder alles. Einstellungen bleiben. Mit deutlicher Bestätigung (Wort „LÖSCHEN“ eintippen).
+- **Verlauf löschen** (MUSS, auf der Seite Verlauf): aufgezeichnete echte Werte gezielt löschen – Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit 31-Tage-Liste, einen Tag oder Zeitraum, oder alles. Einstellungen bleiben. Mit deutlicher Bestätigung (Wort „LÖSCHEN“ eintippen).
 - **Simulation** (SOLL, Expertenmodus): dynamische, glaubhafte Werte zum Ausprobieren ohne echte Anlage, für alles, was EcoFlow und Shelly liefern (Sonne je Eingang mit Wolken und Jahreszeit, Haushaltsgeräte, Akku, Einspeisegrenze, Netz, Steckdosen, WLAN), Szenarien inklusive Störungen, Zeitraffer. Solange sie läuft, werden echte Werte nicht genommen (MUSS) und nichts Simuliertes dauerhaft gespeichert (MUSS); beim Beenden sind die simulierten Aufzeichnungen weg. Sie ist im Webinterface und auf dem LCD klar erkennbar (MUSS), beendet sich selbst nach einstellbarer Zeit und ist nach jedem Neustart aus. Einzelheiten: [Simulation.md](Simulation.md).
 - **Übersicht** (erste Seite) ist immer eine schöne, moderne Übersicht ohne Fachbegriffe (MUSS).
   - Der Display-Spiegel zeigt das LCD live, immer in voller Helligkeit und in wählbarer Farbe passend zum Display. Mit Pfeilen oder Wischen blättert man die Seite am Gerät weiter; das ist abschaltbar (SOLL).
@@ -185,6 +185,8 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 - **Handy zuerst** (MUSS): Jede Seite muss auf einem Smartphone (ab 360 px Breite) vollständig bedienbar sein. Auf dem Handy liegt die Navigation unten. Lange Seiten haben eine Sprungleiste, die beim Scrollen oben stehen bleibt, und einen Knopf „nach oben“. Man muss nie weit hochscrollen.
 
 Deutsch, große Schrift, fürs Handy gebaut, ohne Inhalte aus fremden Quellen (läuft auch ohne Internet). Passwörter lassen sich nur neu setzen, nie anzeigen. Im Webinterface soll man alles einstellen können, auch was das LCD anzeigt.
+
+Keine Sonderseite des Displays darf hängen bleiben (MUSS): Einrichtungs-, Info- und Startbild enden von selbst und per Taste oder Webinterface.
 
 ### 7.3 Wenn das WLAN wegfällt
 

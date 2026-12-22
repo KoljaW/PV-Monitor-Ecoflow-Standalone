@@ -141,13 +141,15 @@ static void resetWifi() {
 void netLoop() {
   static pv::Settings cfg;  // 1 KB nicht auf dem Stapel (nur diese Aufgabe)
   diag::mark(diag::kNet, "Einstellungen (Sperre)");
-  bool wantAp, setupMode;
+  bool wantAp, setupMode, closeReq;
   {
     StateLock l;
     cfg = g.cfg;
     wantAp = g.reqOpenAp;
     g.reqOpenAp = false;
     setupMode = g.setupMode;
+    closeReq = g.reqCloseAp;
+    g.reqCloseAp = false;
     if (g.reqWifiReconnect) {
       g.reqWifiReconnect = false;
       curSsid[0] = 0;  // neue Zugangsdaten -> sofort neu verbinden
@@ -192,6 +194,10 @@ void netLoop() {
     setupMode = true;
   }
   diag::mark(diag::kNet, "Hotspot prüfen");
+  if (closeReq && !wantAp && apUp && configured && connected && WiFi.softAPgetStationNum() == 0) {
+    closeAp();
+    setupMode = false;
+  }
   if (!configured || setupMode) openAp(configured ? "Taster" : "Ersteinrichtung");
 
   // STA verbinden / endlos neu versuchen mit wachsenden Pausen

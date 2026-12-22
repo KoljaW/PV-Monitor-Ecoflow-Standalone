@@ -126,6 +126,7 @@ struct AppState {
 
   // Anforderungen zwischen den Aufgaben
   volatile bool reqOpenAp = false;
+  volatile bool reqCloseAp = false;  // Einrichtung beendet: Hotspot schließen, wenn das WLAN läuft und ihn niemand benutzt
   volatile bool reqReboot = false;
   const char* rebootWhy = nullptr;  // fester Text, wenn das Gerät selbst den Neustart anfordert
   volatile bool reqFactory = false;

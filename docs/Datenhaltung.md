@@ -183,7 +183,7 @@ Diese Regeln stehen auch in `CLAUDE.md` und im Lastenheft (S8, S14–S16):
 
 ## Daten löschen
 
-Webinterface → Diagnose → „Daten löschen“. Löschen verschleißt den Flash praktisch nicht (LittleFS gibt Blöcke frei,
+Webinterface → Verlauf → „Verlauf löschen“. Löschen verschleißt den Flash praktisch nicht (LittleFS gibt Blöcke frei,
 NVS markiert Einträge als ungültig); es läuft darum ohne Schreibbremse, aber nur auf Knopfdruck mit Bestätigung.
 
 | Auswahl | gelöscht | ausgeführt von |

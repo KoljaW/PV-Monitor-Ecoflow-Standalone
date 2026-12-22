@@ -222,9 +222,9 @@ wiederholt abgebrochene Antworten einmal und macht nach Fehlern steigende Pausen
 solange den EcoFlow-Netzwert. Wenn es oft passiert: Abfrage unter Einstellungen → Shelly → Feineinstellungen auf 5 s,
 feste IP im Router, WLAN-Empfang des Shelly prüfen (Shelly-App). Ausführlich: [Shelly.md](Shelly.md).
 
-## Daten löschen
+## Verlauf löschen
 
-Webinterface → Diagnose → **Daten löschen**: einen Tag oder Zeitraum (z. B. wenn am Einrichtungstag ein Vorzeichen falsch
+Webinterface → **Verlauf** → ganz unten **Verlauf löschen** (oder „Diesen Tag löschen“ unter der Tageskurve): einen Tag oder Zeitraum (z. B. wenn am Einrichtungstag ein Vorzeichen falsch
 stand; Monats- und Jahressummen werden neu berechnet), Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit
 31-Tage-Liste oder alles. Einstellungen und Zugangsdaten bleiben. Zur Sicherheit muss man „LÖSCHEN“ eintippen. Vorher
 am besten **Archiv sichern**. Einzelheiten: [Datenhaltung.md](Datenhaltung.md#daten-löschen).

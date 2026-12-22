@@ -291,7 +291,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 
 <!-- Tageswerte -->
 <section id="v-today" class="hidden">
-  <div class="jump"><a href="#h-today">Heute</a><a href="#h-curve">Tageskurve</a><a href="#h-months">Monate</a><a href="#h-years">Jahre</a><a href="#h-days">Alle Tage</a><a href="#h-31">31 Tage</a><a href="#h-store" class="x">Speicher</a></div>
+  <div class="jump"><a href="#h-today">Heute</a><a href="#h-curve">Tageskurve</a><a href="#h-months">Monate</a><a href="#h-years">Jahre</a><a href="#h-days">Alle Tage</a><a href="#h-31">31 Tage</a><a href="#h-del">Löschen</a><a href="#h-store" class="x">Speicher</a></div>
   <div class="card" id="h-today"><h2>Heute</h2><table id="tdy"></table></div>
   <div class="card" id="h-curve"><h2>Tageskurve</h2>
     <div class="grid2"><div><label for="cdate">Tag</label><select id="cdate"></select></div><div></div></div>
@@ -301,7 +301,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint" style="margin-top:4px">Zoomen: „+“/„−“, zwei Finger auseinanderziehen oder Strg + Mausrad. Verschieben: seitlich ziehen. Antippen zeigt die Werte zu der Uhrzeit.</p>
     <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span class="dash" style="--c:var(--batt)">Akkustand (gestrichelt, rechte Skala)</span></div>
     <p class="hint" id="chint"></p>
-    <button class="b sec" id="ccsv">Kurve als CSV</button></div>
+    <button class="b sec" id="ccsv">Kurve als CSV</button><button class="b sec" id="cdel">Diesen Tag löschen …</button></div>
   <div class="card" id="h-months"><h2>Monate</h2><div class="tw"><table id="months"></table></div>
     <button class="b sec" onclick="location.href='/api/log/periods?csv=1'">Monate als CSV</button></div>
   <div class="card" id="h-years"><h2>Jahre</h2><div class="tw"><table id="years"></table></div></div>
@@ -311,6 +311,17 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <button class="b sec" id="dcsv">Tage als CSV</button></div>
   <div class="card" id="h-31"><h2>Letzte 31 Tage</h2><div class="tw"><table id="hist"></table></div>
     <button class="b sec" onclick="location.href='/api/history.csv'">Als CSV herunterladen</button></div>
+  <div class="card" id="h-del"><h2>Verlauf löschen</h2>
+    <p class="hint">Löscht aufgezeichnete Werte. Einstellungen, WLAN und Passwörter bleiben. Gelöscht ist gelöscht, es gibt keinen Papierkorb. Tipp: vorher unter Diagnose „Archiv sichern“.</p>
+    <label for="delw">Was soll gelöscht werden?</label><select id="delw">
+      <option value="range">Einen Tag oder Zeitraum</option>
+      <option value="curves">Alle Tageskurven (Verlauf über den Tag)</option>
+      <option value="days">Alle Tageswerte, Monate und Jahre</option>
+      <option value="recent">Heutige Werte und Liste der letzten 31 Tage</option>
+      <option value="all">Den gesamten Verlauf</option></select>
+    <div id="delr"><div class="grid2"><div><label for="dela">von</label><input id="dela" type="date"></div><div><label for="delz">bis (einschließlich)</label><input id="delz" type="date"></div></div>
+    <p class="hint">Löscht Tageskurven und Tageswerte dieser Tage, auch heute, wenn er dabei ist. Monats- und Jahressummen werden neu berechnet. Nützlich, wenn an einem Tag etwas falsch eingestellt war.</p></div>
+    <button class="b dang" id="delb">Löschen …</button><div id="delm"></div></div>
   <div class="card x" id="h-store"><h2>Datenspeicher <span class="xtag">Experte</span></h2><table id="dlinfo"></table>
     <p class="hint">Eigener Flash-Bereich für das Archiv. Geschrieben wird gebündelt (Tageskurve alle 30 min, Tageswerte einmal täglich); eine Schreibbremse verhindert Dauerschreiben bei Fehlern. Der Speicher wird nie voll: Ab 60 % werden alte Tageskurven gelöscht, ab 75 % das älteste Jahr der Tageswerte (Monats- und Jahressummen bleiben immer). Ausgelegt auf über 10 Jahre Dauerbetrieb.</p></div>
 </section>
@@ -459,17 +470,6 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <button class="b sec" onclick="location.href='/api/archive/backup'">Archiv sichern</button>
     <label for="af">Archiv einspielen (.bin)</label><input id="af" type="file" accept=".bin,application/octet-stream">
     <button class="b" id="ab">Archiv wiederherstellen</button><div id="am"></div></div>
-  <div class="card" id="d-del"><h2>Daten löschen</h2>
-    <p class="hint">Löscht aufgezeichnete Werte. Einstellungen, WLAN und Passwörter bleiben. Tipp: vorher „Archiv sichern“. Gelöscht ist gelöscht – es gibt keinen Papierkorb.</p>
-    <label for="delw">Was soll gelöscht werden?</label><select id="delw">
-      <option value="curves">Tageskurven (Verlauf über den Tag)</option>
-      <option value="days">Tageswerte, Monate und Jahre im Archiv</option>
-      <option value="recent">Heutige Werte und Liste der letzten 31 Tage</option>
-      <option value="range">Einen Tag oder Zeitraum …</option>
-      <option value="all">Alles Aufgezeichnete</option></select>
-    <div id="delr" class="hidden"><div class="grid2"><div><label for="dela">von</label><input id="dela" type="date"></div><div><label for="delz">bis (einschließlich)</label><input id="delz" type="date"></div></div>
-    <p class="hint">Löscht Tageskurven und Tageswerte dieser Tage, auch heute, wenn er dabei ist. Monats- und Jahressummen werden neu berechnet. Nützlich, wenn an einem Tag etwas falsch eingestellt war.</p></div>
-    <button class="b dang" id="delb">Löschen …</button><div id="delm"></div></div>
   <div class="card x" id="d-sim"><h2>Simulation (freies Spiel) <span class="xtag">Experte</span></h2>
     <p class="hint">Spielt einen ganzen Tag mit erfundenen, sich bewegenden Werten durch – Sonne mit Wolken, Haushaltsgeräte, Akku, Einspeisung, Störungen. So lassen sich Anzeige, LED, Tipp, Seiten und Verlauf ohne echte Anlage ausprobieren.
     <b>Solange die Simulation läuft, nimmt das Gerät keine echten Werte</b> und speichert nichts dauerhaft. Beim Beenden (oder nach einem Neustart) sind die simulierten Werte und Aufzeichnungen weg; für die Zeit fehlen echte Werte (Lücke).</p>
@@ -495,7 +495,8 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint">Startet das Gerät jeden Tag 30 s nach der gewählten vollen Stunde neu (dauert ca. 20 s; nur mit gültiger Uhrzeit, nicht während Update oder Simulation). Vorher werden Tageswerte und Verlauf gesichert, im Verlauf entsteht keine sichtbare Lücke. Nötig ist das nicht, es ist nur eine zusätzliche Absicherung.</p>
     <div class="x">
     <label>Gerätename (pvmonitor → pvmonitor.local)</label><input id="y_hostname">
-    <label>Zeitzone (POSIX)</label><input id="y_tz">
+    <label for="y_tzs">Zeitzone</label><select id="y_tzs"></select>
+    <div id="y_tzc" class="hidden"><label for="y_tz">Eigene Angabe (POSIX-Schreibweise)</label><input id="y_tz"><p class="hint">Nur nötig, wenn Ihre Zone oben fehlt. Aufbau: Kürzel, Abstand zur Weltzeit und Regeln für die Sommerzeit, z. B. CET-1CEST,M3.5.0,M10.5.0/3.</p></div>
     <label>Zeitserver</label><input id="y_ntp"></div>
     <button class="b" data-save="system">Speichern</button><div class="m"></div>
     <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
@@ -507,6 +508,11 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 for(let h=0;h<24;h++)$('#y_rh').add(new Option(String(h).padStart(2,'0')+':00 Uhr',h));
+// Zeitzonen in Klartext; das Gerät speichert die POSIX-Schreibweise (Abstand und Regeln für die Sommerzeit)
+const TZS=[['Deutschland, Österreich, Schweiz und Mitteleuropa','CET-1CEST,M3.5.0,M10.5.0/3'],['Großbritannien','GMT0BST,M3.5.0/1,M10.5.0'],['Portugal, Irland, Kanarische Inseln','WET0WEST,M3.5.0/1,M10.5.0'],['Griechenland, Finnland, Rumänien, Bulgarien, Baltikum','EET-2EEST,M3.5.0/3,M10.5.0/4'],['Türkei (keine Sommerzeit)','<+03>-3'],['Weltzeit UTC (keine Sommerzeit)','UTC0']];
+TZS.forEach(([n,v])=>$('#y_tzs').add(new Option(n,v)));$('#y_tzs').add(new Option('Andere Zeitzone …',''));
+const tzShow=()=>$('#y_tzc').classList.toggle('hidden',$('#y_tzs').value!=='');
+$('#y_tzs').onchange=()=>{if($('#y_tzs').value)$('#y_tz').value=$('#y_tzs').value;tzShow()};
 let CFG=null, ST=null, view='ov', EXPERT=localStorage.getItem('pvExpert')==='1';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // Anfrage mit Zeitlimit: hängt nie endlos, auch wenn das WLAN kurz weg ist
@@ -962,7 +968,7 @@ async function fillSettings(){CFG=await api('/api/config');
   const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('#b_nightStart').value=hm(b.nightStartMin);$('#b_nightEnd').value=hm(b.nightEndMin);
   const c=CFG.calc;$('#c_gridSource').value=c.gridSource;$('#c_houseMode').value=c.houseMode;['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>$('#c_'+k).checked=c[k]);
   ['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>$('#c_'+k).value=c[k]);
-  const y=CFG.system;$('#y_rh').value=String(y.restartHour??-1);$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_ntp').value=y.ntp;
+  const y=CFG.system;$('#y_rh').value=String(y.restartHour??-1);$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_tzs').value=TZS.some(z=>z[1]===y.tz)?y.tz:'';tzShow();$('#y_ntp').value=y.ntp;
   $('#eftest2').onclick=async()=>{try{await save({ecoflow:efFormRead('e2')});const r=await api('/api/ecoflow/test',{method:'POST'});msg($('#eftest2').parentNode.querySelector('.m'),r.message+' (Übersicht ansehen)',true)}catch(e){msg($('#eftest2').parentNode.querySelector('.m'),e.message)}};
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
@@ -1018,13 +1024,16 @@ function qrSvg(m){const n=m.length;let d='';m.forEach((r,y)=>r.forEach((v,x)=>{i
 $('#qrb').onclick=async()=>{try{const h=await api('/api/hotspot');if(!h.ssid)throw new Error('Hotspot-Daten noch nicht bereit – bitte gleich noch einmal');
   $('#qrs').innerHTML=qrSvg(qr(`WIFI:T:WPA;S:${h.ssid};P:${h.pass};;`));$('#qrt').textContent=`WLAN: ${h.ssid} · Passwort: ${h.pass}`;$('#qrc').classList.remove('hidden');$('#qrp').classList.remove('hidden');$('#qrb').classList.add('hidden')}catch(e){msg('#qrm',e.message)}};
 $('#qrp').onclick=()=>{document.body.classList.add('pqr');addEventListener('afterprint',()=>document.body.classList.remove('pqr'),{once:true});window.print()};
-$('#delw').onchange=()=>{const r=$('#delw').value==='range';$('#delr').classList.toggle('hidden',!r);if(r&&!$('#dela').value){const t=new Date(),d=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');$('#dela').value=$('#delz').value=d}};
+const isoD=d=>String(d).replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3');
+$('#delw').onchange=()=>{$('#delr').classList.toggle('hidden',$('#delw').value!=='range')};
+{const t=new Date();$('#dela').value=$('#delz').value=isoD(t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate())}
+$('#cdel').onclick=()=>{const d=$('#cdate').value;if(!d)return;$('#delw').value='range';$('#delw').onchange();$('#dela').value=$('#delz').value=isoD(d);msg('#delm','');$('#h-del').scrollIntoView({behavior:'smooth',block:'center'})};
 $('#delb').onclick=async()=>{const sel=$('#delw'),body={what:sel.value,confirm:'LOESCHEN'};let what=sel.options[sel.selectedIndex].text;
   if(sel.value==='range'){const n=v=>+v.replace(/-/g,'');body.from=n($('#dela').value);body.to=n($('#delz').value);if(!body.from||!body.to||body.from>body.to)return msg('#delm','Bitte einen gültigen Zeitraum angeben (von – bis).');
     what=body.from===body.to?'den '+dfmt(body.from):dfmt(body.from)+' bis '+dfmt(body.to)}
   const t=prompt('Wirklich löschen: „'+what+'“?\nDas lässt sich nicht rückgängig machen.\nZum Bestätigen LÖSCHEN eintippen:');if(t===null)return;
   if(!/^l(ö|oe)schen$/i.test(t.trim())){msg('#delm','Nicht gelöscht – Bestätigung stimmte nicht.');return}
-  try{const r=await api('/api/data/delete',{method:'POST',body});msg('#delm',r.message,true)}catch(e){msg('#delm',e.message)}};
+  try{const r=await api('/api/data/delete',{method:'POST',body});msg('#delm',r.message,true);setTimeout(()=>{if(view==='today'){refresh();loadHist();loadArchive()}},4000)}catch(e){msg('#delm',e.message)}};
 $('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwörter, Einstellungen, Tageswerte, gesamter Verlauf)?'))return;try{await api('/api/factory',{method:'POST',body:{confirm:'RESET'}});msg('#sm','Werkseinstellungen werden geladen. Danach Hotspot PV-Monitor-… verbinden.',true)}catch(e){msg('#sm',e.message)}};
 
 // ---------- Einrichtungsassistent

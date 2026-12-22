@@ -94,6 +94,24 @@ ErrorCode primaryMessage(uint32_t errorMask);
 // Großansicht: hat der Wert gerade etwas zu sagen? (z. B. Sonne nachts: nein, beim Blättern überspringen)
 bool bigFieldUseful(BigField f, const UiContext& c);
 
+// Welche Seite kommt wirklich aufs Display? Sonderseiten gehen vor, aber keine darf hängen bleiben: Ist ein WLAN
+// eingerichtet, endet die Einrichtungsseite nach setupShowUntil von selbst oder sofort per Taster/Webinterface (setupHidden).
+struct PageChoice {
+  bool safe = false;            // abgesicherter Modus
+  bool overlay = false;         // Doppelklick-Seite läuft
+  PageId overlayPage = PageId::Info;
+  bool setupMode = false;       // Hotspot bewusst geöffnet (Taster) oder Ersteinrichtung
+  bool apActive = false;        // Hotspot offen
+  bool wifiConfigured = false;
+  bool wifiUp = false;
+  bool setupTimeLeft = false;   // jetzt < setupShowUntil
+  bool setupHidden = false;     // vom Nutzer weggedrückt
+  bool sim = false;
+  bool firstMinute = false;
+  ErrorCode msg = E_NONE;
+};
+PageId choosePage(PageId normal, const PageChoice& c);
+
 // Startbild (die ersten Sekunden nach dem Einschalten): Name, Version, Ladebalken. progress 0..1. Benutzt immer
 // dieselben eigenen Zeichen, damit das LCD während der Animation nichts neu laden muss (kein Flackern).
 void renderBoot(const char* version, float progress, LcdScreen& out);

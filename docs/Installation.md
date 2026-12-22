@@ -10,7 +10,7 @@ Für die Person, die das Gerät einrichtet. Vor Ort dauert es etwa 30 Minuten, d
 - [ ] Stecker ziehen, 10 s warten, einstecken: Das Gerät verbindet sich allein, die Einstellungen sind noch da
 - [ ] Startbild mit Ladebalken erscheint etwa 10 s
 - [ ] Taste kurz: nächste Seite bzw. Display geht an; zweimal kurz: Info-Seite
-- [ ] Taste 5 s halten: Der Hotspot erscheint auf dem Display **und bleibt offen** (schließt nach 15 min, wenn ihn niemand benutzt)
+- [ ] Taste 5 s halten: Adresse und Hotspot-Daten wechseln sich ab. Taste kurz: zurück zu den Werten
 - [ ] Raum abdunkeln: Display dimmt und geht nach der Wartezeit aus
 
 ### QR-Zettel drucken
@@ -21,8 +21,7 @@ Für die Person, die das Gerät einrichtet. Vor Ort dauert es etwa 30 Minuten, d
 ### Gerät leeren
 
 - [ ] **Werkseinstellungen** (Taste 15 s halten, bis der Countdown abgelaufen ist). Damit sind WLAN, alle Passwörter,
-      Einstellungen und der gesamte Verlauf gelöscht. Ab Version 0.9.24; bei älteren Versionen vorher zusätzlich
-      **Diagnose → Daten löschen → „Alles Aufgezeichnete“**.
+      Einstellungen und der gesamte Verlauf gelöscht.
 
 ### Vorab klären
 

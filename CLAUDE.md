@@ -101,6 +101,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   Vorschau-Katalog. Nummern nur im Webinterface, nie auf dem LCD.
 - **Großansichten zeigen genau einen Wert** (Test `big_views_show_exactly_one_value`), keine Zusatzzahl, kein Wechsel innerhalb
   einer Seite. Neue Ansicht: `BigField`, `bigFieldName`, `BIGF` (`index.html`); höchstens 16.
+- Welche Seite erscheint, entscheidet nur `choosePage()` (pvcore, Test `setup_page_never_gets_stuck`). Jede Sonderseite braucht
+  ein Ende nach Zeit **und** per Taster/Webinterface.
 - Startbild und Animationen: eigene LCD-Zeichen während der Animation nie ändern (sonst flackert das LCD).
 - Sichtbare Texte allgemein halten: „Speicher“ statt „Stream“, „Akku“ für den Ladestand. Produktnamen nur, wo sie
   zum Einrichten nötig sind. Interne Namen (`invertStream`, `E_STREAM_OFFLINE`) bleiben, damit Sicherungen passen.
@@ -109,7 +111,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und
     Großansichten, Doppelklick, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
-    LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Daten löschen, Update, Neustart,
+    LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Verlauf löschen, Update, Neustart,
     Werkseinstellungen, täglicher Neustart, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
   - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Feinzeiten der Anzeige,
     LED-Matrix und -Schwellen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, ganze Karte „Berechnung“,

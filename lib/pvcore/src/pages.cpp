@@ -504,10 +504,10 @@ void renderMessage(const UiContext& c, LcdScreen& s) {
 
 void renderSetup(const UiContext& c, LcdScreen& s) {
   if (c.setupStaConnected) {
-    s.print(0, 0, "Im WLAN verbunden.");
-    s.print(1, 0, "Im Browser öffnen:");
-    s.print(2, 0, "pvmonitor.local");
-    s.print(3, 0, c.ip);
+    s.print(0, 0, "WLAN ok. Im Browser:");
+    s.print(1, 0, "pvmonitor.local");
+    s.print(2, 0, c.ip);
+    s.print(3, 0, "Taste kurz = zurück");
     return;
   }
   s.print(0, 0, "Einrichtung: WLAN");
@@ -551,8 +551,9 @@ void renderBoot(const char* version, float progress, LcdScreen& s) {
   s.field(0, 0, kCols, "PV-Monitor", Align::Center);
   std::snprintf(line, sizeof line, "Version %.12s", version);
   s.field(1, 0, kCols, line, Align::Center);
-  s.field(2, 0, kCols, "by KoljaW", Align::Center);
   float pr = progress < 0 ? 0 : progress > 1 ? 1 : progress;
+  // kleine Geschichte zum Ladebalken (nur Kleinbuchstaben mit Umlaut, damit kein eigenes Zeichen dazukommt)
+  s.field(2, 0, kCols, pr < 0.34f ? "Die Sonne geht auf" : pr < 0.68f ? "Sonne tanken ..." : "Gleich geht's los!", Align::Center);
   int px = static_cast<int>(std::lround(pr * kBar * 5));
   s.putCode(3, 0, px / 4 % 2 ? b : a);
   s.putCode(3, 1, '[');
@@ -600,6 +601,21 @@ void renderPage(PageId id, const UiContext& c, LcdScreen& s) {
       break;
     default: break;
   }
+}
+
+PageId choosePage(PageId normal, const PageChoice& c) {
+  if (c.safe) return PageId::SafeMode;
+  if (c.overlay) return c.overlayPage;  // auch während einer Meldung: Info zeigt die Fehlercodes
+  if (!c.wifiConfigured) {
+    // Ohne WLAN gibt es nichts anderes zu zeigen; die Simulation nur in der ersten Minute (oder nach 5 s Halten)
+    if (c.setupMode && (!c.sim || c.firstMinute || c.setupTimeLeft)) return PageId::Setup;
+    return normal;
+  }
+  if (c.setupHidden) return normal;
+  if (c.setupMode && (c.setupTimeLeft || (c.apActive && !c.wifiUp && !c.sim))) return PageId::Setup;
+  // WLAN seit Minuten weg (Routertausch?): Hotspot-Daten im Wechsel mit der Meldung
+  if (c.apActive && c.msg == E_WIFI && normal != PageId::Message) return PageId::Setup;
+  return normal;
 }
 
 // --- Seitenfolge -------------------------------------------------------------

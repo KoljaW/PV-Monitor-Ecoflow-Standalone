@@ -713,6 +713,54 @@ TEST(big_views_show_exactly_one_value) {
   for (int v = 0; v <= 100; ++v) filled(static_cast<float>(v));
 }
 
+// Bis 0.9.25 blieb die Einrichtungsseite stehen, solange der Hotspot offen war: weder Taster noch Webinterface halfen
+TEST(setup_page_never_gets_stuck) {
+  PageChoice c;
+  c.setupMode = c.apActive = c.wifiConfigured = c.wifiUp = true;
+  c.setupTimeLeft = true;
+  CHECK(choosePage(PageId::Main, c) == PageId::Setup);
+  c.setupHidden = true;  // Taste oder Pfeil im Webinterface, Hotspot noch offen
+  CHECK(choosePage(PageId::Main, c) == PageId::Main);
+  c.setupHidden = false;
+  c.setupTimeLeft = false;  // niemand tut etwas: endet von selbst
+  CHECK(choosePage(PageId::Today, c) == PageId::Today);
+  // Hotspot wegen WLAN-Ausfall: Daten im Wechsel mit der Meldung, auch das lässt sich wegdrücken
+  c.setupMode = c.wifiUp = false;
+  c.msg = E_WIFI;
+  CHECK(choosePage(PageId::Main, c) == PageId::Setup);
+  CHECK(choosePage(PageId::Message, c) == PageId::Message);
+  c.setupHidden = true;
+  CHECK(choosePage(PageId::Main, c) == PageId::Main);
+  // Doppelklick und abgesicherter Modus gehen vor
+  c.setupHidden = false;
+  c.overlay = true;
+  CHECK(choosePage(PageId::Main, c) == PageId::Info);
+  c.safe = true;
+  CHECK(choosePage(PageId::Main, c) == PageId::SafeMode);
+  // Ersteinrichtung ohne WLAN: bleibt stehen, es gibt nichts anderes zu zeigen
+  PageChoice f;
+  f.setupMode = f.apActive = true;
+  f.setupHidden = true;
+  CHECK(choosePage(PageId::Main, f) == PageId::Setup);
+  f.sim = true;  // Simulation ohne WLAN: nur in der ersten Minute
+  CHECK(choosePage(PageId::Main, f) == PageId::Main);
+  f.firstMinute = true;
+  CHECK(choosePage(PageId::Main, f) == PageId::Setup);
+  // Mit eingerichtetem WLAN gibt es immer einen Weg zurück zur normalen Seite
+  for (int i = 0; i < 128; ++i) {
+    PageChoice x;
+    x.wifiConfigured = x.setupHidden = true;
+    x.setupMode = i & 1;
+    x.apActive = i & 2;
+    x.wifiUp = i & 4;
+    x.setupTimeLeft = i & 8;
+    x.sim = i & 16;
+    x.firstMinute = i & 32;
+    x.msg = i & 64 ? E_WIFI : E_NONE;
+    CHECK(choosePage(PageId::Main, x) == PageId::Main);
+  }
+}
+
 // Startbild: Text stimmt, der Balken wächst, die eigenen Zeichen bleiben gleich (sonst flackert das LCD)
 TEST(boot_screen_animates_without_reloading_glyphs) {
   for (LcdRom rom : {LcdRom::A00, LcdRom::A02}) {
@@ -720,7 +768,7 @@ TEST(boot_screen_animates_without_reloading_glyphs) {
     renderBoot("0.9.25", 0, s);
     CHECK_STR(row(s, 0).c_str(), "     PV-Monitor     ");
     CHECK_STR(row(s, 1).c_str(), "   Version 0.9.25   ");
-    CHECK_STR(row(s, 2).c_str(), "     by KoljaW      ");
+    CHECK_STR(row(s, 2).c_str(), " Die Sonne geht auf ");
     uint32_t id = s.glyphSetId();
     int last = -1;
     for (int i = 0; i <= 100; ++i) {
