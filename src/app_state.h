@@ -64,6 +64,13 @@ struct AppState {
   uint32_t shellyFails = 0;  // Fehlschläge in Folge
   uint32_t shellyRetries = 0;  // abgebrochene Antworten, die beim 2. Versuch klappten
 
+  // Bilanz je Stunde für das Protokoll (statt einer Zeile je Aussetzer), gezählt von shelly/ecoflow/net
+  struct NetStats {
+    uint16_t shellyOk = 0, shellyRetry = 0, shellyMiss = 0;  // Abfragen, 2. Versuch nötig, ganz ausgefallen
+    uint16_t gwOk = 0, gwMiss = 0;                           // Router beim Shelly-Ausfall erreichbar / nicht erreichbar
+    uint16_t efAsk = 0, orphans = 0;                         // EcoFlow neu angefordert, verwaiste Webverbindungen beendet
+  } netStats;
+
   // WLAN
   bool staConnected = false, apActive = false;
   char ip[16] = "";

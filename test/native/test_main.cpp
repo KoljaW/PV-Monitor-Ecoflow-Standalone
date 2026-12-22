@@ -18,6 +18,7 @@
 #include "lcd_screen.h"
 #include "pages.h"
 #include "pb_reader.h"
+#include "send_buffer.h"
 #include "settings_json.h"
 #include "status_led.h"
 #include "simulator.h"
@@ -1876,6 +1877,48 @@ TEST(shelly_full_readings_all_generations) {
   CHECK(parseShellyEm1Full(st, std::strlen(st), 1, r));
   CHECK_NEAR(r.totalW, -480, 0.01);
   CHECK(!parseShellyEm1Full(R"({"sys":{}})", 10, 7, r));
+}
+
+TEST(send_buffer_packs_small_writes) {
+  struct Sink {
+    std::string all;
+    std::vector<size_t> sizes;
+    int failAt = -1;
+  } k;
+  auto fn = [](void* c, const char* p, size_t n) {
+    auto* s = static_cast<Sink*>(c);
+    if (s->failAt == static_cast<int>(s->sizes.size())) return false;
+    s->all.append(p, n);
+    s->sizes.push_back(n);
+    return true;
+  };
+  SendBuffer<16> b;
+  b.begin(fn, &k);
+  std::string want;
+  for (const char* p : {"HTTP/1.1 200\r\n", "ETag", ": ", "x", "\r\n", "\r\n"}) {
+    CHECK(b.write(p, std::strlen(p)));
+    want += p;
+  }
+  CHECK(k.sizes.size() == 1 && k.sizes[0] == 16);  // erst ein volles Paket ist draußen
+  std::string big(50, 'q');
+  want += big;
+  CHECK(b.write(big.data(), big.size()));
+  CHECK(b.flush());
+  CHECK(k.all == want);  // Reihenfolge und Inhalt unverändert
+  for (size_t i = 0; i + 1 < k.sizes.size(); ++i) CHECK(k.sizes[i] == 16);
+  // Fehler bleibt bestehen, bis eine neue Antwort beginnt
+  Sink f;
+  f.failAt = 1;
+  b.begin(fn, &f);
+  CHECK(!b.write(big.data(), big.size()));
+  CHECK(!b.write("a", 1));
+  CHECK(!b.flush());
+  CHECK(f.all.size() == 16);
+  b.begin(fn, &k);
+  b.write("rest", 4);
+  b.discard();
+  CHECK(b.flush() && b.ok());
+  CHECK(k.all == want);
 }
 
 int main() { return tt::runAll(); }

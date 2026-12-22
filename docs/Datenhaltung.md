@@ -131,7 +131,10 @@ Jahr, also unter 1 %.
 |---|---|---|
 | Tageswerte (Sonne, Verbrauch, Bezug, Einspeisung, Akku geladen/geliefert, Spitzen, Akku min/max, Lücken) | solange Platz ist, rund 8–9 Jahre; danach wird jeweils das älteste Jahr gelöscht | ~16 KB pro Jahr |
 | Monatssummen (Jahre werden daraus berechnet) | **dauerhaft** | 36 Byte pro Monat |
-| Tageskurve im 5-Minuten-Raster (Sonne, Haus, Netz, Akku-Leistung, Akkustand) | mindestens 7, höchstens 60 Tage, je nach freiem Platz | 4 KB pro Tag |
+| Tageskurve im 5-Minuten-Raster (Sonne, Haus, Netz, Akku-Leistung, Akkustand) | anfangs rund 30 Tage, mit wachsendem Archiv weniger (nach 5 Jahren rund 10), mindestens 7 | 4 KB pro Tag |
+
+Belegung über die Zeit (am PC mit LittleFS und denselben Regeln durchgespielt, Tag 3 stimmt mit dem Gerät überein):
+leer 24 KB (feste Verwaltung), Tag 3 36 KB, nach 1 Monat 152 KB (59 %), danach jahrelang gleich, höchstens 192 KB (75 %).
 
 Aufräumregeln (`src/datalog_store.cpp`), damit der Speicher **nie voll** wird:
 - Ab 60 % Belegung werden die ältesten Tageskurven gelöscht, mindestens 7 Tage bleiben.

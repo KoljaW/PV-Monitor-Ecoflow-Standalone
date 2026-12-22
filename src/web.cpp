@@ -15,6 +15,7 @@
 #include <WiFi.h>
 #include <esp_http_server.h>
 #include <esp_random.h>
+#include <lwip/sockets.h>
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
 
@@ -29,6 +30,7 @@
 #include "generated/web_index.h"
 #include "logger.h"
 #include "net.h"
+#include "send_buffer.h"
 #include "settings_json.h"
 #include "sha256.h"
 #include "shelly_client.h"
@@ -49,9 +51,50 @@ char hdrStore[6][120];  // Werte zusätzlicher Antwort-Kopfzeilen (müssen bis z
 int hdrCount = 0;
 bool closeAfter = false;  // Verbindung nach der Antwort schließen (z. B. ungelesener Upload)
 
+// Alle Antworten laufen über diesen Puffer (nur die Server-Aufgabe schreibt hier). Größe = ein TCP-Paket.
+pv::SendBuffer<1436> sendBuf;
+uint32_t sendWaitMs = 0;  // in dieser Antwort schon auf Speicher gewartet
+
+// Ein Paket ganz senden. Vorher auf freien Speicher warten: Stockt das Funknetz, sammeln sich die Daten sonst im Gerät
+// an (je Verbindung bis 5,7 KB, dazu die WLAN-Puffer) und EcoFlow und Shelly bekommen keinen Speicher mehr.
+bool sendPacket(void*, const char* p, size_t n) {
+  // Höchstens 2,5 s je Antwort (kurz knapp ist es auch bei jedem TLS-Aufbau von EcoFlow, das ist kein Fehler).
+  for (; ESP.getFreeHeap() < 20000 && sendWaitMs < 2500; sendWaitMs += 25) vTaskDelay(pdMS_TO_TICKS(25));
+  if (ESP.getFreeHeap() < 9000) return false;
+  int fd = httpd_req_to_sockfd(R);
+  while (n) {
+    int k = send(fd, p, n, 0);  // Zeitlimit send_wait_timeout
+    if (k <= 0) return false;
+    p += k;
+    n -= k;
+  }
+  g.hbWeb = nowMs();  // langer Download: der Server arbeitet, er hängt nicht
+  return true;
+}
+
+// Ersatz für send() im Webserver. Außerhalb unserer Handler (z. B. Fehlerantwort des Servers) direkt senden.
+int sendOverride(httpd_handle_t, int fd, const char* buf, size_t len, int flags) {
+  if (!R) return send(fd, buf, len, flags);
+  return sendBuf.write(buf, len) ? static_cast<int>(len) : HTTPD_SOCK_ERR_FAIL;
+}
+
+esp_err_t onOpen(httpd_handle_t hd, int fd) {
+  int on = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);  // gesammelt wird schon hier, also sofort senden
+  return httpd_sess_set_send_override(hd, fd, sendOverride);
+}
+
 struct Scope {
+  ~Scope() { R = nullptr; }
+  // Rest der Antwort senden; bei Fehler die Verbindung schließen
+  esp_err_t finish() {
+    if (!sendBuf.flush()) closeAfter = true;
+    return closeAfter ? ESP_FAIL : ESP_OK;
+  }
   explicit Scope(httpd_req_t* r) {
     R = r;
+    sendBuf.begin(sendPacket, nullptr);
+    sendWaitMs = 0;
     hdrCount = 0;
     closeAfter = false;
     qOk = httpd_req_get_url_query_str(r, qbuf, sizeof qbuf) == ESP_OK;
@@ -111,6 +154,7 @@ void sendRaw(int code, const char* type, const char* data, size_t len) {
   httpd_resp_set_type(R, type);
   commonHeaders();
   httpd_resp_send(R, data, len);
+  sendBuf.flush();  // gleich hinaus, auch wenn der Handler danach noch etwas tut (z. B. Neustart)
 }
 
 void sendJsonChunked(int code, JsonDocument& doc);
@@ -197,10 +241,9 @@ class Chunk {
  private:
   void flush() {
     if (n_ && ok_) ok_ = httpd_resp_send_chunk(R, buf_, n_) == ESP_OK;
-    g.hbWeb = nowMs();  // langer Download: der Server arbeitet, er hängt nicht
     n_ = 0;
   }
-  char buf_[1400];
+  char buf_[512];  // Pakete bildet sendBuf
   size_t n_ = 0;
   bool ok_ = true;
 };
@@ -484,9 +527,13 @@ void sendPending() { sendRaw(200, "application/json", "{\"pending\":true}", 16);
 
 // ------------------------------------------------------------- Handler
 void handleIndex() {
-  httpd_resp_set_status(R, "200 OK");
+  // Unverändert? Dann reicht „304“ statt rund 40 KB: Neuladen geht sofort und belegt kaum Speicher
+  char tag[64];
+  bool same = getHeader("If-None-Match", tag, sizeof tag) && strstr(tag, kWebIndexEtag);
+  httpd_resp_set_status(R, same ? "304 Not Modified" : "200 OK");
+  httpd_resp_set_hdr(R, "ETag", kWebIndexEtag);
   httpd_resp_set_type(R, "text/html; charset=utf-8");
-  httpd_resp_set_hdr(R, "Content-Encoding", "gzip");
+  if (!same) httpd_resp_set_hdr(R, "Content-Encoding", "gzip");
   httpd_resp_set_hdr(R, "Cache-Control", "no-cache");
   httpd_resp_set_hdr(R, "X-Frame-Options", "DENY");
   httpd_resp_set_hdr(R, "X-Content-Type-Options", "nosniff");
@@ -494,7 +541,8 @@ void handleIndex() {
   httpd_resp_set_hdr(R, "Content-Security-Policy",
                      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                      "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-  httpd_resp_send(R, reinterpret_cast<const char*>(kWebIndexGz), sizeof kWebIndexGz);
+  if (same) httpd_resp_send(R, nullptr, 0);
+  else httpd_resp_send(R, reinterpret_cast<const char*>(kWebIndexGz), sizeof kWebIndexGz);
 }
 
 void handleSession() {
@@ -674,6 +722,10 @@ const char* lastErrorCached() {
   if (!readMs || now - readMs > 30000) {
     readMs = now ? now : 1;
     if (!store::loadLastError(buf, sizeof buf)) buf[0] = 0;
+    // Bis 0.9.22 trug sich auch jeder gewollte Neustart (Update, Knopf) als Störung ein
+    size_t n = strlen(buf);
+    constexpr char kOld[] = "] auf Anforderung";
+    if (n >= sizeof kOld - 1 && strcmp(buf + n - (sizeof kOld - 1), kOld) == 0) buf[0] = 0;
   }
   return buf;
 }
@@ -1423,6 +1475,7 @@ void handleLogPeriods() {
 // abgebrochen und die Verbindung geschlossen – nie das ganze Gerät (bis 0.9.8: Absturz, siehe E10)
 void webOutOfMemory(httpd_req_t* r) {
   closeAfter = true;
+  sendBuf.discard();
   static uint32_t n = 0;
   if (n++ % 20 == 0)
     LOGW("web", "Zu wenig Speicher: Anfrage %.40s abgebrochen (frei %u, Block %u)", r->uri,
@@ -1622,10 +1675,10 @@ esp_err_t notFound(httpd_req_t* r, httpd_err_code_t) {
     httpd_resp_set_status(r, "302 Found");
     httpd_resp_set_hdr(r, "Location", "http://192.168.4.1/");
     httpd_resp_send(r, nullptr, 0);
-    return ESP_OK;
+    return sc.finish();
   }
   sendRaw(404, "text/plain", "Nicht gefunden", 14);
-  return ESP_OK;
+  return sc.finish();
 }
 
 void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
@@ -1647,10 +1700,11 @@ void on(const char* uri, httpd_method_t method, esp_err_t (*fn)(httpd_req_t*)) {
     } catch (...) {                    \
       webOutOfMemory(r);               \
     }                                  \
+    esp_err_t res_ = sc.finish();      \
     g.hbWeb = nowMs();                 \
     webTrace(r, millis() - t0_);       \
     diag::mark(diag::kWeb, "frei");    \
-    return closeAfter ? ESP_FAIL : ESP_OK; \
+    return res_;                       \
   }
 
 }  // namespace
@@ -1681,7 +1735,8 @@ void webBegin() {
   c.lru_purge_enable = true;  // bei Bedarf älteste Verbindung schließen statt neue abzuweisen
   c.recv_wait_timeout = 5;
   c.send_wait_timeout = 5;
-  c.stack_size = 7168;  // gemessen 0.9.10: ca. 5,2 KB von 8 KB frei
+  c.stack_size = 8192;  // gemessen 0.9.22 nach 22 h: nur 1,8 KB von 7 KB frei
+  c.open_fn = onOpen;
   c.task_priority = 2;
   c.keep_alive_enable = true;  // tote Verbindungen (Handy weg) nach ~15 s erkennen
   c.keep_alive_idle = 5;

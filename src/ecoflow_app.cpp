@@ -457,7 +457,11 @@ class AppSource : public EcoflowSource {
     }
     switch (policy_.step(in)) {
       case pv::RecoveryAction::RequestData:
-        LOGI("ecoflw", "60 s ohne Daten: neu angefordert");
+        LOGD("ecoflw", "60 s ohne Daten: neu angefordert");
+        {
+          StateLock l;
+          g.netStats.efAsk++;
+        }
         requestData();
         break;
       case pv::RecoveryAction::ReconnectMqtt:

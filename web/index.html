@@ -502,16 +502,19 @@ let CFG=null, ST=null, view='ov', EXPERT=localStorage.getItem('pvExpert')==='1';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // Anfrage mit Zeitlimit: hängt nie endlos, auch wenn das WLAN kurz weg ist
 // Immer nur eine Anfrage zur Zeit: parallele Verbindungen kosten im Gerät je mehrere KB Arbeitsspeicher
-let apiQ=Promise.resolve();
+let apiQ=Promise.resolve();const RT={last:0,avg:0,max:0};  // RT: Antwortzeiten der Statusabfrage in ms
 async function api(p,opt){const prev=apiQ;let done;apiQ=new Promise(r=>done=r);await prev;try{return await api1(p,opt)}finally{done()}}
 async function api1(p,opt={}){
   const o={credentials:'same-origin',...opt,headers:{'X-PV':'1',...(opt.headers||{})}};
   if(o.body&&(o.body.constructor===Object||Array.isArray(o.body))){o.body=JSON.stringify(o.body);o.headers['Content-Type']='application/json';}
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),opt.timeout||10000);o.signal=ac.signal;
-  let r;try{r=await fetch(p,o)}catch(e){throw new Error(e.name==='AbortError'?'Keine Antwort vom Gerät (Zeitüberschreitung)':'Gerät nicht erreichbar')}finally{clearTimeout(to)}
-  let j={}; try{j=await r.json()}catch(e){}
+  // Das Zeitlimit gilt bis zum letzten Byte: Stockt eine Antwort mittendrin, bliebe sonst die ganze Seite stehen (bis 0.9.22)
+  const t0=performance.now();let r,j={},bad=false;
+  try{r=await fetch(p,o);const t=await r.text();try{j=JSON.parse(t)}catch(e){bad=true}}
+  catch(e){throw new Error(e.name==='AbortError'?'Keine Antwort vom Gerät (Zeitüberschreitung)':'Gerät nicht erreichbar')}finally{clearTimeout(to)}
+  if(p==='/api/status'){const d=performance.now()-t0;RT.last=d;RT.avg=RT.avg?RT.avg*.9+d*.1:d;RT.max=Math.max(RT.max,d)}
   if(r.status===401&&p!=='/api/login'){showLogin();throw new Error(j.message||'Bitte anmelden')}
-  if(!r.ok)throw new Error(j.message||('Fehler '+r.status)); return j;
+  if(!r.ok)throw new Error(j.message||('Fehler '+r.status));if(bad)throw new Error('Antwort vom Gerät unvollständig');return j;
 }
 // Langsame Vorgänge (Shelly suchen/testen) laufen im Gerät im Hintergrund: nachfragen, bis fertig
 async function job(url,opt){let r=await api(url,opt);for(let i=0;r&&r.pending&&i<40;i++){await sleep(700);r=await api(url)}if(r&&r.pending)throw new Error('Keine Antwort – bitte nochmal versuchen');return r}
@@ -695,11 +698,12 @@ function errList(){const e=$('#errl');if(!e)return;const on=new Set((ST.errors||
   const act=ERRS.filter(x=>on.has(x[0])),rest=ERRS.filter(x=>!on.has(x[0])),open=e.querySelector('details')?.open;
   e.innerHTML=(act.length?act.map(row).join(''):'<p class="hint">Gerade keine Störung.</p>')+`<details${open?' open':''}><summary>Alle Fehlercodes anzeigen</summary>${rest.map(row).join('')}</details>`}
 async function boot(){
-  let s; try{s=await api('/api/session')}catch(e){return}
+  // Antwortet das Gerät gerade nicht: weiter versuchen statt leer stehen zu bleiben
+  let s;for(;;){try{s=await api('/api/session');if(s.auth)CFG=await api('/api/config');break}catch(e){if(s&&!$('#v-login').classList.contains('hidden'))return;$('#hdrp').classList.add('warn');$('#hdr').textContent='Gerät antwortet nicht – neuer Versuch …';await sleep(2500)}}
+  $('#hdrp').classList.remove('warn');
   $('#hdr').dataset.v='v'+s.version+(s.safeMode?' · abgesichert':'');$('#hdr').textContent=$('#hdr').dataset.v;
   if(!s.auth){showLogin();return}
   remUi(s.remembered|0);
-  CFG=await api('/api/config');
   if(s.setup||s.needPassword||!CFG.ecoflow.sn&&CFG.ecoflow.mode==0&&!s.sim){startWizard(s);return}
   setNav(true);navArrows();go('ov');
 }
@@ -722,7 +726,7 @@ let pollT=null,pollMs=3000,pollN=0,inflight=false,fails=0;
 function startPoll(ms){stopPoll();pollMs=ms;pollLoop()}
 // pollN: eine Schleife, deren Abfrage beim Seitenwechsel noch lief, endet danach (sonst liefen mehrere nebeneinander)
 function stopPoll(){pollN++;clearTimeout(pollT);pollT=null}
-async function pollLoop(){const n=pollN;pollT=null;if(!document.hidden)await refresh();if(n===pollN&&(view==='ov'||view==='diag'||view==='set'))pollT=setTimeout(pollLoop,document.hidden?5000:pollMs)}
+async function pollLoop(){const n=pollN;pollT=null;if(!document.hidden)await refresh();if(n===pollN&&(view==='ov'||view==='diag'||view==='set'))pollT=setTimeout(pollLoop,document.hidden?5000:Math.min(15000,Math.max(pollMs,RT.last*2)))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pollT){stopPoll();pollLoop()}});
 // Verbindungs-LED: Zustand der Live-Daten (Statusabfrage) in der Titelleiste
 let lastOk=0;
@@ -832,7 +836,7 @@ function render(){
       ['WLAN',ST.wifi.connected?rssiWord(ST.wifi.rssiAvg)+(EXPERT?' · '+ST.wifi.rssi+' dBm (Mittel '+ST.wifi.rssiAvg+' dBm), Sendeleistung '+(ST.wifi.txQdBm/4).toString().replace('.',',')+' dBm':'')+' · IP '+ST.wifi.ip:'getrennt'],
       ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.detail?' · '+ST.ecoflow.detail:'')+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')+(ST.shelly.detail?' · '+ST.shelly.detail:'')],
       ['Shelly-Verbindung',(ST.shelly.ip?'IP '+ST.shelly.ip:'–')+(ST.shelly.mode?' · '+ST.shelly.mode:'')+' · Antwort '+ST.shelly.rttMs+' ms · Fehlschläge in Folge '+ST.shelly.fails+' · Wiederholungen '+ST.shelly.retries+' · HTTP '+ST.shelly.http,1],
-      ['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
+      ['Webinterface','Antwortzeit '+Math.round(RT.avg)+' ms, längste '+Math.round(RT.max)+' ms (seit dem Laden der Seite)',1],['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
       ['Letzter Neustart',s.resetReason,1],['Starts gesamt',s.boots,1],['Freier Arbeitsspeicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')',1],
       ['Stapel frei',(s.stacks||[]).map(t=>t[0]+' '+(t[1]<0?'–':t[1])+'/'+t[2]).join(' · '),1],
       ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus'],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)'],

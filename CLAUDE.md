@@ -71,6 +71,10 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - WLAN-Zustand nur über `linkUp()` (`net.cpp`) bzw. `g.staConnected`, nie `WiFi.status()` allein: bleibt bei
   Trennungsgrund 2 auf „verbunden“ (Hänger bis 0.9.20).
+- Webantworten laufen über `sendBuf` (`SendBuffer`, volle Pakete, wartet bei knappem Speicher); eigene Handler geben immer
+  `sc.finish()` zurück. Geschlossene Webverbindungen ohne Gegenstelle räumt `tcpDropOrphans` (`tcp_care.cpp`, Test
+  `test/lwip/run.sh`) auf. lwIP-Listen nur mit `LOCK_TCPIP_CORE`.
+- Browser: Das Zeitlimit in `api1()` muss bis zum letzten Byte gelten, sonst blockiert eine halbe Antwort die Schlange.
 - WLAN-Treiberabfragen (`WiFi.RSSI()`, `getTxPower()` …) nie unter `StateLock`. WLAN-Puffer sind über
   `__wrap_esp_wifi_init` (`net.cpp`, `platformio.ini`) auf 16/16 begrenzt; nach Bibliothekswechsel prüfen, ob es greift.
 - Überwachungen zählen das Alter erst ab Beginn der Verbindung bzw. Ende von Update/Einrichtung (ab 0.9.22). Lange
@@ -133,6 +137,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 ## Vor jedem Commit
 ```bash
 ./test/native/run_tests.sh
+./test/lwip/run.sh   # wenn Webserver/Netzwerk geändert
 for e in esp32c3 esp32c3_demo esp32c3_absturztest; do pio run -e $e; done
 python3 tools/check_size.py
 # Webinterface-JavaScript prüfen (node --check auf den <script>-Teil von web/index.html)

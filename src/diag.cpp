@@ -42,8 +42,8 @@ struct TaskDef {
 };
 // Stapelgrößen wie bei xTaskCreate (main.cpp, net.cpp, ecoflow_task.cpp, shelly_client.cpp, web.cpp)
 // "webjob" und "sim" gibt es nur zeitweise (Auftrag bzw. Simulation)
-const TaskDef kTasks[] = {{"ui", 7168},    {"net", 8192},    {"ecoflow", 8192}, {"shelly", 7168},
-                          {"httpd", 7168}, {"webjob", 6144}, {"log", 6144},    {"sim", 4096}};
+const TaskDef kTasks[] = {{"ui", 7168},    {"net", 7168},    {"ecoflow", 8192}, {"shelly", 7168},
+                          {"httpd", 8192}, {"webjob", 6144}, {"log", 6144},    {"sim", 4096}};
 constexpr int kTaskCount = sizeof kTasks / sizeof kTasks[0];
 
 }  // namespace

@@ -8,11 +8,13 @@
 #include <esp_sntp.h>
 #include <esp_wifi.h>
 #include <esp_task_wdt.h>
+#include <lwip/sockets.h>
 
 #include "app_state.h"
 #include "control.h"
 #include "diag.h"
 #include "logger.h"
+#include "tcp_care.h"
 #include "web.h"
 
 // WLAN-Puffer begrenzen (per Linker um den Aufruf in der Arduino-Bibliothek gelegt, siehe platformio.ini): erlaubt sind
@@ -158,7 +160,7 @@ void netLoop() {
   uint64_t now = nowMs();
   // WLAN-Treiber neu starten: auf Wunsch des Gesundheitswächters oder nach 10 min ohne WLAN (alle 30 min). Ein nur
   // wegen des Ausfalls geöffneter Hotspot wird dafür kurz geschlossen, außer jemand benutzt ihn gerade.
-  bool lostLong = staLostMs && now - staLostMs > 10 * 60 * 1000UL && now - lastResetMs > 30 * 60 * 1000UL;
+  bool lostLong = staLostMs && ageMs(now, staLostMs) > 10 * 60 * 1000UL && ageMs(now, lastResetMs) > 30 * 60 * 1000UL;
   if (g.reqWifiReset || lostLong) {
     g.reqWifiReset = false;
     if (!setupMode && cfg.wifiSsid[0] && (!apUp || WiFi.softAPgetStationNum() == 0)) {
@@ -197,7 +199,7 @@ void netLoop() {
   // Neue Zugangsdaten (curSsid geleert) auch dann übernehmen, wenn das alte WLAN noch verbunden ist
   bool rejoin = connected && configured && strcmp(curSsid, cfg.wifiSsid) != 0;
   if (configured && (!connected || rejoin)) {
-    if (strcmp(curSsid, cfg.wifiSsid) != 0 || now - lastBeginMs >= nextBeginDelay) {
+    if (strcmp(curSsid, cfg.wifiSsid) != 0 || ageMs(now, lastBeginMs) >= nextBeginDelay) {
       strcpy(curSsid, cfg.wifiSsid);
       diag::mark(diag::kNet, "WLAN verbinden");
       WiFi.setHostname(cfg.hostname);
@@ -210,7 +212,7 @@ void netLoop() {
     }
     if (!connected && !staLostMs) staLostMs = now;
     // Nach 5 min ohne WLAN zusätzlich Hotspot (z. B. Routertausch)
-    if (staLostMs && now - staLostMs > 5 * 60 * 1000UL && !apUp) openAp("WLAN seit 5 min weg");
+    if (staLostMs && ageMs(now, staLostMs) > 5 * 60 * 1000UL && !apUp) openAp("WLAN seit 5 min weg");
   }
 
   // Treiberabfragen ohne Zustandssperre: antwortet der WLAN-Treiber nicht, dürfen Anzeige und Webserver nicht mitwarten
@@ -255,7 +257,8 @@ void netLoop() {
     startNtp(cfg);
     // Hotspot schließen, sobald WLAN zurück ist (Einrichtung: nach 15 min Ruhe)
     if (apUp && !setupMode) closeAp();
-    if (apUp && setupMode && now - apOpenedMs > 15 * 60 * 1000UL && WiFi.softAPgetStationNum() == 0) closeAp();
+    // ageMs: openAp() weiter oben setzt einen neueren Stempel als „now“ – ohne schloss der Hotspot sofort wieder (bis 0.9.22)
+    if (apUp && setupMode && ageMs(now, apOpenedMs) > 15 * 60 * 1000UL && WiFi.softAPgetStationNum() == 0) closeAp();
   } else if (mdnsUp) {
     diag::mark(diag::kNet, "mDNS beenden");
     MDNS.end();
@@ -270,6 +273,29 @@ void netLoop() {
   }
 }
 
+// Netzwerkspeicher im Blick behalten: verwaiste Webverbindungen beenden, Engpässe mit Ursache protokollieren
+void careTick() {
+  static uint32_t tick = 0, logged = 20000;
+  uint32_t low = ESP.getMinFreeHeap();
+  if (low + 1500 < logged) {
+    logged = low;
+    TcpInfo t = tcpInfo();
+    char where[48];
+    diag::describe(diag::kWeb, where, sizeof where);
+    LOGW("sys", "Speicher kurz knapp (%u B); Web %u, verwaist %u, unterwegs %u B; %s%s", static_cast<unsigned>(low), t.web,
+         t.orphans, static_cast<unsigned>(t.unacked), where, g.efTlsBusy ? "; EcoFlow-TLS" : "");
+  }
+  bool tight = ESP.getFreeHeap() < 25000;
+  if (++tick % 5 == 0 || tight) {
+    int n = tcpDropOrphans(80, tight ? 3000 : 10000);
+    if (n) {
+      LOGD("web", "%d verwaiste Verbindung(en) beendet", n);
+      StateLock l;
+      g.netStats.orphans += n;
+    }
+  }
+}
+
 void netTask(void*) {
   WiFi.persistent(false);  // Zugangsdaten liegen verschlüsselt in unserem Speicher, nicht im WLAN-NVS
   WiFi.setAutoReconnect(false);
@@ -280,7 +306,7 @@ void netTask(void*) {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // stabilere Verbindung, Webinterface reagiert schneller
   webBegin();
-  uint64_t lastNet = 0, lastWeb = 0;
+  uint64_t lastNet = 0, lastWeb = 0, lastCare = 0;
   for (;;) {
     g.hbNet = nowMs();
     uint64_t now = nowMs();
@@ -291,6 +317,11 @@ void netTask(void*) {
       } catch (...) {  // Speichermangel: nächster Durchlauf in 0,5 s, kein Absturz
         LOGW("wifi", "Zu wenig Speicher im WLAN-Ablauf (frei %u)", static_cast<unsigned>(ESP.getFreeHeap()));
       }
+    }
+    if (now - lastCare >= 1000) {
+      lastCare = now;
+      diag::mark(diag::kNet, "Netzwerkspeicher");
+      careTick();
     }
     if (now - lastWeb >= 10000) {
       lastWeb = now;
@@ -308,7 +339,50 @@ void netTask(void*) {
 
 }  // namespace
 
-void startNetTask() { xTaskCreate(netTask, "net", 8192, nullptr, 2, nullptr); }
+void startNetTask() { xTaskCreate(netTask, "net", 7168, nullptr, 2, nullptr); }
+
+int netPingRouter(uint32_t timeoutMs) {
+  IPAddress gw = WiFi.gatewayIP();
+  if (gw == IPAddress(0, 0, 0, 0)) return -1;
+  int s = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+  if (s < 0) return -1;
+  // ICMP-Echo: Typ 8, Code 0, Prüfsumme, Kennung, Nummer
+  static uint16_t seq = 0;
+  uint16_t id = 0x5056;
+  uint8_t p[8] = {8, 0, 0, 0, static_cast<uint8_t>(id >> 8), static_cast<uint8_t>(id), 0, 0};
+  ++seq;
+  p[6] = static_cast<uint8_t>(seq >> 8);
+  p[7] = static_cast<uint8_t>(seq);
+  uint32_t sum = 0;
+  for (int i = 0; i < 8; i += 2) sum += (p[i] << 8) | p[i + 1];
+  sum = (sum & 0xFFFF) + (sum >> 16);
+  uint16_t ck = static_cast<uint16_t>(~(sum + (sum >> 16)));
+  p[2] = static_cast<uint8_t>(ck >> 8);
+  p[3] = static_cast<uint8_t>(ck);
+  sockaddr_in to = {};
+  to.sin_family = AF_INET;
+  to.sin_addr.s_addr = static_cast<uint32_t>(gw);
+  uint32_t t0 = millis();
+  int res = -1;
+  if (sendto(s, p, sizeof p, 0, reinterpret_cast<sockaddr*>(&to), sizeof to) == sizeof p) {
+    uint8_t in[64];
+    for (uint32_t used; (used = millis() - t0) < timeoutMs;) {
+      uint32_t left = timeoutMs - used;
+      timeval tv = {static_cast<time_t>(left / 1000), static_cast<suseconds_t>(left % 1000 * 1000)};
+      if (left < 10) break;
+      setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+      int k = recv(s, in, sizeof in, 0);
+      if (k <= 0) break;
+      int h = (in[0] & 15) * 4;  // IP-Kopf
+      if (k >= h + 8 && in[h] == 0 && memcmp(in + h + 4, p + 4, 4) == 0) {
+        res = static_cast<int>(millis() - t0);
+        break;
+      }
+    }
+  }
+  close(s);
+  return res;
+}
 
 void netRequestAp() {
   StateLock l;

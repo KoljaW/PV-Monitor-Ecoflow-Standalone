@@ -7,6 +7,7 @@
 #include "datalog_store.h"
 #include "diag.h"
 #include "logger.h"
+#include "tcp_care.h"
 #include "version.h"
 
 namespace {
@@ -18,7 +19,7 @@ RTC_NOINIT_ATTR uint32_t rtcLeftS;  // Restzeit, übersteht einen Absturz (nicht
 constexpr size_t kBuf = 2048;             // je Puffer (zwei im Wechsel), nur solange das Protokoll läuft
 constexpr size_t kFlushAt = 1536;         // ab so viel gesammelten Bytes schreiben ...
 constexpr uint32_t kFlushMs = 30000;      // ... spätestens nach 30 s (jedes Anhängen = 1 Block-Löschung)
-constexpr uint32_t kSnapshotMs = 20000;   // Zustandsaufnahme (5 Zeilen); 30 min passen so in 128 KB
+constexpr uint32_t kSnapshotMs = 20000;   // Zustandsaufnahme (6 Zeilen); 30 min passen so in 128 KB
 
 bool g_on = false;
 uint32_t g_resumeS = 0;
@@ -39,6 +40,9 @@ void snapshot() {
   LOGD("zust", "Speicher frei %u (min %u), Block %u, TLS-Reserve %s, TLS-Aufbau %s", static_cast<unsigned>(f),
        static_cast<unsigned>(mf), static_cast<unsigned>(b), diag::reserveHeld() ? "gehalten" : "frei",
        g.efTlsBusy ? "läuft" : "nein");
+  TcpInfo ti = tcpInfo();
+  LOGD("zust", "TCP: Web %u, verwaist %u, sonst %u, auslaufend %u, unterwegs %u B", ti.web, ti.orphans, ti.other, ti.timeWait,
+       static_cast<unsigned>(ti.unacked));
   diag::StackInfo st[8];
   int n = diag::stacks(st, 8);
   char line[150];

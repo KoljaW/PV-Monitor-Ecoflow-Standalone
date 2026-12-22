@@ -132,6 +132,8 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Bis 0.9.15 löste ein Rechenfehler diesen Neustart oft fälschlich aus (erkennbar an „wartet (seit 0 s)“); ab 0.9.16 behoben. Ab 0.9.14 steht vor „Letzte Störung“ in eckigen Klammern Datum, Uhrzeit und Version – ältere Einträge ohne Klammern stammen von einer früheren Version. Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
 | **Gesundheitswächter (ab 0.9.20):** Arbeitsspeicher dauerhaft unter 20 KB **oder** Webserver antwortet intern nicht | nach 1 min Bericht unter „Letzte Störung“ sichern (übersteht auch Steckerziehen), nach 2 min WLAN neu starten, nach 5 min (Speicher) bzw. 4 min (Webserver) Neustart. Neustart nie in der ersten Stunde nach einem Start |
 | **Gesundheitswächter:** WLAN „verbunden“, aber weder Shelly noch EcoFlow kommen durch | nach 2 min Bericht, nach 3 min WLAN neu starten (höchstens alle 30 min). Deswegen allein kein Neustart, der Router oder das Internet kann weg sein |
+| Browser verschwindet mitten im Laden (Neuladen, PC schläft, Funkloch) | ab 0.9.23: verwaiste Verbindung nach 10 bis 15 s beenden (bei knappem Speicher nach 3 s); vorher blieb der Speicher bis zu 38 min belegt |
+| Shelly verliert einzelne Abfragen | ab 0.9.23: erst nach 3 Fehlschlägen in Folge oder 20 s ohne Wert als E05 melden; Zählung in der Stundenzeile |
 | WLAN war länger als 5 min weg (z. B. Nachtabschaltung) | ab 0.9.22 beginnen alle Wartezeiten nach dem Wiederverbinden neu, kein unnötiger Neustart |
 | WLAN getrennt | sofort neu verbinden, dann mit wachsenden Pausen (5 bis 60 s); nach 5 min zusätzlich Hotspot; ab 0.9.21 nach 10 min und dann alle 30 min den WLAN-Treiber neu starten (außer jemand benutzt gerade den Hotspot). Im Protokoll steht der Trennungsgrund („WLAN getrennt, Grund 2“) |
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
@@ -141,6 +143,22 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | Zu wenig Arbeitsspeicher mitten in einem Vorgang (ab 0.9.10) | nur dieser Vorgang scheitert (Webanfrage, Shelly-Abfrage, EcoFlow-Verbindung: neuer Versuch in 30 s), Meldung „Zu wenig Speicher“ im Protokoll, **kein Absturz** |
 | Zu wenig Arbeitsspeicher für TLS | EcoFlow-Verbindung wird verschoben (alle 30 s neu geprüft) statt mit sicherem Fehlschlag versucht |
 | EcoFlow baut TLS auf | Shelly-Abfragen pausieren für diese Sekunden (Speicherspitze) |
+
+**Stundenzeilen im Protokoll lesen (ab 0.9.23):**
+
+```text
+I sys    Laufzeit 22 h, freier Speicher 45160 (min 27320, Block 29684)
+I netz   -66 dBm; Shelly 880 ok, 12 Wdh, 3 aus (Router ok 2/weg 1); EF neu 1; Web verwaist 4
+```
+
+- `min` ist ab 0.9.23 der echte Tiefstwert seit dem Start (auch für Sekundenbruchteile, z. B. beim TLS-Aufbau) und
+  fällt deshalb niedriger aus als in älteren Versionen.
+- `Wdh`: erst der zweite Versuch klappte. `aus`: beide Versuche scheiterten. `Router ok/weg`: Hat der Router beim ersten
+  Ausfall auf ein Ping geantwortet? **ok** spricht für den Shelly oder dessen Empfang, **weg** für das WLAN des PV Monitors.
+  Manche Router beantworten kein Ping; dann steht dort immer „weg“.
+- `EF neu`: 60 s ohne Daten vom Speicher, neu angefordert. `Web verwaist`: beendete Verbindungen verschwundener Browser.
+- `Speicher kurz knapp (…)` nennt den Tiefstwert, offene und verwaiste Webverbindungen und die Bytes, die noch auf
+  Bestätigung warten.
 
 ## Abgesicherter Modus (E10)
 

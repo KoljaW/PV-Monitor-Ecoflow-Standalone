@@ -277,6 +277,16 @@ static void flushCurve() {
 static void logStacks() {
   diag::StackInfo st[8];
   int n = diag::stacks(st, 8);
+  // nur, wenn ein Wert seit der letzten Meldung gesunken ist (der freie Rest kann nur sinken)
+  static int last[8] = {0};
+  bool changed = false;
+  for (int i = 0; i < n; ++i) {
+    if (st[i].freeBytes >= 0 && (!last[i] || st[i].freeBytes < last[i])) {
+      changed = true;
+      last[i] = st[i].freeBytes;
+    }
+  }
+  if (!changed) return;
   char line[100];
   size_t k = snprintf(line, sizeof line, "Stapel frei:");
   for (int i = 0; i < n && k < sizeof line; ++i)
@@ -297,9 +307,10 @@ static void saveStampedError(const char* what) {
   store::saveLastError(e);
 }
 
-static void restartNow(const char* why) {
+// fault = false: gewollter Neustart (Knopf, Update) – keine „Letzte Störung“ eintragen
+static void restartNow(const char* why, bool fault = true) {
   LOGW("sys", "Neustart: %s", why);
-  saveStampedError(why);
+  if (fault) saveStampedError(why);
   saveEnergy();
   flushCurve();
   delay(300);
@@ -701,7 +712,7 @@ static void uiTask(void*) {
         tip.update(g.model, cfg.tipThresholdW, cfg.tipMinMinutes, dt);
         g.tipActive = tip.active();
         g.errorMask = computeErrors(now);
-        uint32_t fh = ESP.getFreeHeap();
+        uint32_t fh = ESP.getMinFreeHeap();  // echter Tiefstwert, auch zwischen zwei Durchläufen (ab 0.9.23)
         if (fh < g.minFreeHeap) g.minFreeHeap = fh;
         diag::sample(now);
         ctx.today = g.today;
@@ -830,13 +841,20 @@ static void uiTask(void*) {
     if (now - lastHeapLog >= 3600 * 1000ULL) {
       lastHeapLog = now;
       uint32_t minFree;
+      AppState::NetStats ns;
+      int rssi;
       {
         StateLock l;
         minFree = g.minFreeHeap;
+        ns = g.netStats;
+        g.netStats = AppState::NetStats();
+        rssi = lroundf(g.rssiAvg);
       }
       LOGI("sys", "Laufzeit %llu h, freier Speicher %u (min %u, Block %u)", static_cast<unsigned long long>(now / 3600000),
            static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(minFree),
            static_cast<unsigned>(ESP.getMaxAllocHeap()));
+      LOGI("netz", "%d dBm; Shelly %u ok, %u Wdh, %u aus (Router ok %u/weg %u); EF neu %u; Web verwaist %u", rssi, ns.shellyOk,
+           ns.shellyRetry, ns.shellyMiss, ns.gwOk, ns.gwMiss, ns.efAsk, ns.orphans);
       logStacks();
     }
     bool reboot = false, factory = false;
@@ -854,7 +872,7 @@ static void uiTask(void*) {
       delay(1500);
       esp_restart();
     }
-    if (reboot) restartNow(g.rebootWhy ? g.rebootWhy : "auf Anforderung");
+    if (reboot) restartNow(g.rebootWhy ? g.rebootWhy : "auf Wunsch (Knopf oder Update)", g.rebootWhy != nullptr);
     // Abgesicherter Modus: nach der Wartezeit selbst normal neu starten (Gerät heilt sich, wenn die
     // Ursache vorbei ist, z. B. ein vorübergehender Server- oder Netzfehler)
     if (g.safeMode && now > static_cast<uint64_t>(safeRetryMinutes()) * 60000ULL) {

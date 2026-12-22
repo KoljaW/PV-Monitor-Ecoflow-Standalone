@@ -1,6 +1,6 @@
 # PlatformIO-Vorab-Skript: packt web/index.html (gzip) als C-Array nach
 # src/generated/web_index.h. Läuft vor jedem Build, schreibt nur bei Änderung.
-import gzip, os
+import gzip, hashlib, os
 try:
     Import("env")  # noqa: F821 (nur in PlatformIO vorhanden)
     root = env["PROJECT_DIR"]  # noqa: F821
@@ -15,7 +15,9 @@ with open(src, "rb") as f:
 data = gzip.compress(raw, compresslevel=9, mtime=0)
 body = ",".join(str(b) for b in data)
 text = ("// Automatisch erzeugt aus web/index.html - nicht von Hand ändern\n#pragma once\n#include <cstdint>\n"
-        f"static const uint8_t kWebIndexGz[] = {{{body}}};\n")
+        f"static const uint8_t kWebIndexGz[] = {{{body}}};\n"
+        # Kennung des Inhalts: Browser fragt beim Neuladen nur nach, ob sich etwas geändert hat (304)
+        f"static const char kWebIndexEtag[] = \"\\\"{hashlib.sha256(data).hexdigest()[:16]}\\\"\";\n")
 os.makedirs(dst_dir, exist_ok=True)
 old = open(dst).read() if os.path.exists(dst) else ""
 if old != text:

@@ -24,6 +24,7 @@
 #include "diag.h"
 #include "ecoflow_source.h"
 #include "logger.h"
+#include "net.h"
 
 namespace {
 
@@ -220,6 +221,7 @@ void shellyTask(void*) {
   pv::Backoff backoff(3000, 60000);
   uint64_t nextMs = 0;
   uint32_t failsInRow = 0;
+  bool reported = false;  // Störung im Protokoll gemeldet, Ende steht noch aus
   for (;;) {
     g.hbShelly = nowMs();
     try {  // Sicherheitsnetz: Speichermangel bricht nur diese Abfrage ab, nie das Gerät
@@ -270,17 +272,36 @@ void shellyTask(void*) {
         StateLock l;
         g.shelly.lastHttp = http;
         g.shellyFails = ++failsInRow;
+        g.netStats.shellyMiss++;
       }
+      // Einzelner Aussetzer: Liegt es am Shelly oder am eigenen WLAN? Kurz den Router fragen (nur beim ersten Fehlschlag)
+      if (failsInRow == 1 && http < 0 && http > kErrUnexpected) {
+        int ms = netPingRouter(700);
+        LOGD("shelly", "Aussetzer (%d), Router %s %d ms", http, ms >= 0 ? "antwortet nach" : "antwortet nicht,", ms);
+        StateLock l;
+        if (ms >= 0) g.netStats.gwOk++;
+        else g.netStats.gwMiss++;
+      }
+      // Bis zu zwei verlorene Abfragen bei noch frischem Wert sind im Funknetz normal: keine Störung (E05) melden
+      uint64_t lastOk;
+      {
+        StateLock l;
+        lastOk = g.shelly.lastDataMs;
+      }
+      bool blip = http < 0 && http > kErrUnexpected && failsInRow < 3 && lastOk && ageMs(nowMs(), lastOk) < 20000;
       if (http == 401) {
         setShelly(SrcState::AuthError, errText(http));
         nextMs = nowMs() + 60000;  // nicht hämmern (Shelly sperrt sonst)
       } else {
-        setShelly(SrcState::Error, errText(http));
+        if (!blip) setShelly(SrcState::Error, errText(http));
         nextMs = nowMs() + (failsInRow < 3 ? cfg.shellyPollMs : backoff.next((esp_random() & 0xFFFF) / 65536.0f));
         if (failsInRow % 5 == 0) p.ipOk = false;  // Name evtl. auf neue IP gewandert
         if (failsInRow % 10 == 0) p.reset();      // Gerät getauscht? -> neu erkennen
       }
-      if (failsInRow == 1 || failsInRow % 100 == 0) LOGW("shelly", "Abfrage fehlgeschlagen: %s (%d)", errText(http), http);
+      if (!blip && (!reported || failsInRow % 100 == 0)) {
+        reported = true;
+        LOGW("shelly", "Abfrage fehlgeschlagen: %s (%d)", errText(http), http);
+      }
     };
     if (!p.ipOk) {
       p.ipOk = resolveHost(cfg.shellyHost, p.ip, 2000);
@@ -333,6 +354,8 @@ void shellyTask(void*) {
       g.shellyRttMs = rtt;
       g.shellyFails = 0;
       if (p.retried) g.shellyRetries++;
+      g.netStats.shellyOk++;
+      if (p.retried) g.netStats.shellyRetry++;
       snprintf(g.shellyMode, sizeof g.shellyMode, "%s", p.modeName());
       g.shelly.lastHttp = 200;
       g.shelly.lastTransportOkMs = nowMs();
@@ -350,6 +373,8 @@ void shellyTask(void*) {
         snprintf(g.shelly.detail, sizeof g.shelly.detail, "Shelly meldet Messfehler (%s)", r.note[0] ? r.note : "?");
       }
     }
+    if (reported) LOGI("shelly", "Shelly antwortet wieder (nach %u Fehlschlägen)", static_cast<unsigned>(failsInRow));
+    reported = false;
     backoff.reset();
     failsInRow = 0;
     uint16_t minMs = p.gen == 1 ? 2000 : 1000;

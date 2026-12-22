@@ -16,7 +16,7 @@ Netzbezug:       0 W
 
 | Teil | Stand |
 |---|---|
-| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **74 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
+| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **75 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
 | Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`, `esp32c3_absturztest`), **noch nicht auf Hardware getestet** |
 | Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
 | EcoFlow-Protokoll | aus HA-Integrationen + ioBroker; **EcoFlow-Login und Dekodierung am echten Gerät bestätigt** (Mitschnitte 2× Stream Ultra, Haupt- und Nebengerät, ohne PV); Vorzeichen unter Last noch offen |
@@ -43,6 +43,7 @@ Beide stecken hinter derselben austauschbaren Schnittstelle (`src/ecoflow_source
 
 ```bash
 ./test/native/run_tests.sh                 # Tests am PC
+./test/lwip/run.sh                         # Webverbindungen gegen das Original-lwIP (lädt es beim ersten Mal)
 pio run -e esp32c3_demo -t upload          # Hardware mit Simulation testen (Phase 1)
 pio run -e esp32c3 -t upload               # normale Firmware
 ```
@@ -82,6 +83,7 @@ lib/pvcore/        plattformunabhängige Logik (am PC getestet)
 src/               ESP32-spezifisch: Aufgaben, WLAN, Web, EcoFlow, Shelly, LCD, Speicher
 web/index.html     Webinterface (wird beim Build gzip-komprimiert eingebettet)
 test/native/       PC-Tests
+test/lwip/         Versuch: abgebrochene Webverbindungen mit dem Netzwerkcode von Espressif
 tools/phase0/      Python-Skript für Phase 0
 tools/dauerlauf_monitor.py   Aufzeichnung für den 30-Tage-Dauerlauf (Phase 5)
 tools/fixtures/    Erzeugung der Testnachricht

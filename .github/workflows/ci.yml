@@ -9,6 +9,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: C++-Tests der Kernlogik
         run: ./test/native/run_tests.sh
+      - name: Verwaiste Webverbindungen (Original-lwIP von Espressif)
+        run: ./test/lwip/run.sh
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
