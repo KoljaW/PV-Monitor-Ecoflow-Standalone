@@ -10,7 +10,7 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
    (werden nie protokolliert und zusätzlich vor dem Speichern geschwärzt).
    Oben steht eine Zusammenfassung (Speicher, letzte Störung, letzter Absturz), darunter die letzten 80 wichtigen
    Meldungen. Läuft alles normal, kommen kaum neue Zeilen dazu – das ist Absicht.
-3. **Ausführliches Protokoll**, wenn das kurze nicht reicht: Diagnose → Fernhilfe → Dauer wählen
+3. **Ausführliches Protokoll**, wenn das kurze nicht reicht: Diagnose → Fernhilfe → „Ausführliche Aufzeichnung“ → Dauer wählen
    (5, 15 oder 30 min) → „Aufzeichnung starten“. Am besten kurz bevor das Problem meist auftritt. Aufgezeichnet wird
    **alles**: jeder Schritt der Verbindungen zu EcoFlow und Shelly (jede Zustandsänderung und jeder Fehler; von den
    vielen gleichartigen Shelly-Abfragen und EcoFlow-Nachrichten jede 10. bzw. 20. und jede auffällige), jede Webanfrage
@@ -83,10 +83,10 @@ Was hilft (der ESP32-C3 Super Mini ist für seine schwache Antenne bekannt):
 Die LED sitzt **im Taster**. **Nachtlicht**: Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED
 mit „Nachtlicht im Taster“ (Standard 3 %, 0 = aus) – so findet man den Taster im Dunkeln. Ist es zu hell: 1–2 %
 wählen. Mit „Muster auch nachts zeigen“ (Experte) flackert sie bei einer Störung nachts schwach im Takt des Musters.
-Das Nachtlicht gilt nur mit „Mit der Display-Beleuchtung mitdimmen“. Tipp: Die Vorlage „Ruhiges Lebenszeichen“ oder
+Das Nachtlicht gilt nur mit „Mit der Display-Beleuchtung mitdimmen“ (Experte, ab Werk an). Tipp: Die Vorlage „Ruhiges Lebenszeichen“ oder
 das Muster „schwach“ als Grundzustand machen den Taster auch tagsüber sichtbar.
 
-Einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED** als **Matrix**: jede Zeile eine Bedingung,
+Am einfachsten eine Vorlage wählen. Im Expertenmodus einstellbar unter **Webinterface → Einstellungen → Weiße Status-LED** als **Matrix**: jede Zeile eine Bedingung,
 jede Spalte ein Leuchtmuster, rechts der **Vorrang**. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten
 Vorrang (bei Gleichstand die weiter oben). Erfüllte Bedingungen sind in der Tabelle grün markiert, die gewinnende
 Zeile ist hinterlegt; darunter steht „Jetzt: …“.
@@ -212,7 +212,7 @@ Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hinte
 
 **Angemeldet bleiben**: Beim Anmelden „Angemeldet bleiben (30 Tage)“ einschalten – dann fragt dieser
 Browser 30 Tage lang nicht nach dem Passwort, auch nach einem Neustart des Geräts. Danach einmal neu anmelden. Handy
-verloren oder Gerät weitergegeben: **Einstellungen → Webpasswort → „Überall abmelden“** (oder Passwort ändern).
+verloren oder Gerät weitergegeben: **Einstellungen → Webpasswort und Abmelden → „Überall abmelden“** (oder Passwort ändern).
 Höchstens 4 Geräte gleichzeitig; ein fünftes verdrängt das am frühesten ablaufende.
 
 ## Shelly hängt ab und zu
@@ -296,7 +296,7 @@ in der Folge steht, wurde mit den Pfeilen zur Ansicht geholt. Bei Störungen wec
 ## Display blättert nicht mehr von selbst
 
 Nach dem Blättern von Hand (Taster oder Pfeile im Webinterface) hält das Display kurz an. Wie lange, steht unter
-**Einstellungen → Anzeige → „Nach dem Blättern von Hand“** (30 s bis 15 min, oder „anhalten“). In der Übersicht steht
+**Einstellungen → Anzeige → „Nach dem Blättern von Hand“** (Expertenmodus; 30 s bis 15 min, oder „anhalten“). In der Übersicht steht
 unter dem Display-Bild „Automatisches Blättern pausiert – weiter in m:ss“ bzw. „angehalten“, daneben der Knopf
 **„Weiter blättern“**. Automatisch geblättert wird nur, wenn unter „Automatisch weiterblättern alle … Sekunden“ mehr als
 0 steht und mehr als eine Seite gewählt ist.
@@ -318,7 +318,7 @@ und damit kleiner). Hinweise für einen besseren Sensor bei einem späteren Neub
 
 ## Täglicher Neustart (Standard aus)
 
-Unter **Diagnose → System → Täglicher Neustart** lässt sich eine Uhrzeit wählen (z. B. 03:00 Uhr). Das Gerät startet
+Unter **Einstellungen → System → Täglicher Neustart** (Expertenmodus) lässt sich eine Uhrzeit wählen (z. B. 03:00 Uhr). Das Gerät startet
 dann jede Nacht 30 s nach dieser vollen Stunde neu. Vorher sichert es Tageswerte und Verlauf; es fehlen nur die 20–30 s
 des Neustarts.
 

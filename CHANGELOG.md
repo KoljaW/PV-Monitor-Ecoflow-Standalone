@@ -2,6 +2,25 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 0.9.27 – 23.12.2026
+
+- Einstellungen und Diagnose neu geordnet: Jeder Bereich ist ein Eintrag mit Kurzbeschreibung und klappt beim Antippen
+  auf. Die Seite ist am Handy damit etwa einen Bildschirm lang statt acht.
+- Jede Einstellung neu als „normal“ oder „Experte“ eingestuft. Zum Experten gewandert: Verhalten nach dem Blättern von
+  Hand, Zeichensatz, Pfeile am Display-Bild, Feinheiten der LED, täglicher Neustart. „System“ steht jetzt unter Einstellungen.
+- Hilfetexte überarbeitet und ergänzt, Fachwörter und lange Beschriftungen entfernt. Felder, die gerade nicht gelten,
+  sind ausgeblendet (Nachtzeiten, Shelly, Lichtsensor).
+- Größere Schrift (nichts unter 13 px), größere Tippflächen, deutliche Ränder an Feldern und Schaltern.
+- Farben neu gerechnet: Haus und Netz waren sich zu ähnlich, vor allem bei Farbsehschwäche. Netz ist jetzt Magenta. Im
+  dunklen Modus war weiße Schrift auf hellgrünen Knöpfen kaum lesbar.
+- Tageskurve: Der Akkustand hat ein eigenes Feld unter der Leistung (vorher zweite Skala rechts), Zahlen am Handy lesbar.
+- Energiefluss: Jede Linie zeigt die richtige Richtung, die Netzlinie lief bisher optisch bis ins Haus.
+- Behoben: „Speichern“ in einem Bereich verwarf ungespeicherte Änderungen in anderen. Geänderte Bereiche sind jetzt mit
+  „nicht gespeichert“ markiert, beim Verlassen der Seite kommt eine Rückfrage.
+- Passwörter lassen sich beim Eintippen anzeigen; das neue Webpasswort wird zur Sicherheit zweimal abgefragt.
+- „Abmelden“ ist am Handy aus der unteren Leiste zu Einstellungen → Webpasswort und Abmelden gewandert.
+- Tabelle der letzten 31 Tage passt aufs Handy; ein Schatten zeigt, wo eine Tabelle seitlich weitergeht.
+
 ## 0.9.26 – 23.12.2026
 
 - Einrichtungsseite blieb auf dem Display hängen, solange der Hotspot offen war – behoben. Ein kurzer Tastendruck oder ein

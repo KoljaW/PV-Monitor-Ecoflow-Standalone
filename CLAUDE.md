@@ -109,14 +109,22 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Diagramme rechnen im Browser (Zoom, Wertanzeige); dafür keine zusätzlichen Anfragen ans Gerät.
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
-  - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und
-    Großansichten, Doppelklick, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
-    LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Verlauf löschen, Update, Neustart,
-    Werkseinstellungen, täglicher Neustart, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
-  - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Feinzeiten der Anzeige,
-    LED-Matrix und -Schwellen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, ganze Karte „Berechnung“,
-    Simulation, Gerätename, Zeitzone, Zeitserver, Vergleichswerte, Zähler, Speicher, dBm und mV.
-  - Jede Experteneinstellung bekommt eine kurze Erklärung (`.hint`).
+  - Laie: WLAN-Name und -Passwort, EcoFlow-Konto und Seriennummer (andere Zugangsart eingeklappt), Shelly suchen, Adresse
+    und Passwort, Seiten und Großansichten, automatisches Blättern, Doppelklick, Tipp, Farbe des Display-Bilds,
+    Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest-, Höchst- und feste Helligkeit, LED-Vorlage, -Helligkeit und
+    Nachtlicht, Webpasswort und Abmelden, Sicherung, Verlauf löschen, Protokoll, QR-Zettel, Update, Neustart,
+    Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
+  - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Verhalten nach Handbetrieb,
+    Überspringen von Großansichten, Pfeile am Display-Bild, Zeichensatz, Feinzeiten der Anzeige, LED-Matrix, -Schwellen und
+    Mitdimmen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, Karte „Berechnung“, Karte „System“ (täglicher
+    Neustart, Gerätename, Zeitzone, Zeitserver), Simulation, Vergleichswerte, Zähler, Speicher, dBm und mV.
+  - Jede Einstellung bekommt eine kurze Erklärung (`.hint`). Aussagen darin am Code prüfen. Beschriftung kurz, Einheiten
+    ausgeschrieben, Zusätze in den Hilfetext statt in Klammern. Jedes Feld hat ein `<label for>`.
+- **Gestaltung:** Bereiche in Einstellungen/Diagnose sind `.card.fold` mit `data-sub` (Kurzbeschreibung), einer offen.
+  Abhängige Felder: `data-if="Schalter-ID"`. Karten mit `data-save` werden bei Änderungen `dirty`; ein Speichern darf
+  andere `dirty`-Karten nicht neu füllen. Farben nur über die CSS-Variablen: Text ≥ 4,5:1, Ränder von Feldern (`--fld`)
+  ≥ 3:1, Schrift auf Knöpfen `--on`. `--sun/--house/--batt/--grid` nur nach neuer Prüfung auf Farbsehschwäche ändern.
+  Schrift nie unter 13 px, Tippflächen ab 40 px. Diagramm: eine Skala je Feld, keine zweite Achse.
 - **Webserver** (`esp_http_server`): kein Handler darf lange blockieren. Alles, was über ca. 1 s dauern kann
   (Netzwerksuche, Tests anderer Geräte), läuft als Auftrag in der Hilfsaufgabe `webjob`; die Seite fragt nach
   (`job()` in `index.html`). Antworten über ca. 2 KB stückweise (`Chunk`). Abfragen im Browser nacheinander (`api()` reiht ein), mit

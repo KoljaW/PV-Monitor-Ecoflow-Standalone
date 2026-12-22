@@ -5,109 +5,128 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PV Monitor</title>
 <style>
-:root{--bg:#eef2ee;--card:#fff;--ink:#17201b;--mut:#5d6762;--acc:#16794c;--acc2:#0f5c39;--warn:#b25e00;--err:#c0261d;--line:#dce3dd;
---sun:#f2a900;--house:#2f6fdc;--batt:#16a34a;--grid:#7a5af8;--shadow:0 1px 2px rgba(16,24,20,.06),0 6px 20px rgba(16,24,20,.06);--r:16px}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--card:#181e1b;--ink:#eef2ef;--mut:#9aa5a0;--acc:#4cc98a;--acc2:#7ee0ad;--warn:#f0a845;--err:#ff8a80;--line:#2a332e;
---sun:#ffc23d;--house:#6c9bff;--batt:#4ade80;--grid:#a78bfa;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.25)}}
+/* Farben: Text mindestens 4,5:1, Ränder von Eingaben und Schalter mindestens 3:1. Die vier Energiefarben sind auch bei
+   Rot-Grün-Schwäche unterscheidbar (gerechnet). --on = Schrift auf farbigen Knöpfen, --fld = Rand von Eingaben */
+:root{color-scheme:light dark;--bg:#eef2ee;--card:#fff;--ink:#17201b;--mut:#525c57;--acc:#16794c;--acc2:#0f5c39;--on:#fff;--warn:#8f4a00;--err:#b3231a;--line:#dce3dd;--fld:#7f8a84;--sim:#6b3fa0;
+--sun:#e09a00;--house:#2563d6;--batt:#12873c;--grid:#b0338f;--feed:#0f6b34;--buy:#9a3412;--shadow:0 1px 2px rgba(16,24,20,.06),0 4px 14px rgba(16,24,20,.05);--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--card:#181e1b;--ink:#eef2ef;--mut:#a9b4ae;--acc:#4cc98a;--acc2:#7ee0ad;--on:#06251a;--warn:#f0a845;--err:#ff8a80;--line:#2a332e;--fld:#6f7b75;--sim:#c4a7f5;
+--sun:#ffc23d;--house:#5b93ff;--batt:#2fae5c;--grid:#d95fb0;--feed:#6ee7a0;--buy:#ffb07a;--shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25)}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:calc(var(--stick,106px) + 64px)}
 body{margin:0;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;color:#fff;
-background:linear-gradient(120deg,#0f5c39 0%,#16794c 55%,#d48a00 140%);position:sticky;top:0;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+background:linear-gradient(120deg,#0f5c39 0%,#16794c 100%);position:sticky;top:0;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 header h1{font-size:20px;margin:0;display:flex;align-items:center;gap:10px;letter-spacing:.2px}
 header h1 svg{width:28px;height:28px}
-header .pill{white-space:nowrap;background:rgba(255,255,255,.18);color:#fff}
-nav{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:2}
+header .pill{white-space:nowrap;background:rgba(0,0,0,.28);color:#fff}
+nav{display:flex;justify-content:center;gap:6px;overflow-x:auto;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:2}
 nav button svg{width:18px;height:18px;margin-right:6px;vertical-align:-4px}
-nav button{background:none;border:0;padding:10px 14px;font:inherit;font-size:15px;color:var(--mut);border-radius:999px;white-space:nowrap;cursor:pointer;transition:.15s}
+nav button{background:none;border:0;padding:10px 14px;font:inherit;font-size:16px;color:var(--mut);border-radius:999px;white-space:nowrap;cursor:pointer;transition:.15s}
 nav button:hover{background:var(--bg)}
-nav button.on{background:var(--acc);color:#fff;font-weight:600}
+nav button.on{background:var(--acc);color:var(--on);font-weight:600}
 main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
-.card h2{font-size:18px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
-.card h3{font-size:13px;margin:22px 0 2px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px}
-summary{margin:14px 0 4px;font-weight:600;cursor:pointer;color:var(--acc)}
+.card h2{font-size:19px;line-height:1.3;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h3{font-size:17px;line-height:1.3;margin:26px 0 0;padding-top:22px;border-top:1px solid var(--line)}
+.card h2+h3,.card h2+div>h3:first-child{margin-top:0;padding-top:0;border-top:0}
+.card h3+label,.card h3+.grid2 label{margin-top:12px}.card h2+label,.card h2+.grid2 label{margin-top:0}
+/* Aufklappbare Bereiche (Einstellungen, Diagnose): geschlossen nur Name und Kurzbeschreibung */
+.fold{padding:0 18px}.fold.open{padding-bottom:18px}
+.fold:not(.open)>:not(h2){display:none!important}
+.fold h2{margin:0 -18px}.fold h2 button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:12px 18px;border:0;border-radius:var(--r);background:none;color:inherit;font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.fold h2 small{display:block;margin-top:2px;font-size:15px;font-weight:400;color:var(--mut)}
+.fold h2 button:hover .ft{color:var(--acc)}
+.fold.open h2{margin-bottom:6px}.fold.open h2 button{padding-bottom:6px;min-height:0}
+.chev{flex:none;width:11px;height:11px;border:solid var(--mut);border-width:0 2.5px 2.5px 0;transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.open .chev{transform:translateY(3px) rotate(225deg)}
+.dirty .ft:after{content:"nicht gespeichert";display:inline-block;margin-left:8px;padding:1px 10px;border-radius:999px;font-size:14px;font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--card))}
+#v-set:not(.anyopen) .jump{display:none}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:2px}
+summary{margin:16px 0 0;padding:9px 0;font-weight:600;cursor:pointer;color:var(--acc)}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tile{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 14px 12px;box-shadow:var(--shadow)}
 .tile:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c,var(--acc))}
-.tile .l{color:var(--mut);font-size:15px;display:flex;align-items:center;gap:6px}
+.tile .l{color:var(--mut);font-size:16px;display:flex;align-items:center;gap:6px}
 .tile .l svg{width:20px;height:20px;color:var(--c)}
 .tile .v{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
-.tile .s{font-size:14px;color:var(--mut);min-height:1.4em}
+.tile .s{font-size:15px;color:var(--mut);min-height:1.4em}
 /* Netz-Kachel: auf einen Blick, ob eingespeist oder bezogen wird */
-.tile .gd{font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;display:none;white-space:nowrap}
+.tile .gd{font-size:14px;font-weight:700;padding:1px 9px;border-radius:999px;display:none;white-space:nowrap}
 .tile.feed,.tile.buy{transition:background .4s}
 .tile.feed{background:linear-gradient(135deg,rgba(22,163,74,.13),var(--card) 70%)}
 .tile.buy{background:linear-gradient(135deg,rgba(234,88,12,.14),var(--card) 70%)}
-.tile.feed .gd{display:inline-block;background:rgba(22,163,74,.16);color:#15803d}
-.tile.buy .gd{display:inline-block;background:rgba(234,88,12,.15);color:#c2410c}
+.tile.feed .gd{display:inline-block;background:rgba(22,163,74,.14);color:var(--feed)}
+.tile.buy .gd{display:inline-block;background:rgba(234,88,12,.13);color:var(--buy)}
 .tile.even .gd{display:inline-block;background:var(--bg);color:var(--mut)}
-@media (prefers-color-scheme:dark){.tile.feed .gd{color:#4ade80}.tile.buy .gd{color:#fb923c}}
 .errl{border-top:1px solid var(--line);padding:9px 0}
 .errl.on{background:linear-gradient(90deg,rgba(234,88,12,.12),transparent);margin:0 -10px;padding:9px 10px;border-radius:10px;border-top-color:transparent}
-.errl b{display:inline-block;min-width:38px}.errl .w{font-size:14px;color:var(--mut);margin-top:2px}
+.errl b{display:inline-block;min-width:38px}.errl .w{font-size:15px;color:var(--mut);margin-top:2px}
 .tile .bar{height:6px;border-radius:9px;background:var(--bg);margin-top:6px;overflow:hidden}
 .tile .bar i{display:block;height:100%;width:0;background:var(--c);border-radius:9px;transition:width .6s}
 #t-sun{--c:var(--sun)} #t-house{--c:var(--house)} #t-soc{--c:var(--batt)} #t-grid{--c:var(--grid)}
 .old .v{color:var(--warn)} .miss .v{color:var(--mut)}
-label{display:block;margin:12px 0 4px;font-weight:600;font-size:15px}
-.hint{color:var(--mut);font-size:14px;margin:4px 0}
-input,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+label{display:block;margin:20px 0 6px;font-weight:600;font-size:16px;line-height:1.35}
+.hint{color:var(--mut);font-size:15px;line-height:1.45;margin:6px 0 0}
+input,select{width:100%;min-height:48px;font:inherit;padding:10px 12px;border:1px solid var(--fld);border-radius:10px;background:var(--card);color:var(--ink);transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
-input[type=checkbox]{appearance:none;-webkit-appearance:none;width:44px;min-width:44px;height:26px;padding:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0 12px 0 0;border:0;transition:background .2s}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:44px;min-width:44px;height:26px;min-height:0;padding:0;border-radius:999px;background:var(--fld);position:relative;cursor:pointer;margin:0 12px 0 0;border:0;transition:background .2s}
 input[type=checkbox]:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
-input[type=checkbox]:checked{background:var(--acc)} input[type=checkbox]:checked:after{left:21px}
+input[type=checkbox]:before{content:"";position:absolute;inset:-10px}input[type=checkbox]:checked{background:var(--acc)} input[type=checkbox]:checked:after{left:21px}
 input[type=checkbox]:disabled{opacity:.5}
-input[type=radio]{width:20px;height:20px;padding:0;margin:0;accent-color:var(--acc);cursor:pointer}
-input[type=file]{padding:8px}
-.chk{display:flex;align-items:center;margin:12px 0;font-weight:400}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-button.b{font:inherit;font-size:16px;font-weight:600;padding:11px 18px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer;margin:12px 8px 0 0;transition:transform .05s,filter .15s}
+input[type=radio]{width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:var(--acc);cursor:pointer}
+input[type=file]{padding:7px}input[type=file]::file-selector-button{font:inherit;font-size:15px;font-weight:600;padding:6px 12px;margin-right:10px;border:0;border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chk{display:flex;align-items:center;margin:14px 0 0;min-height:44px;font-weight:400;cursor:pointer}
+.chk+.hint{margin-top:2px}
+.pwf{position:relative;display:block}.pwf input{padding-right:104px}.pwf button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 12px;border:0;border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:end}
+button.b{font:inherit;font-size:16px;font-weight:600;min-height:48px;padding:11px 18px;border-radius:12px;border:0;background:var(--acc);color:var(--on);cursor:pointer;margin:18px 10px 0 0;transition:transform .05s,filter .15s}
 button.b:hover{filter:brightness(1.08)} button.b:active{transform:translateY(1px)}
-button.b.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.b.sec{background:var(--card);color:var(--ink);border:1px solid var(--fld)}
 button.b.dang{background:var(--err)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+table{width:100%;border-collapse:collapse;font-size:16px}
+td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:0}
 td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .msg{padding:10px 12px;border-radius:10px;margin:12px 0;background:var(--bg)}
-.msg.err{color:var(--err);background:color-mix(in srgb,var(--err) 10%,var(--card))} .msg.ok{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
-.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--bg);font-weight:600}
-.pill.ok{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card))} .pill.err{color:var(--err);background:color-mix(in srgb,var(--err) 12%,var(--card))} .pill.warn{color:var(--warn)}
+.msg.err{color:var(--err);background:color-mix(in srgb,var(--err) 10%,var(--card))} .msg.ok{color:var(--acc2);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;background:var(--bg);font-weight:600}
+.pill.ok{color:var(--acc2);background:color-mix(in srgb,var(--acc) 14%,var(--card))} .pill.err{color:var(--err);background:color-mix(in srgb,var(--err) 12%,var(--card))} .pill.warn{color:var(--warn)}
 .hidden{display:none!important}
-.net{display:flex;justify-content:space-between;padding:12px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer}
+.net{display:flex;justify-content:space-between;gap:10px;min-height:48px;padding:11px 12px;border:1px solid var(--fld);border-radius:10px;margin:6px 0;cursor:pointer}
 .net:hover{border-color:var(--acc)}
-.steps{color:var(--mut);font-size:15px;margin-bottom:8px}
+.steps{color:var(--mut);font-size:16px;margin-bottom:8px}
 code{background:var(--bg);padding:1px 5px;border-radius:5px}
 /* Energiefluss */
 .flow{padding:10px 8px 4px}
-.flow svg{width:100%;height:auto;display:block}
+.flow svg{width:100%;max-width:480px;height:auto;display:block;margin:0 auto}
 .flow .node circle{fill:var(--card);stroke-width:3}
-.flow .node text{fill:var(--ink);font-size:13px;font-weight:700;text-anchor:middle}
-.flow .node .lbl{fill:var(--mut);font-size:12px;font-weight:500}
+.flow .node text{fill:var(--ink);font-size:14px;font-weight:700;text-anchor:middle}
+.flow .node .lbl{fill:var(--mut);font-size:14px;font-weight:500}
 .flow .ln{fill:none;stroke:var(--line);stroke-width:4;stroke-linecap:round}
 .flow .fl{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:2 12;opacity:0;transition:opacity .4s}
 .flow .fl.on{opacity:1;animation:dash 1s linear infinite} .flow .fl.rev{animation-direction:reverse}
 @keyframes dash{to{stroke-dashoffset:-14}}
 /* Verlauf */
-.chart{margin-top:10px;background:var(--bg);border-radius:12px;padding:6px}
+.chart{margin-top:14px}
 .chart svg{width:100%;height:auto;display:block}
 .chart .ax{stroke:var(--line);stroke-width:1}
 .chart .z{stroke:var(--mut);stroke-width:1}
-.chart text{fill:var(--mut);font-size:19px}
-.czbar{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap}
-.czbar button:not(.mini){font:inherit;font-size:20px;line-height:1;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chart text{fill:var(--mut);font-size:15px}.chart .t{fill:var(--ink);font-weight:600}
+.czbar{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:16px;flex-wrap:wrap}
+.czbar button:not(.mini){font:inherit;font-size:20px;line-height:1;width:46px;height:44px;border-radius:10px;border:1px solid var(--fld);background:var(--card);color:var(--ink);cursor:pointer}
 .czbar button:disabled{opacity:.35;cursor:default}
-.czbar #czl{min-width:96px;text-align:center;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:8px}
-.legend span:before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:middle}
-.legend span.dash:before{width:18px;border-radius:0;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 10px)}
-.tw{overflow-x:auto}
+.czbar #czl{min-width:100px;text-align:center;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--ink);margin-top:12px}
+.legend span:before{content:"";display:inline-block;width:16px;height:5px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:middle}
+/* Schatten am Rand zeigt: hier geht es seitlich weiter */
+.tw{overflow-x:auto;background:linear-gradient(to right,var(--card) 30%,transparent),linear-gradient(to left,var(--card) 30%,transparent) 100% 0,linear-gradient(to right,rgba(100,110,105,.32),transparent),linear-gradient(to left,rgba(100,110,105,.32),transparent) 100% 0;background-repeat:no-repeat;background-size:40px 100%,40px 100%,10px 100%,10px 100%;background-attachment:local,local,scroll,scroll}
+#dlinfo td,#sys td{overflow-wrap:anywhere}#dlinfo td:first-child,#sys td:first-child{min-width:8.5em;padding-right:12px}
+.grid2+.tw{margin-top:16px}.tw #hist{min-width:0}
 .tw table{min-width:520px}
 .tw td,.tw th{white-space:nowrap}
-.tw th{font-size:12px;color:var(--mut);text-align:right;padding:4px;font-weight:600}
-.tw th:first-child{text-align:left}
-.tw td{text-align:right}
+.tw th{font-size:14px;color:var(--mut);text-align:right;padding:4px 0 4px 12px;font-weight:600}
+.tw th:first-child,.tw td:first-child{padding-left:0}.tw th:first-child{text-align:left}
+.tw td{text-align:right;padding-left:12px}
 .tw td:first-child{text-align:left}
 /* Display-Spiegel */
 .lcd{background:#1f3d0f;border-radius:12px;padding:12px;display:inline-block;max-width:100%;box-shadow:inset 0 0 0 3px #142a09,0 2px 10px rgba(0,0,0,.2)}
@@ -116,18 +135,18 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 /* Sprungleiste: bleibt beim Scrollen oben stehen (kein Hochscrollen nötig) */
 .jump{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;position:sticky;top:var(--stick,106px);z-index:1;background:var(--bg);padding:8px 2px;margin:-8px -2px 10px;scrollbar-width:none}
 .jump::-webkit-scrollbar{display:none}
-.jump a{flex:0 0 auto;font-size:14px;padding:7px 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;white-space:nowrap}
-.jump a:hover{border-color:var(--acc);color:var(--acc)} .jump a.on{background:var(--acc);border-color:var(--acc);color:#fff}
-#totop{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:50px;height:50px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:24px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5;cursor:pointer}
+.jump a{flex:0 0 auto;display:flex;align-items:center;min-height:44px;font-size:15px;padding:0 15px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;white-space:nowrap}
+.jump a:hover{border-color:var(--acc);color:var(--acc)} .jump a.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+#totop{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:50px;height:50px;border-radius:50%;border:0;background:var(--acc);color:var(--on);font-size:24px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5;cursor:pointer}
 #totop.show{opacity:.95;pointer-events:auto}
 /* Expertenmodus */
 body:not(.expert) .x{display:none!important}
 .xbar{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .xbar input{margin:0}
-.xtag{font-size:11px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn);font-weight:700;letter-spacing:.3px;text-transform:none;vertical-align:middle}
+.xtag{display:inline-block;font-size:13px;line-height:1.5;padding:0 9px;border-radius:999px;background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn);font-weight:600;vertical-align:middle}
 header .pill.warn{background:#b25e00;color:#fff}
 /* Verbindungs-LED in der Titelleiste: grün = Live-Daten, gelb = Antwort verzögert, rot = keine Verbindung, grau = pausiert */
-.mini{font:inherit;font-size:13px;font-weight:600;padding:3px 11px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer;margin-left:6px;vertical-align:1px}
+.mini{font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:3px 14px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer;margin-left:6px;vertical-align:1px}
 #live{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#9aa5a0;box-shadow:0 0 0 2px rgba(255,255,255,.18);transition:background .3s}
 #live.on{background:#5ee08f;box-shadow:0 0 0 2px rgba(94,224,143,.25),0 0 6px rgba(94,224,143,.8)}
 #live.on.beat{animation:beat .9s ease-out}
@@ -136,29 +155,29 @@ header .pill.warn{background:#b25e00;color:#fff}
 #live.off{background:#ff6b5e;box-shadow:0 0 0 2px rgba(255,107,94,.3)}
 @media (prefers-reduced-motion:reduce){#live.on.beat{animation:none}}
 header{flex-wrap:wrap}
-#simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:14px}
+#simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:15px}
 #safecard{border:2px solid var(--err)}#safecard h2{color:var(--err)}#safecard ol{margin:6px 0 10px;padding-left:22px}#safecard li{margin:4px 0}
-.crash{font-size:13px;background:color-mix(in srgb,var(--err) 8%,var(--card));border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+.crash{font-size:14px;background:color-mix(in srgb,var(--err) 8%,var(--card));border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
 #qrc svg{display:block;width:min(260px,70vw);background:#fff;border-radius:8px;margin:10px 0}#qrc ol{padding-left:22px;line-height:1.5}
 @media print{body.pqr>*:not(main),body.pqr main>*:not(#v-diag),body.pqr #v-diag>*:not(#d-qr),body.pqr #d-qr>*:not(#qrc){display:none!important}body.pqr,body.pqr #d-qr,body.pqr #qrc *{background:#fff;color:#000;box-shadow:none;border:0}body.pqr #qrc{font-size:15pt}body.pqr #qrc svg{width:75mm}}
-#simbar.hidden{display:none}#simbar button{background:#fff;color:#6b3fa0;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;flex:none}
-.simst{font-size:14px;margin:8px 0}
-.shv td,.shv th{padding:6px 4px;font-size:14px;text-align:right}.shv td:first-child{text-align:left}
+#simbar.hidden{display:none}#simbar button{background:#fff;color:#6b3fa0;border:0;border-radius:8px;min-height:40px;padding:5px 14px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;flex:none}
+.simst{font-size:15px;margin:14px 0 0}
+.shv td,.shv th{padding:6px 4px;font-size:15px;text-align:right}.shv td:first-child{text-align:left}
 /* Display-Spiegel mit Blättern */
 .lcdnav{display:flex;align-items:center;justify-content:center;gap:8px}
 .lcdnav .lcd{min-width:0}
-.lcdnav button{flex:0 0 46px;height:72px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation}
-.lcdnav button:active{background:var(--acc);color:#fff}
+.lcdnav button{flex:0 0 46px;height:72px;border-radius:12px;border:1px solid var(--fld);background:var(--card);color:var(--ink);font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation}
+.lcdnav button:active{background:var(--acc);color:var(--on)}
 /* LED-Matrix */
 .mx{overflow-x:auto;margin:10px -6px 0;padding:0 6px}
-.mx table{font-size:14px;min-width:640px}
-.mx th{font-weight:600;font-size:12px;color:var(--mut);padding:4px 2px;vertical-align:bottom;text-align:center;line-height:1.2}
+.mx table{font-size:15px;min-width:720px}
+.mx th{font-weight:600;font-size:13px;color:var(--mut);padding:4px 2px;vertical-align:bottom;text-align:center;line-height:1.2}
 .mx th:first-child,.mx td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;min-width:150px}
 .mx td{text-align:center;padding:6px 2px;vertical-align:middle;min-width:46px}
 .mx td:last-child{text-align:center}
 .mx tr.act td:first-child{color:var(--acc);font-weight:700}
 .mx tr.win td{background:color-mix(in srgb,var(--acc) 9%,var(--card))}
-.mx input[type=number]{width:52px;padding:5px;text-align:center}
+.mx input[type=number]{width:52px;min-height:36px;padding:5px;text-align:center}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:middle}
 .act .dot{background:var(--acc);box-shadow:0 0 6px var(--acc)}
 .led{display:block;margin:4px auto 4px;width:18px;height:18px;border-radius:50%;background:#fffbe8;box-shadow:0 0 10px 3px rgba(255,236,170,.9);border:1px solid #d9d2b0;cursor:pointer}
@@ -177,22 +196,23 @@ header{flex-wrap:wrap}
 .po .hd{touch-action:none;cursor:grab;color:var(--mut);font-size:20px;line-height:1;padding:6px 6px;border-radius:8px}
 .po .hd:active{cursor:grabbing}
 .po .no{min-width:26px;height:26px;border-radius:50%;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
-.po li:first-child .no{background:var(--acc);color:#fff}
+.po li:first-child .no{background:var(--acc);color:var(--on)}
 .po .nm{flex:1;min-width:0;line-height:1.25;font-size:16px}
-.po .nm small{display:block;color:var(--mut);font-size:13px}
-.po .ib{border:0;background:transparent;color:var(--mut);font-size:17px;width:30px;height:34px;border-radius:8px;cursor:pointer;flex:none}
+.po .nm small{display:block;color:var(--mut);font-size:14px}
+.po .ib{border:0;background:transparent;color:var(--ink);font-size:18px;width:36px;height:44px;border-radius:8px;cursor:pointer;flex:none}
 .po .ib:hover{background:var(--bg);color:var(--ink)}
 .po .ib:disabled{opacity:.25;cursor:default}
-.poadd{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
-.poadd button{font:inherit;font-size:14px;padding:5px 11px;border-radius:999px;border:1px dashed var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+.poadd{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+.poadd button{font:inherit;font-size:15px;min-height:42px;padding:5px 14px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}
 .poadd button::before{content:"+ ";font-weight:700}
 /* Handy: Navigation als Leiste unten (mit dem Daumen erreichbar, alles sichtbar) */
 @media (max-width:600px){nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:4;justify-content:space-around;gap:0;overflow:visible;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 14px rgba(0,0,0,.08)}
-nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;font-size:11.5px;border-radius:12px}
+nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;font-size:min(13.5px,3.65vw);border-radius:12px}
+nav button[data-v=logout]{display:none}
 nav button svg{width:23px;height:23px;margin:0}
-nav button.on{background:color-mix(in srgb,var(--acc) 13%,var(--card));color:var(--acc)}
+nav button.on{background:color-mix(in srgb,var(--acc) 13%,var(--card));color:var(--acc2)}
 main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inset-bottom))}}
-@media (max-width:520px){.grid2{grid-template-columns:1fr}.tile .v{font-size:27px}main{padding:14px 10px 80px}.card{padding:15px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}.tile .v{font-size:27px}main{padding:14px 10px 80px}.card{padding:16px}.fold{padding:0 16px}.fold.open{padding-bottom:16px}.fold h2{margin:0 -16px}.fold h2 button{padding-left:16px;padding-right:16px}
 .lcdnav{gap:4px}.lcdnav button{flex-basis:38px;height:60px;font-size:26px}.lcd{padding:7px}header{padding:10px 14px}header h1{font-size:18px}}
 </style>
 </head>
@@ -225,8 +245,8 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <section id="v-wiz" class="hidden">
   <div class="steps" id="wsteps"></div>
   <div class="card" id="w1"><h2>1. WLAN wählen</h2>
-    <p class="hint">Nur 2,4-GHz-Netze werden angezeigt.</p>
-    <div id="nets">Suche läuft …</div>
+    <p class="hint">Ihr Netz antippen und das WLAN-Passwort eingeben. Nur 2,4-GHz-Netze werden angezeigt.</p>
+    <div id="nets" style="margin-top:12px">Suche läuft …</div>
     <label for="wssid">Netzwerkname</label><input id="wssid" autocomplete="off">
     <label for="wpass">WLAN-Passwort</label><input id="wpass" type="password" autocomplete="off">
     <button class="b sec" id="wscan">Neu suchen</button><button class="b" id="wsave">Verbinden</button>
@@ -244,7 +264,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <div id="efm"></div><div id="eflive"></div></div>
   <div class="card hidden" id="w4"><h2>4. Shelly (optional)</h2><div id="shform"></div>
     <button class="b sec" id="shskip">Überspringen</button><button class="b" id="shsave">Speichern</button><div id="shm"></div></div>
-  <div class="card hidden" id="w5"><h2>5. Anzeige</h2><div id="dispform"></div>
+  <div class="card hidden" id="w5"><h2>5. Anzeige</h2><p class="hint" style="margin-bottom:20px">Hier kann alles so bleiben. Später ändern Sie es unter Einstellungen → Anzeige.</p><div id="dispform"></div>
     <button class="b" id="dsave">Fertig</button><div id="dm"></div></div>
 </section>
 
@@ -270,22 +290,22 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <div class="tile" id="t-grid"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 22 12 2l4 20M6 8h12M5 14h14M9 22l6-8M15 22l-6-8"/></svg><span>Netz</span></div><div class="v">–</div><div class="s"></div></div>
   </div>
   <div class="card flow" style="margin-top:16px">
-    <svg viewBox="0 0 360 250" aria-label="Energiefluss">
-      <path class="ln" d="M180 64 V100"/><path class="ln" d="M180 130 V176"/><path class="ln" d="M196 115 H270"/><path class="ln" d="M90 115 H164"/>
-      <path id="f-sun" class="fl" stroke="var(--sun)" d="M180 64 V100"/>
-      <path id="f-batt" class="fl" stroke="var(--batt)" d="M180 100 V176"/>
-      <path id="f-house" class="fl" stroke="var(--house)" d="M196 115 H270"/>
-      <path id="f-grid" class="fl" stroke="var(--grid)" d="M90 115 H270"/>
-      <g class="node"><circle cx="180" cy="34" r="30" stroke="var(--sun)"/><text x="180" y="39" id="n-sun">–</text><text class="lbl" x="218" y="30" style="text-anchor:start">Sonne</text></g>
+    <svg viewBox="0 -4 360 250" role="img" aria-label="Energiefluss zwischen Sonne, Haus, Akku und Netz">
+      <path class="ln" d="M180 66 V100"/><path class="ln" d="M180 130 V174"/><path class="ln" d="M196 115 H268"/><path class="ln" d="M92 115 H164"/>
+      <path id="f-sun" class="fl" stroke="var(--sun)" d="M180 66 V100"/>
+      <path id="f-batt" class="fl" stroke="var(--batt)" d="M180 130 V174"/>
+      <path id="f-house" class="fl" stroke="var(--house)" d="M196 115 H268"/>
+      <path id="f-grid" class="fl" stroke="var(--grid)" d="M92 115 H164"/>
+      <g class="node"><circle cx="180" cy="34" r="33" stroke="var(--sun)"/><text x="180" y="39" id="n-sun">–</text><text class="lbl" x="221" y="39" style="text-anchor:start">Sonne</text></g>
       <g class="node"><circle cx="180" cy="115" r="14" stroke="var(--acc)" style="fill:var(--acc)"/></g>
-      <g class="node"><circle cx="180" cy="206" r="30" stroke="var(--batt)"/><text x="180" y="211" id="n-batt">–</text><text class="lbl" x="218" y="211" style="text-anchor:start" id="n-battl">Akku</text></g>
-      <g class="node"><circle cx="300" cy="115" r="30" stroke="var(--house)"/><text x="300" y="120" id="n-house">–</text><text class="lbl" x="300" y="164">Haus</text></g>
-      <g class="node"><circle cx="60" cy="115" r="30" stroke="var(--grid)"/><text x="60" y="120" id="n-grid">–</text><text class="lbl" x="60" y="164" id="n-gridl">Netz</text></g>
+      <g class="node"><circle cx="180" cy="206" r="33" stroke="var(--batt)"/><text x="180" y="211" id="n-batt">–</text><text class="lbl" x="221" y="211" style="text-anchor:start" id="n-battl">Akku</text></g>
+      <g class="node"><circle cx="300" cy="115" r="33" stroke="var(--house)"/><text x="300" y="120" id="n-house">–</text><text class="lbl" x="300" y="168">Haus</text></g>
+      <g class="node"><circle cx="60" cy="115" r="33" stroke="var(--grid)"/><text x="60" y="120" id="n-grid">–</text><text class="lbl" x="60" y="168" id="n-gridl">Netz</text></g>
     </svg>
   </div>
   <div class="card"><h2>Display am Gerät</h2><div class="lcdnav"><button id="lcdp" class="hidden" aria-label="Vorige Seite">‹</button><div class="lcd"><canvas id="lcdc" width="404" height="140"></canvas></div><button id="lcdn" class="hidden" aria-label="Nächste Seite">›</button></div>
     <p class="hint" style="text-align:center;margin-bottom:0" id="lcdpg">Live-Bild des LCD</p><p class="hint hidden" style="text-align:center;margin-top:2px" id="lcdhp"><span id="lcdh"></span> <button id="lcdgo" class="mini">Weiter blättern</button></p></div>
-  <div class="card" style="margin-top:16px"><h2>Verbindungen</h2><table id="conn"></table></div>
+  <div class="card"><h2>Verbindungen</h2><table id="conn"></table></div>
   <div class="card"><h2>Weitere Werte</h2><table id="more"></table></div>
 </section>
 
@@ -295,11 +315,11 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
   <div class="card" id="h-today"><h2>Heute</h2><table id="tdy"></table></div>
   <div class="card" id="h-curve"><h2>Tageskurve</h2>
     <div class="grid2"><div><label for="cdate">Tag</label><select id="cdate"></select></div><div></div></div>
-    <p class="hint hidden" id="csim" style="color:#7c3aed"><b>Simulierte Kurve</b> – nur zum Ausprobieren, sie wird nicht gespeichert. Nach dem Beenden der Simulation erscheint hier wieder die echte Aufzeichnung.</p>
-    <div class="chart"><svg id="chart" viewBox="0 0 720 320" style="touch-action:pan-y;cursor:crosshair" aria-label="Tageskurve"></svg></div>
+    <p class="hint hidden" id="csim" style="color:var(--sim)"><b>Simulierte Kurve</b> – nur zum Ausprobieren, sie wird nicht gespeichert. Nach dem Beenden der Simulation erscheint hier wieder die echte Aufzeichnung.</p>
+    <div class="chart"><svg id="chart" viewBox="0 0 720 400" style="touch-action:pan-y;cursor:crosshair" aria-label="Tageskurve"></svg></div>
+    <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span style="--c:var(--batt)">Akkustand (unten)</span></div>
     <div class="czbar"><button type="button" id="czl2" aria-label="Früher">‹</button><button type="button" id="czo" aria-label="Verkleinern">−</button><span id="czl">Ganzer Tag</span><button type="button" id="czi" aria-label="Vergrößern">+</button><button type="button" id="czr2" aria-label="Später">›</button><button type="button" id="czr" class="mini">Ganzer Tag</button></div>
     <p class="hint" style="margin-top:4px">Zoomen: „+“/„−“, zwei Finger auseinanderziehen oder Strg + Mausrad. Verschieben: seitlich ziehen. Antippen zeigt die Werte zu der Uhrzeit.</p>
-    <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span class="dash" style="--c:var(--batt)">Akkustand (gestrichelt, rechte Skala)</span></div>
     <p class="hint" id="chint"></p>
     <button class="b sec" id="ccsv">Kurve als CSV</button><button class="b sec" id="cdel">Diesen Tag löschen …</button></div>
   <div class="card" id="h-months"><h2>Monate</h2><div class="tw"><table id="months"></table></div>
@@ -328,149 +348,172 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 
 <!-- Einstellungen -->
 <section id="v-set" class="hidden">
-  <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Zeigt alle Feineinstellungen und Diagnosewerte. Für die normale Nutzung nicht nötig.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
-  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-pw">Passwort</a></div>
-  <div class="card" id="c-wifi"><h2>WLAN</h2>
-    <p class="hint">Das Heimnetz, über das das Gerät EcoFlow-Cloud und Shelly erreicht. Nur 2,4-GHz-Netze.</p>
-    <label for="s_ssid">Netzwerkname</label><input id="s_ssid">
-    <label for="s_wpass">WLAN-Passwort</label><input id="s_wpass" type="password" placeholder="unverändert">
+  <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Blendet alle Feineinstellungen ein. Für den Alltag nicht nötig.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
+  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-sys" class="x">System</a><a href="#c-pw">Passwort</a></div>
+  <div class="card fold" id="c-wifi" data-sub="Name und Passwort des Heimnetzes"><h2>WLAN</h2>
+    <p class="hint">Über das Heimnetz erreicht das Gerät die EcoFlow-Cloud und den Shelly. Es kann nur 2,4-GHz-Netze benutzen. Klappt die Verbindung nach einer Änderung nicht, öffnet das Gerät nach 5 Minuten seinen Einrichtungs-Hotspot.</p>
+    <label for="s_ssid">Netzwerkname</label><input id="s_ssid" autocomplete="off">
+    <label for="s_wpass">WLAN-Passwort</label><input id="s_wpass" type="password" autocomplete="off" placeholder="unverändert">
+    <p class="hint">Leer lassen, wenn es gleich bleibt.</p>
     <div class="x"><label for="s_tx">Sendeleistung <span class="xtag">Experte</span></label><select id="s_tx"><option value="0">Standard (Maximum, 19,5 dBm)</option><option value="68">17 dBm</option><option value="60">15 dBm</option><option value="52">13 dBm</option><option value="44">11 dBm</option><option value="34">8,5 dBm (hilft oft bei ESP32-C3 Super Mini)</option><option value="20">5 dBm</option></select>
-    <p class="hint">Bricht die Verbindung oft ab oder klappt sie gar nicht, obwohl der Router nah ist: 8,5 dBm probieren. Viele C3-Super-Mini-Boards senden bei voller Leistung unsauber. Die angezeigte Signalstärke (Empfang) ändert sich dadurch kaum.</p></div>
+    <p class="hint">Bricht die Verbindung oft ab, obwohl der Router nah ist: 8,5 dBm probieren. Viele dieser kleinen Platinen senden bei voller Leistung unsauber. Die angezeigte Signalstärke (Empfang) ändert sich dadurch kaum.</p></div>
     <button class="b" data-save="wifi">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-ef"><h2>EcoFlow</h2><div id="efform2"></div>
-    <button class="b sec" id="eftest2">Verbindung testen</button><button class="b" data-save="ecoflow">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-sh"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-disp"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-br"><h2>Helligkeit und Lichtsensor</h2><p class="hint" style="margin-top:0">Steuert die Beleuchtung des Displays nach dem Raumlicht.</p>
-    <p class="hint">Jetzt gemessen: <b id="luxnow">–</b> · Beleuchtung <b id="blnow">–</b><span class="x"> · Sensor <b id="mvnow">–</b></span><br>
-    Am einfachsten: Raum so dunkel machen, wie die Anzeige ausgehen soll, und „Jetzt-Wert übernehmen“ drücken. Die Lux-Werte sind eine Schätzung – wichtig ist nur, dass „dunkel“ und „hell“ deutlich verschiedene Werte ergeben.</p>
+  <div class="card fold" id="c-ef" data-sub="Anmeldung und Seriennummer des Speichers"><h2>EcoFlow</h2><div id="efform2"></div>
+    <button class="b" data-save="ecoflow">Speichern</button><button class="b sec" id="eftest2">Speichern und testen</button><div class="m"></div></div>
+  <div class="card fold" id="c-sh" data-sub="Stromzähler am Hausanschluss (freiwillig)"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
+  <div class="card fold" id="c-disp" data-sub="Seiten, Blättern, Doppelklick, Sonnen-Tipp"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
+  <div class="card fold" id="c-br" data-sub="Display bei Dunkelheit dimmen oder ausschalten"><h2>Helligkeit</h2>
+    <p class="hint">Jetzt gemessen: <b id="luxnow">–</b> · Beleuchtung <b id="blnow">–</b><span class="x"> · Sensor <b id="mvnow">–</b></span></p>
     <div id="ldrwarn"></div>
     <label class="chk"><input type="checkbox" id="b_sensorEnabled">Lichtsensor benutzen</label>
-    <h3>Ein- und Ausschalten</h3>
-    <label>Anzeige aus, wenn dunkler als (Lux)</label><input id="b_darkLux" type="number" step="0.05" min="0">
-    <button class="b sec" type="button" data-take="b_darkLux">Jetzt-Wert übernehmen (+20 %)</button>
-    <label>Wieder an, wenn heller als (Lux)</label><input id="b_lightLux" type="number" step="0.05" min="0">
-    <button class="b sec" type="button" data-take="b_lightLux">Jetzt-Wert übernehmen (−20 %)</button>
-    <p class="hint">Der Abstand zwischen „aus“ und „wieder an“ verhindert ständiges Ein/Aus in der Dämmerung. „Wieder an“ wird nie kleiner als „aus“ gespeichert.</p>
-    <label class="chk"><input type="checkbox" id="b_nightEnabled">Zusätzlich Nachtzeit nach Uhr (Anzeige aus)</label>
-    <div class="grid2"><div><label>Nacht von</label><input id="b_nightStart" type="time"></div><div><label>bis</label><input id="b_nightEnd" type="time"></div></div>
-    <h3>Helligkeit, wenn an</h3>
-    <div class="grid2"><div><label>Mindestens (%)</label><input id="b_minPct" type="number" min="1" max="100"></div><div><label>Höchstens (%)</label><input id="b_maxPct" type="number" min="1" max="100"></div></div>
+    <p class="hint">Passt die Beleuchtung dem Raumlicht an. Aus: Das Display leuchtet immer gleich hell.</p>
+    <div data-if="b_sensorEnabled"><h3>Bei Dunkelheit ausschalten</h3>
+    <p class="hint">So geht es am einfachsten: Raum so dunkel machen, wie das Display ausgehen soll, und „Jetzt-Wert übernehmen“ tippen. Die Lux-Zahl ist nur ein Schätzwert, auf die genaue Größe kommt es nicht an.</p>
+    <label for="b_darkLux">Display aus, wenn dunkler als (Lux)</label><input id="b_darkLux" type="number" step="0.05" min="0">
+    <button class="b sec" type="button" data-take="b_darkLux">Jetzt-Wert übernehmen</button>
+    <label for="b_lightLux">Wieder an, wenn heller als (Lux)</label><input id="b_lightLux" type="number" step="0.05" min="0">
+    <button class="b sec" type="button" data-take="b_lightLux">Jetzt-Wert übernehmen</button>
+    <p class="hint">Dieser Wert sollte etwas höher sein als der obere, sonst schaltet das Display in der Dämmerung ständig an und aus.</p></div>
+    <h3>Nachts ausschalten</h3>
+    <label class="chk"><input type="checkbox" id="b_nightEnabled">Display nachts nach der Uhr ausschalten</label>
+    <div data-if="b_nightEnabled"><div class="grid2"><div><label for="b_nightStart">Aus ab</label><input id="b_nightStart" type="time"></div><div><label for="b_nightEnd">Wieder an ab</label><input id="b_nightEnd" type="time"></div></div>
+    <p class="hint">Ein Druck auf die Taste schaltet das Display auch nachts kurz ein.</p></div>
+    <h3>Wie hell es leuchtet</h3>
+    <div class="grid2" data-if="b_sensorEnabled"><div><label for="b_minPct">Mindestens (%)</label><input id="b_minPct" type="number" min="1" max="100"></div><div><label for="b_maxPct">Höchstens (%)</label><input id="b_maxPct" type="number" min="1" max="100"></div></div>
+    <p class="hint" data-if="b_sensorEnabled">Im dunklen Raum gilt der kleinere Wert, bei Tageslicht der größere. Blendet das Display abends, den kleineren senken.</p>
+    <label for="b_fallbackPct">Ohne Lichtsensor (%)</label><input id="b_fallbackPct" type="number" min="1" max="100">
+    <p class="hint">Feste Helligkeit, wenn der Sensor ausgeschaltet oder gestört ist.</p>
     <div class="x">
     <h3>Zeiten <span class="xtag">Experte</span></h3>
-    <div class="grid2"><div><label>Dunkel so lange, bis aus (s)</label><input id="b_darkDelayS" type="number" min="5"></div><div><label>Hell so lange, bis an (s)</label><input id="b_lightDelayS" type="number" min="0"></div>
-    <div><label>Nach Tastendruck im Dunkeln an (s)</label><input id="b_wakeS" type="number" min="5"></div><div><label>… mit Helligkeit (%)</label><input id="b_wakePct" type="number" min="1" max="100"></div></div>
-    <p class="hint">Verzögerungen verhindern, dass ein vorbeigehender Schatten oder eine kurz eingeschaltete Lampe die Anzeige schaltet.</p>
+    <div class="grid2"><div><label for="b_darkDelayS">Dunkel so lange, bis aus (Sekunden)</label><input id="b_darkDelayS" type="number" min="5"></div><div><label for="b_lightDelayS">Hell so lange, bis an (Sekunden)</label><input id="b_lightDelayS" type="number" min="0"></div>
+    <div><label for="b_wakeS">Nach Tastendruck im Dunkeln an (Sekunden)</label><input id="b_wakeS" type="number" min="5"></div><div><label for="b_wakePct">… mit Helligkeit (%)</label><input id="b_wakePct" type="number" min="1" max="100"></div></div>
+    <p class="hint">Die Verzögerungen verhindern, dass ein Schatten oder eine kurz eingeschaltete Lampe das Display schaltet.</p>
     <h3>Helligkeitskurve <span class="xtag">Experte</span></h3>
-    <div class="grid2"><div><label>Mindesthelligkeit bis (Lux)</label><input id="b_luxLow" type="number" step="0.1"><button class="b sec" type="button" data-take="b_luxLow">Jetzt-Wert</button></div>
-    <div><label>Höchsthelligkeit ab (Lux)</label><input id="b_luxHigh" type="number"><button class="b sec" type="button" data-take="b_luxHigh">Jetzt-Wert</button></div></div>
-    <p class="hint">Zwischen diesen beiden Werten wird die Beleuchtung gleichmäßig (logarithmisch, wie das Auge) heller.</p>
-    <div class="grid2"><div><label>Glättung (s, 0 = aus)</label><input id="b_filterS" type="number" step="0.5" min="0"></div><div><label>Übergang (% pro s)</label><input id="b_rampPctS" type="number" min="1" max="100"></div>
-    <div><label>Erst ändern ab Unterschied (%)</label><input id="b_stepPct" type="number" min="0" max="30"></div><div><label>Bei Sensorstörung (%)</label><input id="b_fallbackPct" type="number"></div></div>
-    <p class="hint"><b>Glättung</b>: mittelt den Sensor über diese Zeit (gegen Flackern von Lampen und Schatten). <b>Übergang</b>: wie schnell die Beleuchtung höchstens heller/dunkler wird. <b>Erst ändern ab</b>: kleine Schwankungen werden ignoriert, damit die Helligkeit nicht dauernd nachregelt. <b>Bei Sensorstörung</b>: feste Helligkeit, wenn der Sensor offensichtlich defekt ist.</p>
+    <div class="grid2"><div><label for="b_luxLow">Mindesthelligkeit bis (Lux)</label><input id="b_luxLow" type="number" step="0.1"><button class="b sec" type="button" data-take="b_luxLow">Jetzt-Wert</button></div>
+    <div><label for="b_luxHigh">Höchsthelligkeit ab (Lux)</label><input id="b_luxHigh" type="number"><button class="b sec" type="button" data-take="b_luxHigh">Jetzt-Wert</button></div></div>
+    <p class="hint">Dazwischen wird die Beleuchtung gleichmäßig heller, so wie das Auge es empfindet.</p>
+    <div class="grid2"><div><label for="b_filterS">Glättung (Sekunden)</label><input id="b_filterS" type="number" step="0.5" min="0"></div><div><label for="b_rampPctS">Übergang (% je Sekunde)</label><input id="b_rampPctS" type="number" min="1" max="100"></div>
+    <div><label for="b_stepPct">Erst ändern ab Unterschied (%)</label><input id="b_stepPct" type="number" min="0" max="30"></div></div>
+    <p class="hint"><b>Glättung</b>: mittelt den Sensor über diese Zeit, gegen Flackern von Lampen (0 = aus). <b>Übergang</b>: wie schnell die Beleuchtung höchstens heller oder dunkler wird. <b>Erst ändern ab</b>: Kleine Schwankungen werden ignoriert.</p>
     <h3>Sensor <span class="xtag">Experte</span></h3>
     <label class="chk"><input type="checkbox" id="b_sensorInverted">Sensor umgekehrt angeschlossen (dunkel = hohe Spannung)</label>
-    <label>Dunkelbereich erweitern (interner Hilfswiderstand)</label><select id="b_ldrAssist"><option value="1">Automatisch (empfohlen)</option><option value="0">Aus</option><option value="2">Immer an</option></select>
+    <label for="b_ldrAssist">Dunkelbereich erweitern (interner Hilfswiderstand)</label><select id="b_ldrAssist"><option value="1">Automatisch (empfohlen)</option><option value="0">Aus</option><option value="2">Immer an</option></select>
     <p class="hint" id="ldrassist"></p>
-    <p class="hint">Der Messeingang des ESP32-C3 kann nur bis ca. 2,9 V messen. Bei Abendlicht und Dunkelheit liegt der Sensor darüber – dann sehen 1 Lux und „ganz dunkel“ gleich aus. Bei der Erweiterung wird für einen zweiten Messwert kurz der eingebaute Widerstand des Chips (ca. 45 kΩ) parallel zum Fotowiderstand geschaltet. Das zieht die Spannung in den messbaren Bereich. Ohne Lötarbeiten; „Automatisch“ prüft selbst, ob es wirkt, und misst den Widerstand nach.</p>
-    <div class="grid2"><div><label>Fotowiderstand bei 10 Lux (Ω)</label><input id="b_ldrR10" type="number"></div><div><label>Steilheit (Gamma)</label><input id="b_ldrGamma" type="number" step="0.05"></div>
-    <div><label>Festwiderstand im Modul (Ω)</label><input id="b_fixedR" type="number"></div><div><label>Interner Widerstand, Startwert (Ω)</label><input id="b_pullR" type="number"></div></div>
-    <p class="hint">Diese Werte rechnen die Spannung in Lux um (KY-018: Festwiderstand 10 kΩ, Fotowiderstand GL55xx: 10–20 kΩ bei 10 Lux, Gamma ≈ 0,7). Sie verschieben nur die Lux-Skala – danach die Schwellen oben neu übernehmen.</p>
+    <p class="hint">Der Messeingang des ESP32-C3 misst nur bis ca. 2,9 V. Bei Abendlicht liegt der Sensor darüber, dann sehen 1 Lux und „ganz dunkel“ gleich aus. Für einen zweiten Messwert schaltet das Gerät kurz den eingebauten Widerstand des Chips (ca. 45 kΩ) dazu und holt die Spannung so in den messbaren Bereich. „Automatisch“ prüft selbst, ob es wirkt.</p>
+    <div class="grid2"><div><label for="b_ldrR10">Fotowiderstand bei 10 Lux (Ω)</label><input id="b_ldrR10" type="number"></div><div><label for="b_ldrGamma">Steilheit (Gamma)</label><input id="b_ldrGamma" type="number" step="0.05"></div>
+    <div><label for="b_fixedR">Festwiderstand im Modul (Ω)</label><input id="b_fixedR" type="number"></div><div><label for="b_pullR">Interner Widerstand, Startwert (Ω)</label><input id="b_pullR" type="number"></div></div>
+    <p class="hint">Diese Werte rechnen die Spannung in Lux um (KY-018: Festwiderstand 10 kΩ, Fotowiderstand 10–20 kΩ bei 10 Lux, Gamma ≈ 0,7). Sie verschieben nur die Lux-Skala. Danach die Schwellen oben neu übernehmen.</p>
     </div>
     <button class="b" data-save="bright">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-led"><h2>Weiße Status-LED</h2>
-    <label>Vorlage</label><select id="ledpre"></select>
-    <p class="hint" id="ledpreh">Eine Vorlage wählen, dann „Speichern“. Im Expertenmodus lässt sich jede Bedingung einzeln festlegen.</p>
+  <div class="card fold" id="c-led" data-sub="Wann und wie das Licht im Taster leuchtet"><h2>Weiße Status-LED</h2>
+    <label for="ledpre">Was soll die LED zeigen?</label><select id="ledpre"></select>
+    <p class="hint" id="lednow"></p>
     <div class="x"><h3>Zuordnung <span class="xtag">Experte</span></h3>
     <p class="hint">Jede Zeile ist eine Bedingung, jede Spalte ein Leuchtmuster. Sind mehrere Bedingungen erfüllt, gewinnt die mit dem kleinsten <b>Vorrang</b>.
-    Auf ein Muster im Tabellenkopf tippen: die LED zeigt es 5 Sekunden lang. <span class="dot" style="background:var(--acc)"></span>= gerade erfüllt.</p>
+    Auf ein Muster im Tabellenkopf tippen: Die LED zeigt es 5 Sekunden lang. <span class="dot" style="background:var(--acc)"></span>= gerade erfüllt.</p>
     <div class="mx"><table id="ledmx"></table></div>
     </div>
-    <p class="hint" id="lednow"></p>
-    <h3>Helligkeit</h3>
-    <div class="grid2"><div><label>Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100"></div>
-    <div><label>Muster „schwach“ (% davon)</label><input id="l_dimPct" type="number" min="1" max="100"></div></div>
+    <h3>Helligkeit der LED</h3>
+    <label for="l_maxPct">Helligkeit (%)</label><input id="l_maxPct" type="number" min="1" max="100">
+    <p class="hint">100 % ist die volle Leuchtkraft. Tipp: ändern, speichern, dann „LED testen“.</p>
+    <label for="l_nightPct">Nachtlicht im Taster (%)</label><input id="l_nightPct" type="number" min="0" max="30">
+    <p class="hint">Ist das Display aus, glimmt die LED ganz schwach. So finden Sie den Knopf im Dunkeln. Empfehlung: 2 bis 5 %, 0 = aus.</p>
+    <div class="x"><h3>Verhalten <span class="xtag">Experte</span></h3>
+    <label for="l_dimPct">Muster „schwach“ (% der Helligkeit)</label><input id="l_dimPct" type="number" min="1" max="100">
     <label class="chk"><input type="checkbox" id="l_followDisplay">Mit der Display-Beleuchtung mitdimmen (empfohlen)</label>
-    <div class="grid2"><div><label>Nachtlicht im Taster (%)</label><input id="l_nightPct" type="number" min="0" max="30"></div><div></div></div>
-    <p class="hint">Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED im Taster ganz schwach – so finden Sie den Knopf im Dunkeln. 0 = aus. Gilt nur mit „mitdimmen“. Empfehlung: 2–5 %.</p>
-    <label class="chk x"><input type="checkbox" id="l_nightPattern">Muster auch nachts zeigen (z. B. Störung) – nur schwach, im Takt des Musters</label>
-    <div class="x"><h3>Schwellen der Bedingungen <span class="xtag">Experte</span></h3>
+    <p class="hint">Aus: Die LED leuchtet immer gleich hell, das Nachtlicht entfällt.</p>
+    <label class="chk"><input type="checkbox" id="l_nightPattern">Muster auch nachts zeigen</label>
+    <p class="hint">Zum Beispiel eine Störung: nur schwach, im Takt des Musters.</p>
+    <h3>Schwellen der Bedingungen <span class="xtag">Experte</span></h3>
     <div class="grid2">
-    <div><label>Netzbezug: an ab (W)</label><input id="l_importOnW" type="number" min="1"></div>
-    <div><label>… aus unter (W)</label><input id="l_importOffW" type="number" min="0"></div>
-    <div><label>Einspeisung ab (W)</label><input id="l_exportW" type="number" min="1"></div>
-    <div><label>Sonne liefert ab (W)</label><input id="l_sunW" type="number" min="1"></div>
-    <div><label>Hoher Verbrauch ab (W)</label><input id="l_houseHighW" type="number" min="1"></div>
-    <div><label>Akku fast leer unter (%)</label><input id="l_socLowPct" type="number" min="1" max="99"></div>
-    <div><label>Akku voll ab (%)</label><input id="l_socFullPct" type="number" min="50" max="100"></div></div>
-    <p class="hint">„Viel Sonne“ nutzt die Tipp-Einstellungen unter „Anzeige“. Alle Schwellen haben eine kleine Hysterese, damit nichts flackert.</p></div>
-    <button class="b sec" id="ltest">LED testen</button><button class="b" data-save="led">Speichern</button><div class="m"></div></div>
-  <div class="card x" id="c-calc"><h2>Berechnung <span class="xtag">Experte</span></h2>
-    <p class="hint">Netzwert: Ist der Shelly auch in EcoFlow eingebunden, liefern beide denselben Zähler. Es wird immer nur <b>eine</b> Quelle genommen, nie addiert. „Automatisch“ nimmt den Shelly (schneller, jede Sekunde bis 3 s) und fällt auf EcoFlow zurück, wenn der Shelly ausfällt. Vergleich: Diagnose → Vergleich.</p>
-    <label for="c_gridSource">Netzwert kommt von</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
+    <div><label for="l_importOnW">Netzbezug an ab (W)</label><input id="l_importOnW" type="number" min="1"></div>
+    <div><label for="l_importOffW">Netzbezug aus unter (W)</label><input id="l_importOffW" type="number" min="0"></div>
+    <div><label for="l_exportW">Einspeisung ab (W)</label><input id="l_exportW" type="number" min="1"></div>
+    <div><label for="l_sunW">Sonne liefert ab (W)</label><input id="l_sunW" type="number" min="1"></div>
+    <div><label for="l_houseHighW">Hoher Verbrauch ab (W)</label><input id="l_houseHighW" type="number" min="1"></div>
+    <div><label for="l_socLowPct">Akku fast leer unter (%)</label><input id="l_socLowPct" type="number" min="1" max="99"></div>
+    <div><label for="l_socFullPct">Akku voll ab (%)</label><input id="l_socFullPct" type="number" min="50" max="100"></div></div>
+    <p class="hint">„Viel Sonne“ nutzt die Tipp-Einstellungen unter „Anzeige“. Alle Schwellen haben etwas Spielraum, damit nichts flackert.</p></div>
+    <button class="b" data-save="led">Speichern</button><button class="b sec" id="ltest">LED testen</button><div class="m"></div></div>
+  <div class="card fold x" id="c-calc" data-sub="Quellen, Vorzeichen, Glättung"><h2>Berechnung <span class="xtag">Experte</span></h2>
+    <h3>Woher die Werte kommen</h3>
+    <label for="c_gridSource">Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
+    <p class="hint">Es zählt immer nur <b>eine</b> Quelle, nie die Summe. „Automatisch“ nimmt den schnelleren Shelly und wechselt zu EcoFlow, wenn er ausfällt.</p>
     <label for="c_houseMode">Hausverbrauch</label><select id="c_houseMode"><option value="0">Automatisch (EcoFlow, sonst berechnet)</option><option value="1">EcoFlow-Wert</option><option value="2">Berechnet: Netz + Speicher</option></select>
-    <p class="hint">Vergleich der beiden Hauswerte: Seite „Diagnose“.</p>
+    <p class="hint">Beide Werte nebeneinander: Diagnose → Vergleich.</p>
+    <label class="chk"><input type="checkbox" id="c_schukoInHouse">Steckdosen am Speicher zum Hausverbrauch zählen</label>
+    <p class="hint">Einschalten, wenn dort Geräte aus dem Haus hängen, z. B. ein Kühlschrank.</p>
     <h3>Vorzeichen</h3><p class="hint">Nur ändern, wenn ein Wert in die falsche Richtung zeigt, z. B. Einspeisung als Bezug.</p>
     <label class="chk"><input type="checkbox" id="c_invertShelly">Shelly-Vorzeichen umkehren</label>
     <label class="chk"><input type="checkbox" id="c_invertStream">Speicher-Vorzeichen umkehren (Abgabe ans Haus)</label>
     <label class="chk"><input type="checkbox" id="c_invertBattery">Akku-Vorzeichen umkehren</label>
     <label class="chk"><input type="checkbox" id="c_invertEfGrid">EcoFlow-Netzwert umkehren</label>
-    <label class="chk"><input type="checkbox" id="c_schukoInHouse">Steckdosen am Speicher zum Hausverbrauch zählen</label>
-    <p class="hint">Steckdosen am Speicher: zählen, wenn dort Geräte im Haus hängen (z. B. Kühlschrank).</p>
-    <h3>Glättung und Aktualität</h3>
+    <h3>Anzeige beruhigen</h3>
     <label for="c_smoothing">Glättung (0 = aus, 0,9 = stark)</label><input id="c_smoothing" type="number" step="0.05" min="0" max="0.95">
-    <p class="hint">Beruhigt springende Anzeigewerte. Höher = ruhiger, aber träger.</p>
-    <label>EcoFlow: „alt“ nach (s)</label><input id="c_efOldS" type="number">
-    <label>EcoFlow: „--“ nach (s)</label><input id="c_efMissingS" type="number">
-    <label>Shelly: „alt“ nach (s)</label><input id="c_shOldS" type="number">
-    <label>Shelly: „--“ nach (s)</label><input id="c_shMissingS" type="number">
-    <p class="hint">Kommt so lange kein neuer Wert, wird er als „alt“ markiert bzw. durch „--“ ersetzt. So zeigt das Display nie veraltete Zahlen als aktuell.</p>
+    <p class="hint">Gegen springende Zahlen. Höher = ruhiger, aber träger.</p>
+    <h3>Veraltete Werte</h3>
+    <p class="hint">Kommt so lange kein neuer Wert, wird er als „alt“ markiert und später durch „--“ ersetzt. So zeigt das Display nie veraltete Zahlen als aktuell.</p>
+    <div class="grid2"><div><label for="c_efOldS">EcoFlow „alt“ nach (Sekunden)</label><input id="c_efOldS" type="number"></div>
+    <div><label for="c_efMissingS">EcoFlow „--“ nach (Sekunden)</label><input id="c_efMissingS" type="number"></div>
+    <div><label for="c_shOldS">Shelly „alt“ nach (Sekunden)</label><input id="c_shOldS" type="number"></div>
+    <div><label for="c_shMissingS">Shelly „--“ nach (Sekunden)</label><input id="c_shMissingS" type="number"></div></div>
     <button class="b" data-save="calc">Speichern</button><div class="m"></div></div>
-  <div class="card" id="c-pw"><h2>Webpasswort ändern</h2><p class="hint" style="margin-top:0">Schützt dieses Webinterface. 8 bis 64 Zeichen. Gut aufbewahren: Vergessen heißt Werkseinstellungen (absichtlich keine Hintertür).</p>
-    <label>Bisheriges Passwort</label><input id="op" type="password" autocomplete="current-password">
-    <label>Neues Passwort</label><input id="np3" type="password" autocomplete="new-password">
-    <button class="b" id="pwchg">Ändern</button><div id="pwm"></div>
-    <h3>Angemeldete Geräte</h3>
+  <div class="card fold x" id="c-sys" data-sub="Täglicher Neustart, Gerätename, Uhrzeit"><h2>System <span class="xtag">Experte</span></h2>
+    <label for="y_rh">Täglicher Neustart</label><select id="y_rh"><option value="-1">aus</option></select>
+    <p class="hint">Zusätzliche Absicherung, normalerweise nicht nötig. Das Gerät startet 30 Sekunden nach der vollen Stunde neu und ist nach etwa 20 Sekunden wieder da. Tageswerte und Verlauf werden vorher gesichert.</p>
+    <label for="y_hostname">Gerätename</label><input id="y_hostname" autocomplete="off">
+    <p class="hint">Unter diesem Namen öffnen Sie diese Seite im Heimnetz: Aus „pvmonitor“ wird http://pvmonitor.local. Ein neuer Name gilt nach dem nächsten Neustart.</p>
+    <label for="y_tzs">Zeitzone</label><select id="y_tzs"></select>
+    <p class="hint">Sommer- und Winterzeit stellt das Gerät selbst um.</p>
+    <div id="y_tzc" class="hidden"><label for="y_tz">Eigene Angabe (POSIX-Schreibweise)</label><input id="y_tz"><p class="hint">Nur nötig, wenn Ihre Zone oben fehlt. Aufbau: Kürzel, Abstand zur Weltzeit und Regeln für die Sommerzeit, z. B. CET-1CEST,M3.5.0,M10.5.0/3.</p></div>
+    <label for="y_ntp">Zeitserver</label><input id="y_ntp" autocomplete="off">
+    <p class="hint">Von dort holt das Gerät die Uhrzeit. Nur ändern, wenn Ihr Netz diesen Server sperrt.</p>
+    <button class="b" data-save="system">Speichern</button><div class="m"></div></div>
+  <div class="card fold" id="c-pw" data-sub="Passwort ändern, Geräte abmelden"><h2>Webpasswort und Abmelden</h2>
+    <p class="hint">Das Webpasswort schützt diese Seite. Bitte gut aufbewahren: Wer es vergisst, muss das Gerät auf Werkseinstellungen zurücksetzen.</p>
+    <label for="op">Bisheriges Passwort</label><input id="op" type="password" autocomplete="current-password">
+    <label for="np3">Neues Passwort</label><input id="np3" type="password" autocomplete="new-password">
+    <p class="hint">8 bis 64 Zeichen.</p>
+    <label for="np4">Neues Passwort wiederholen</label><input id="np4" type="password" autocomplete="new-password">
+    <button class="b" id="pwchg">Passwort ändern</button><div id="pwm"></div>
+    <h3>Abmelden</h3>
     <p class="hint" id="remn">„Angemeldet bleiben“ ist auf keinem Gerät aktiv.</p>
-    <button class="b sec" id="logall">Überall abmelden</button><div id="logallm"></div></div>
+    <button class="b sec" id="lgo">Hier abmelden</button><button class="b sec" id="logall">Überall abmelden</button><div id="logallm"></div></div>
 </section>
 
 <!-- Diagnose -->
 <section id="v-diag" class="hidden">
-  <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Zeigt alle Messwerte, Zähler und Fachbegriffe.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
+  <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Blendet alle Messwerte und Zähler ein. Für den Alltag nicht nötig.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
   <div class="card"><h2>Gerät</h2><table id="sys"></table></div>
-  <div class="card" id="c-err"><h2>Fehlercodes</h2><p class="hint" style="margin-top:0">Meldungen, die das Gerät zeigen kann (auf dem Display z. B. „E02“), mit Bedeutung und was zu tun ist. Gerade aktive stehen oben.</p><div id="errl"></div></div>
-  <div class="card x"><h2>Shelly-Messwerte <span class="xtag">Experte</span></h2><table id="shvals" class="shv"></table>
+  <div class="card" id="c-err"><h2>Fehlercodes</h2><p class="hint">Steht auf dem Display zum Beispiel „E02“? Hier sehen Sie, was es bedeutet und was zu tun ist.</p><div id="errl"></div></div>
+  <div class="card fold x" data-sub="Leistung, Spannung, Strom je Phase"><h2>Shelly-Messwerte <span class="xtag">Experte</span></h2><table id="shvals" class="shv"></table>
     <p class="hint">Je Phase bzw. Kanal: Leistung (+ = Bezug, − = Einspeisung), Spannung, Strom, Leistungsfaktor. Zählerstände wie im Shelly (Bezug/Einspeisung gesamt). Ausgegraute Zeilen zählen nicht zur Netzsumme.</p></div>
-  <div class="card x"><h2>Vergleich (für die Installation) <span class="xtag">Experte</span></h2><table id="cmp"></table>
+  <div class="card fold x" id="d-cmp" data-sub="EcoFlow und Shelly nebeneinander, für die Installation"><h2>Vergleich <span class="xtag">Experte</span></h2><table id="cmp"></table>
     <p class="hint">Bei ruhiger Last vergleichen: Hauswert EcoFlow vs. berechnet, Netz Shelly vs. EcoFlow. Shelly zeigt bei Einspeisung negative Werte, wenn er richtig herum misst.</p></div>
-  <div class="card" id="c-help"><h2>Fernhilfe</h2>
-    <p class="hint">Beide Protokolle enthalten keine Passwörter, Schlüssel oder E-Mail-Adressen.</p>
-    <h3>Kurzes Protokoll</h3>
-    <p class="hint">Die letzten 100 wichtigen Meldungen (Verbindungen, Fehler, Neustarts) und oben eine Zusammenfassung.</p>
+  <div class="card fold" id="c-help" data-sub="Protokoll für die Fehlersuche"><h2>Fernhilfe</h2>
+    <p class="hint">Bei Problemen das Protokoll herunterladen und dem Helfer schicken. Es enthält die letzten 100 Meldungen, aber keine Passwörter, Schlüssel oder E-Mail-Adressen.</p>
     <button class="b" onclick="location.href='/api/log'">Protokoll herunterladen</button>
-    <h3>Ausführliches Protokoll</h3>
-    <p class="hint">Zeichnet für die gewählte Zeit <b>alles</b> auf: jeden Schritt der Verbindungen zu EcoFlow und Shelly, jede
-      Webanfrage und alle 20 Sekunden Speicher, Verbindungen und Werte. Stürzt das Gerät dabei ab, geht die Aufzeichnung nach
-      dem Neustart weiter. Danach herunterladen und dem Entwickler schicken. Am besten starten, kurz bevor das Problem
-      meist auftritt.</p>
-    <div class="grid2"><div><label for="trmin">Dauer</label><select id="trmin"><option value="5">5 Minuten</option><option value="15">15 Minuten</option><option value="30">30 Minuten</option></select></div></div>
+    <details id="trdet"><summary>Ausführliche Aufzeichnung (nur auf Anfrage)</summary>
+    <p class="hint">Zeichnet eine Zeit lang <b>alles</b> auf: jeden Verbindungsschritt, jede Webanfrage, Speicher und Werte. Am besten kurz vor dem Problem starten. Stürzt das Gerät ab, geht die Aufzeichnung nach dem Neustart weiter. Auch hier stehen keine Passwörter drin.</p>
+    <label for="trmin">Dauer</label><select id="trmin"><option value="5">5 Minuten</option><option value="15">15 Minuten</option><option value="30">30 Minuten</option></select>
     <div class="simst" id="trst"></div>
     <button class="b" id="tron">Aufzeichnung starten</button><button class="b sec" id="troff">Beenden</button>
-    <button class="b sec" onclick="location.href='/api/trace'">Ausführliches Protokoll herunterladen</button><button class="b sec" id="trdel">Löschen</button><div id="trm"></div>
-    <p class="hint">Die Datei bleibt nach dem Herunterladen erhalten (falls der Download abbricht). Sie wird beim nächsten Start einer Aufzeichnung ersetzt, mit „Löschen“ sofort entfernt, und das Gerät entfernt sie selbst, wenn das Datenarchiv den Platz braucht. Höchstens 128 KB.</p></div>
-  <div class="card"><h2>Sichern und Wiederherstellen</h2>
+    <button class="b sec" onclick="location.href='/api/trace'">Aufzeichnung herunterladen</button><button class="b sec" id="trdel">Löschen</button><div id="trm"></div>
+    <p class="hint">Die Datei (höchstens 128 KB) bleibt, bis Sie sie löschen, neu aufzeichnen oder das Gerät den Platz für den Verlauf braucht.</p></details></div>
+  <div class="card fold" id="d-bak" data-sub="Einstellungen und Verlauf als Datei"><h2>Sichern und Wiederherstellen</h2>
     <h3>Einstellungen</h3>
-    <p class="hint">Alle Einstellungen außer Passwörtern, Schlüsseln und E-Mail (die nach dem Wiederherstellen neu eingeben). Das WLAN bleibt beim Wiederherstellen unverändert.</p>
-    <button class="b sec" onclick="location.href='/api/backup'">Einstellungen sichern</button>
-    <label for="rf">Einstellungen einspielen (.json)</label><input id="rf" type="file" accept=".json,application/json">
-    <button class="b" id="rb">Wiederherstellen</button><div id="rm"></div>
-    <h3>Datenarchiv (Verlauf)</h3>
-    <p class="hint">Tageswerte, Monate, Jahre und Tageskurven als eine Datei – z. B. vor einem Gerätetausch oder einmal im Jahr. Beim Einspielen werden gleichnamige Tage/Monate ersetzt, alles andere bleibt.</p>
-    <button class="b sec" onclick="location.href='/api/archive/backup'">Archiv sichern</button>
+    <p class="hint">Speichert alle Einstellungen als Datei auf diesem Handy oder Computer. Passwörter und E-Mail-Adresse sind aus Sicherheitsgründen nicht dabei.</p>
+    <button class="b" onclick="location.href='/api/backup'">Einstellungen sichern</button>
+    <label for="rf">Sicherung einspielen (.json)</label><input id="rf" type="file" accept=".json,application/json">
+    <p class="hint">Danach die EcoFlow-Zugangsdaten neu eingeben. Das WLAN bleibt unverändert.</p>
+    <button class="b sec" id="rb">Einstellungen wiederherstellen</button><div id="rm"></div>
+    <h3>Verlauf</h3>
+    <p class="hint">Tageswerte, Monate, Jahre und Tageskurven als eine Datei. Sinnvoll einmal im Jahr und vor einem Gerätetausch.</p>
+    <button class="b" onclick="location.href='/api/archive/backup'">Archiv sichern</button>
     <label for="af">Archiv einspielen (.bin)</label><input id="af" type="file" accept=".bin,application/octet-stream">
-    <button class="b" id="ab">Archiv wiederherstellen</button><div id="am"></div></div>
-  <div class="card x" id="d-sim"><h2>Simulation (freies Spiel) <span class="xtag">Experte</span></h2>
+    <p class="hint">Tage, die es schon gibt, werden ersetzt. Alle anderen bleiben.</p>
+    <button class="b sec" id="ab">Archiv wiederherstellen</button><div id="am"></div></div>
+  <div class="card fold x" id="d-sim" data-sub="Ausprobieren mit erfundenen Werten"><h2>Simulation <span class="xtag">Experte</span></h2>
     <p class="hint">Spielt einen ganzen Tag mit erfundenen, sich bewegenden Werten durch – Sonne mit Wolken, Haushaltsgeräte, Akku, Einspeisung, Störungen. So lassen sich Anzeige, LED, Tipp, Seiten und Verlauf ohne echte Anlage ausprobieren.
     <b>Solange die Simulation läuft, nimmt das Gerät keine echten Werte</b> und speichert nichts dauerhaft. Beim Beenden (oder nach einem Neustart) sind die simulierten Werte und Aufzeichnungen weg; für die Zeit fehlen echte Werte (Lücke).</p>
     <div class="grid2">
@@ -481,26 +524,21 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint">Zeitraffer: Der simulierte Tag läuft schneller, die Tageswerte (kWh) zählen nach simulierter Zeit. Die Uhr des Geräts bleibt echt; die simulierte Uhrzeit steht auf der Infoseite des Displays.</p>
     <div class="simst" id="simst"></div>
     <button class="b" id="simon">Simulation starten</button><button class="b sec" id="simoff">Beenden</button><div id="simm"></div></div>
-  <div class="card" id="d-qr"><h2>QR-Zettel für die Einrichtung</h2>
+  <div class="card fold" id="d-qr" data-sub="WLAN einrichten ohne Tippen, zum Ausdrucken"><h2>QR-Zettel für die Einrichtung</h2>
     <p class="hint">Zum Ausdrucken und Aufbewahren: Mit dem Code verbindet sich ein Handy ohne Tippen mit dem Einrichtungs-Hotspot, zum Beispiel beim ersten Einrichten oder wenn es einen neuen Router gibt. Name und Passwort des Hotspots bleiben immer gleich, auch nach Werkseinstellungen.</p>
     <div id="qrc" class="hidden"><h3>PV-Monitor: WLAN einrichten</h3><div id="qrs"></div>
       <ol><li>Knopf am Gerät <b>5 Sekunden</b> halten, dann loslassen. (Beim allerersten Einschalten nicht nötig.)</li><li>Diesen Code mit der Handy-Kamera scannen und <b>Verbinden</b> antippen.</li><li>Die Einrichtungsseite öffnet sich selbst. Wenn nicht: im Browser <b>http://192.168.4.1</b> öffnen.</li><li>Das eigene WLAN auswählen und sein Passwort eingeben. Fertig.</li></ol>
       <p id="qrt"></p></div>
     <button class="b" id="qrb">QR-Zettel anzeigen</button><button class="b sec hidden" id="qrp">Drucken</button><div id="qrm"></div></div>
-  <div class="card"><h2>Update</h2>
-    <p class="hint">Datei <code>firmware.bin</code> wählen. Startet die neue Version nicht sauber, kehrt das Gerät automatisch zur alten zurück.</p>
-    <input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
-  <div class="card"><h2>System</h2>
-    <label for="y_rh">Täglicher Neustart</label><select id="y_rh"><option value="-1">aus</option></select>
-    <p class="hint">Startet das Gerät jeden Tag 30 s nach der gewählten vollen Stunde neu (dauert ca. 20 s; nur mit gültiger Uhrzeit, nicht während Update oder Simulation). Vorher werden Tageswerte und Verlauf gesichert, im Verlauf entsteht keine sichtbare Lücke. Nötig ist das nicht, es ist nur eine zusätzliche Absicherung.</p>
-    <div class="x">
-    <label>Gerätename (pvmonitor → pvmonitor.local)</label><input id="y_hostname">
-    <label for="y_tzs">Zeitzone</label><select id="y_tzs"></select>
-    <div id="y_tzc" class="hidden"><label for="y_tz">Eigene Angabe (POSIX-Schreibweise)</label><input id="y_tz"><p class="hint">Nur nötig, wenn Ihre Zone oben fehlt. Aufbau: Kürzel, Abstand zur Weltzeit und Regeln für die Sommerzeit, z. B. CET-1CEST,M3.5.0,M10.5.0/3.</p></div>
-    <label>Zeitserver</label><input id="y_ntp"></div>
-    <button class="b" data-save="system">Speichern</button><div class="m"></div>
-    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-    <button class="b sec" id="rbt">Neu starten</button><button class="b dang" id="fac">Werkseinstellungen</button><div id="sm"></div></div>
+  <div class="card fold" id="d-upd" data-sub="Neue Firmware einspielen"><h2>Update</h2>
+    <p class="hint">Die Datei <code>firmware.bin</code> wählen und starten. Es dauert etwa 30 Sekunden, in dieser Zeit bitte nicht ausstecken. Einstellungen und Verlauf bleiben. Startet die neue Version nicht sauber, kehrt das Gerät von selbst zur alten zurück.</p>
+    <label for="uf">Firmware-Datei (.bin)</label><input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
+  <div class="card fold" id="d-rst" data-sub="Neu starten oder alles zurücksetzen"><h2>Neustart und Werkseinstellungen</h2>
+    <p class="hint">Ein Neustart dauert etwa 20 Sekunden. Es geht nichts verloren.</p>
+    <button class="b sec" id="rbt">Neu starten</button>
+    <h3>Werkseinstellungen</h3>
+    <p class="hint">Löscht <b>alles</b>: WLAN, Passwörter, Einstellungen und den gesamten Verlauf. Sinnvoll vor der Weitergabe. Vorher am besten eine Sicherung machen.</p>
+    <button class="b dang" id="fac">Alles löschen …</button><div id="sm"></div></div>
 </section>
 </main>
 <button id="totop" aria-label="Nach oben">↑</button>
@@ -543,7 +581,7 @@ function show(v){$$('main>section').forEach(s=>s.classList.add('hidden'));$('#v-
 function setNav(on){$('#nav').classList.toggle('hidden',!on);measure()}
 // Höhe von Kopf + Navigation -> Sprungleiste klebt direkt darunter
 function measure(){const n=$('#nav'),top=!n.classList.contains('hidden')&&getComputedStyle(n).position!=='fixed';document.documentElement.style.setProperty('--stick',($('header').offsetHeight+(top?n.offsetHeight:0))+'px')}
-addEventListener('resize',measure);
+addEventListener('resize',()=>{measure();if(view==='today')curveRender()});
 function setExpert(on){EXPERT=on;localStorage.setItem('pvExpert',on?'1':'0');document.body.classList.toggle('expert',on);$$('.xsw').forEach(c=>c.checked=on);if(ST)render()}
 $$('.xsw').forEach(c=>c.onchange=()=>setExpert(c.checked));
 setExpert(EXPERT);
@@ -554,59 +592,80 @@ $('#totop').onclick=()=>scrollTo({top:0,behavior:'smooth'});
 // als Seitenwechsel deuten (Handy: zurück zur Übersicht), und „Zurück“ verlässt nicht die Seite
 document.addEventListener('click',e=>{const a=e.target.closest('.jump a');if(!a)return;e.preventDefault();
   const t=document.getElementById(a.getAttribute('href').slice(1));if(!t)return;
-  const lim=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stick'))||0,bar=a.parentNode.offsetHeight||0;
-  scrollTo({top:t.getBoundingClientRect().top+scrollY-lim-bar-8,behavior:'smooth'})});
+  t.classList.contains('fold')?foldOpen(t):toCard(t)});
 if(location.hash)history.replaceState(null,'',location.pathname);
 function markJump(){const sec=$('#v-'+view);if(!sec)return;const links=[...sec.querySelectorAll('.jump a')].filter(a=>a.offsetParent);if(!links.length)return;
   const lim=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stick'))+90;let cur=links[0];
   links.forEach(a=>{const t=document.getElementById(a.getAttribute('href').slice(1));if(t&&t.getBoundingClientRect().top<=lim)cur=a});
   if(innerHeight+scrollY>=document.body.scrollHeight-4)cur=links[links.length-1];
+  if(sec.classList.contains('anyopen'))cur=links.find(a=>document.querySelector(a.getAttribute('href')).classList.contains('open'))||cur;
   if(!cur.classList.contains('on')){links.forEach(a=>a.classList.toggle('on',a===cur));const bar=cur.parentNode;bar.scrollTo({left:cur.offsetLeft-bar.clientWidth/2+cur.offsetWidth/2,behavior:'smooth'})}}
+
+// ---------- Aufklappbare Bereiche: einer offen, die anderen zu (außer mit ungespeicherten Änderungen)
+function foldOne(c,on){c.classList.toggle('open',on);c.querySelector('h2 button').setAttribute('aria-expanded',on);const v=c.closest('section');v.classList.toggle('anyopen',!!v.querySelector('.fold.open'))}
+function foldOpen(c){$$('#'+c.closest('section').id+' .fold.open').forEach(o=>{if(o!==c&&!o.classList.contains('dirty'))foldOne(o,false)});foldOne(c,true);toCard(c)}
+function toCard(t){const bar=t.closest('section').querySelector('.jump'),lim=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stick'))||0;
+  scrollTo({top:t.getBoundingClientRect().top+scrollY-lim-(bar?bar.offsetHeight:0)-8,behavior:'smooth'});markJump()}
+$$('.fold').forEach(c=>{const h=c.querySelector('h2'),b=document.createElement('button');b.type='button';b.innerHTML=`<span><span class="ft">${h.innerHTML}</span><small>${esc(c.dataset.sub)}</small></span><i class="chev" aria-hidden="true"></i>`;
+  h.replaceChildren(b);b.onclick=()=>c.classList.contains('open')?(foldOne(c,false),markJump()):foldOpen(c);foldOne(c,false)});
+// Karte mit „Speichern“ als geändert markieren
+function dirty(e){const c=e.closest('.card');if(c&&c.querySelector('[data-save]'))c.classList.add('dirty')}
+// Felder, die nur mit einem Schalter Sinn haben: <div data-if="Schalter-ID">
+function ifUi(){$$('[data-if]').forEach(d=>d.classList.toggle('hidden',!document.getElementById(d.dataset.if).checked))}
+['input','change'].forEach(t=>document.addEventListener(t,e=>{if(e.target.closest('#v-set'))dirty(e.target);ifUi()}));
+// Passwortfelder: Knopf „Anzeigen“ (zeigt nur, was gerade getippt wurde – gespeicherte Passwörter gibt das Gerät nie heraus)
+function pwEyes(){$$('input[type=password]').forEach(i=>{if(i.parentNode.className==='pwf')return;const w=document.createElement('span'),b=document.createElement('button');w.className='pwf';i.replaceWith(w);
+  b.type='button';b.textContent='Anzeigen';b.setAttribute('aria-label','Passwort anzeigen');b.onclick=()=>{const on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'Verbergen':'Anzeigen';b.setAttribute('aria-label',on?'Passwort verbergen':'Passwort anzeigen')};w.append(i,b)})}
+pwEyes();
 
 // ---------- Formular-Bausteine
 function efFormHtml(p){return `
-  <label for="${p}mode">Zugang</label>
-  <select id="${p}mode"><option value="1">EcoFlow-Login (E-Mail und Passwort wie in der App) – Standard</option><option value="2">Offizielle Open API (Access-/Secret-Key aus dem Entwicklerportal)</option><option value="0">aus</option></select>
-  <div id="${p}oa"><p class="hint">Schlüssel erstellen: developer-eu.ecoflow.com → Anmelden mit dem EcoFlow-Konto → „Access Key“ (Freischaltung kann einige Tage dauern). Vorteil: Das Kontopasswort liegt dann nicht auf dem Gerät.</p>
-   <label>Access Key</label><input id="${p}ak" autocomplete="off" placeholder="unverändert">
-   <label>Secret Key</label><input id="${p}sk" type="password" autocomplete="off" placeholder="unverändert">
-   <div class="x"><label>Abfrage alle (Sekunden) <span class="xtag">Experte</span></label><input id="${p}poll" type="number" min="5" max="300"></div></div>
-  <div id="${p}app"><p class="hint">Dieselben Zugangsdaten wie in der EcoFlow-App. Sofort nutzbar, kein Antrag nötig. Das Gerät liest nur, es verstellt nichts.</p><label>E-Mail des EcoFlow-Kontos</label><input id="${p}mail" type="email" autocomplete="off" placeholder="unverändert">
-   <label>EcoFlow-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
-   <label class="chk"><input type="checkbox" id="${p}consent">Die Kontoinhaberin / der Kontoinhaber weiß und stimmt zu, dass das EcoFlow-Passwort verschlüsselt auf diesem Gerät gespeichert wird.</label></div>
-  <label>Seriennummer des Speichers (EcoFlow Stream, Hauptgerät)</label><input id="${p}sn" autocomplete="off" placeholder="z. B. BK11Z…">
-  <p class="hint">EcoFlow-App → Stream antippen → Zahnrad → Geräteinformationen. Bei mehreren Geräten die des Hauptgeräts.</p>
-  <div class="x"><label>Server <span class="xtag">Experte</span></label><p class="hint">EcoFlow-Server, bei dem das Konto geführt wird. Für Deutschland/Europa „api-e“ lassen. Nur ändern, wenn die Anmeldung scheitert und das Konto z. B. in Amerika angelegt wurde („api-a“).</p><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select></div>`}
+  <div id="${p}oa"><p class="hint">Schlüssel erstellen: developer-eu.ecoflow.com → mit dem EcoFlow-Konto anmelden → „Access Key“. Die Freischaltung kann einige Tage dauern. Vorteil: Das Kontopasswort liegt dann nicht auf dem Gerät.</p>
+   <label for="${p}ak">Access Key</label><input id="${p}ak" autocomplete="off" placeholder="unverändert">
+   <label for="${p}sk">Secret Key</label><input id="${p}sk" type="password" autocomplete="off" placeholder="unverändert">
+   <div class="x"><label for="${p}poll">Abfrage alle (Sekunden) <span class="xtag">Experte</span></label><input id="${p}poll" type="number" min="5" max="300"><p class="hint">Standard 15. Kürzer bringt kaum frischere Werte.</p></div></div>
+  <div id="${p}app"><p class="hint">Dieselben Zugangsdaten wie in der EcoFlow-App. Das Gerät liest nur, es verstellt nichts am Speicher.</p><label for="${p}mail">E-Mail des EcoFlow-Kontos</label><input id="${p}mail" type="email" autocomplete="off" placeholder="unverändert">
+   <label for="${p}pw">EcoFlow-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+   <label class="chk"><input type="checkbox" id="${p}consent">Die Person, der das EcoFlow-Konto gehört, ist einverstanden: Ihr Passwort wird verschlüsselt auf diesem Gerät gespeichert.</label></div>
+  <label for="${p}sn">Seriennummer des Speichers</label><input id="${p}sn" autocomplete="off" placeholder="z. B. BK11Z…">
+  <p class="hint">Zu finden in der EcoFlow-App: Stream antippen → Zahnrad → Geräteinformationen. Bei mehreren Geräten die des Hauptgeräts.</p>
+  <details id="${p}adv"><summary>Andere Zugangsart</summary><label for="${p}mode">Zugang</label>
+  <select id="${p}mode"><option value="1">EcoFlow-Konto (Standard)</option><option value="2">Open API mit Entwicklerschlüssel</option><option value="0">aus</option></select>
+  <p class="hint">Normalerweise beim EcoFlow-Konto lassen. Die offizielle Open API braucht einen Schlüssel aus dem Entwicklerportal.</p></details>
+  <div class="x"><label for="${p}host">Server <span class="xtag">Experte</span></label><select id="${p}host"><option>api-e.ecoflow.com</option><option>api-a.ecoflow.com</option><option>api.ecoflow.com</option></select><p class="hint">Für Deutschland und Europa „api-e“ lassen. Nur ändern, wenn die Anmeldung scheitert und das Konto z. B. in Amerika angelegt wurde („api-a“).</p></div>`}
 function efFormBind(p){const f=()=>{const m=$('#'+p+'mode').value;$('#'+p+'oa').classList.toggle('hidden',m!=='2');$('#'+p+'app').classList.toggle('hidden',m!=='1')};$('#'+p+'mode').onchange=f;
-  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||1);$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;$('#'+p+'poll').value=e.pollS;
+  const e=CFG.ecoflow;$('#'+p+'mode').value=String(e.mode||1);$('#'+p+'adv').open=(e.mode||1)!=1;$('#'+p+'sn').value=e.sn;$('#'+p+'host').value=e.host;$('#'+p+'consent').checked=e.consent;$('#'+p+'poll').value=e.pollS;
   $('#'+p+'ak').placeholder=e.accessKeySet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'sk').placeholder=e.secretKeySet?'gespeichert – leer lassen = unverändert':'';
   $('#'+p+'mail').placeholder=e.emailSet?'gespeichert – leer lassen = unverändert':'';$('#'+p+'pw').placeholder=e.passwordSet?'gespeichert – leer lassen = unverändert':'';f()}
 function efFormRead(p){return {mode:+$('#'+p+'mode').value,sn:$('#'+p+'sn').value.trim(),host:$('#'+p+'host').value,consent:$('#'+p+'consent').checked,
   accessKey:$('#'+p+'ak').value.trim(),secretKey:$('#'+p+'sk').value.trim(),pollS:+$('#'+p+'poll').value||15,email:$('#'+p+'mail').value.trim(),password:$('#'+p+'pw').value}}
 function shFormHtml(p){return `
-  <p class="hint">Optional: Ein Shelly-Stromzähler am Hausanschluss liefert den Netzwert schneller (alle paar Sekunden) als die EcoFlow-Cloud.</p>
+  <p class="hint">Ein Shelly-Stromzähler am Hausanschluss liefert den Netzwert alle paar Sekunden, also schneller als die EcoFlow-Cloud. Ohne Shelly funktioniert alles auch.</p>
   <label class="chk"><input type="checkbox" id="${p}en">Shelly benutzen</label>
-  <button class="b sec" id="${p}find">Im Netz suchen</button><div id="${p}list"></div>
-  <label>Adresse (IP oder Name)</label><input id="${p}host" placeholder="z. B. 192.168.178.50">
-  <p class="hint">Tipp: Im Router eine feste IP für den Shelly vergeben. Der Shelly darf zusätzlich in der Shelly-App (Cloud) und in EcoFlow eingebunden sein – das Gerät liest nur und ändert am Shelly nichts.</p>
-  <label>Shelly-Passwort (nur falls in der Shelly-App ein Passwort gesetzt ist)</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+  <div data-if="${p}en">
+  <button type="button" class="b sec" id="${p}find">Im Netz suchen</button><div id="${p}list"></div>
+  <label for="${p}host">Adresse (IP oder Name)</label><input id="${p}host" autocomplete="off" placeholder="z. B. 192.168.178.50">
+  <p class="hint">Tipp: Im Router eine feste IP-Adresse für den Shelly vergeben. Er darf gleichzeitig in der Shelly-App und in EcoFlow eingebunden sein. Das Gerät liest nur und ändert am Shelly nichts.</p>
+  <label for="${p}pw">Shelly-Passwort</label><input id="${p}pw" type="password" autocomplete="off" placeholder="unverändert">
+  <p class="hint">Nur nötig, wenn in der Shelly-App eines gesetzt ist. Sonst leer lassen.</p>
+  <button type="button" class="b sec" id="${p}test">Shelly testen</button><div id="${p}res"></div>
   <div class="x"><h3>Feineinstellungen <span class="xtag">Experte</span></h3>
-  <label>Benutzer (nur ältere Shelly der 1. Generation, z. B. 3EM)</label><input id="${p}user">
-  <p class="hint">Neuere Shelly (Pro 3EM, 3EM-63, Pro EM …) melden sich immer als „admin“ an.</p>
-  <div class="grid2"><div><label>Generation</label><select id="${p}gen"><option value="0">automatisch</option><option value="1">1. Generation (3EM, EM)</option><option value="2">2. Generation und neuer</option></select></div>
-  <div><label>Messart (2. Gen.)</label><select id="${p}kind"><option value="0">automatisch</option><option value="1">dreiphasig (Pro 3EM, 3EM-63)</option><option value="2">Einzelkanäle (Pro EM, EM Gen3, Pro 3EM einphasig)</option></select></div></div>
-  <label>Zur Netzsumme zählen</label><div class="grid2" style="grid-template-columns:repeat(3,1fr)">${[0,1,2].map(i=>`<label class="chk"><input type="checkbox" id="${p}m${i}">${i<3?'L'+(i+1)+' / Kanal '+(i+1):''}</label>`).join('')}</div>
-  <p class="hint">Normal: alle. Nur abwählen, wenn ein Kanal etwas anderes misst (z. B. die zweite Zange eines Shelly EM an einer Wallbox).</p>
-  <label>Abfrage alle (Sekunden)</label><input id="${p}poll" type="number" min="1" max="10" step="0.5">
-  <p class="hint">Standard 3 s. Ältere Shelly (1. Generation) fragt das Gerät höchstens alle 2 s ab – deren Webserver ist schwach. Ist der Shelly auch in EcoFlow eingebunden, schadet das Mitlesen nicht; bei Aussetzern 5 s wählen.</p></div>
-  <button class="b sec" id="${p}test">Testen</button><div id="${p}res"></div>`}
+  <label for="${p}user">Benutzer</label><input id="${p}user" autocomplete="off">
+  <p class="hint">Nur für ältere Shelly der 1. Generation, z. B. 3EM. Neuere (Pro 3EM, 3EM-63, Pro EM …) melden sich immer als „admin“ an.</p>
+  <div class="grid2"><div><label for="${p}gen">Generation</label><select id="${p}gen"><option value="0">automatisch</option><option value="1">1. Generation (3EM, EM)</option><option value="2">2. Generation und neuer</option></select></div>
+  <div><label for="${p}kind">Messart (ab 2. Generation)</label><select id="${p}kind"><option value="0">automatisch</option><option value="1">dreiphasig (Pro 3EM, 3EM-63)</option><option value="2">Einzelkanäle (Pro EM, EM Gen3, Pro 3EM einphasig)</option></select></div></div>
+  <p class="hint">„Automatisch“ erkennt beides. Nur festlegen, wenn der Test das Falsche meldet.</p>
+  <label>Zur Netzsumme zählen</label>${[0,1,2].map(i=>`<label class="chk"><input type="checkbox" id="${p}m${i}">Phase L${i+1} / Kanal ${i+1}</label>`).join('')}
+  <p class="hint">Normal: alle. Nur abwählen, wenn ein Kanal etwas anderes misst, z. B. die zweite Zange an einer Wallbox.</p>
+  <label for="${p}poll">Abfrage alle (Sekunden)</label><input id="${p}poll" type="number" min="1" max="10" step="0.5">
+  <p class="hint">Standard 3. Shelly der 1. Generation fragt das Gerät höchstens alle 2 Sekunden ab, weil ihr Webserver schwach ist. Bei Aussetzern 5 wählen.</p></div></div>`}
 function shFormBind(p){const s=CFG.shelly;$('#'+p+'poll').value=s.pollMs/1000;$('#'+p+'gen').value=s.gen||0;$('#'+p+'kind').value=s.kind||0;[0,1,2].forEach(i=>$('#'+p+'m'+i).checked=!!((s.mask??7)&(1<<i)));$('#'+p+'en').checked=s.enabled;$('#'+p+'host').value=s.host;$('#'+p+'user').value=s.user;
   $('#'+p+'pw').placeholder=s.passwordSet?'gespeichert – leer lassen = unverändert':'';
   $('#'+p+'find').onclick=async()=>{$('#'+p+'list').textContent='Suche … (bis 10 Sekunden)';try{const r=await job('/api/shelly/discover');
     $('#'+p+'list').innerHTML=r.length?r.map(x=>`<div class="net" data-ip="${esc(x.ip)}"><span>${esc(x.model||x.name)}${x.gen?' · Gen'+x.gen:''}${x.auth?' · mit Passwort':''}</span><span>${esc(x.ip)}</span></div>`).join(''):'<p class="hint">Keinen Shelly gefunden. Adresse von Hand eintragen.</p>';
-    $$('#'+p+'list .net').forEach(n=>n.onclick=()=>{$('#'+p+'host').value=n.dataset.ip;$('#'+p+'en').checked=true})}catch(e){$('#'+p+'list').textContent=e.message}};
+    $$('#'+p+'list .net').forEach(n=>n.onclick=()=>{$('#'+p+'host').value=n.dataset.ip;$('#'+p+'en').checked=true;dirty(n);ifUi()})}catch(e){$('#'+p+'list').textContent=e.message}};
   $('#'+p+'test').onclick=async()=>{msg('#'+p+'res','Teste …',true);try{const r=await job('/api/shelly/test',{method:'POST',body:{host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value,password:$('#'+p+'pw').value}});
-    msg('#'+p+'res',r.message+(r.phaseW&&r.phaseW.length>1?' ('+r.phaseW.map((w,i)=>'L'+(i+1)+' '+w+' W').join(', ')+')':'')+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst unter „Berechnung“ umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
+    msg('#'+p+'res',r.message+(r.phaseW&&r.phaseW.length>1?' ('+r.phaseW.map((w,i)=>'L'+(i+1)+' '+w+' W').join(', ')+')':'')+(r.ok?(r.totalW<0?' – negativ = Einspeisung':' – positiv = Bezug')+'. Stimmt die Richtung? Sonst Expertenmodus einschalten und unter Einstellungen → Berechnung umkehren.':''),r.ok)}catch(e){msg('#'+p+'res',e.message)}}}
 function shFormRead(p){const m=[0,1,2].reduce((a,i)=>a|($('#'+p+'m'+i).checked?1<<i:0),0);return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value,pollMs:Math.round(+$('#'+p+'poll').value*1000)||3000,gen:+$('#'+p+'gen').value,kind:+$('#'+p+'kind').value,mask:m||7}}
 const LEDP=['aus','an','schwach','Blinken langsam','Blinken schnell','Blitz','Doppel-blitz','Pulsieren langsam','Pulsieren schnell','Herz-schlag'];
 const LEDC=['Störung (Meldung auf dem Display)','Kein WLAN','EcoFlow-Verbindung gestört','Werte veraltet','Einrichtungs-Hotspot offen','Viel Sonne (Tipp)','Einspeisung','Strombezug aus dem Netz','Sonne liefert','Akku lädt','Akku liefert','Akku fast leer','Akku voll','Hoher Verbrauch','Immer (Grundzustand)'];
@@ -632,14 +691,14 @@ const PO={};  // Seitenfolge je Formular
 function poRender(p){const o=PO[p],ul=$('#'+p+'po');if(!ul)return;
   ul.innerHTML=o.map((c,i)=>`<li data-c="${c}"><span class="hd" aria-hidden="true" title="Ziehen zum Umsortieren">⠿</span><span class="no">${i+1}</span><span class="nm">${esc(pgName(c))}<small>${i==0?'Startseite · ':''}${esc(PGN[c]?PGN[c][1]:'')}</small></span>`+
     `<button type="button" class="ib" data-m="-1" aria-label="${esc(pgName(c))} nach oben" ${i==0?'disabled':''}>↑</button><button type="button" class="ib" data-m="1" aria-label="${esc(pgName(c))} nach unten" ${i==o.length-1?'disabled':''}>↓</button><button type="button" class="ib" data-m="x" aria-label="${esc(pgName(c))} entfernen" ${o.length<2?'disabled':''}>✕</button></li>`).join('');
-  const add=PGALL.filter(c=>!o.includes(c)),a1=add.filter(c=>c<16),a2=add.filter(c=>c>=16);
-  $('#'+p+'poa').innerHTML=(a1.length?'<div class="hint" style="margin:6px 0 0">Seiten</div><div class="poadd">'+a1.map(c=>`<button type="button" data-c="${c}">${esc(pgName(c))}</button>`).join('')+'</div>':'')+
-    (a2.length?'<div class="hint" style="margin:6px 0 0">Großansichten (je genau ein Wert)</div><div class="poadd">'+a2.map(c=>`<button type="button" data-c="${c}">${esc(BIGF[c-16])}</button>`).join('')+'</div>':'');}
+  const big=$('#'+p+'poa details')?.open,add=PGALL.filter(c=>!o.includes(c)),a1=add.filter(c=>c<16),a2=add.filter(c=>c>=16);
+  $('#'+p+'poa').innerHTML=(a1.length?'<p class="hint" style="margin-top:14px">Seite hinzufügen:</p><div class="poadd">'+a1.map(c=>`<button type="button" data-c="${c}">${esc(pgName(c))}</button>`).join('')+'</div>':'')+
+    (a2.length?`<details${big?' open':''}><summary>Großansicht hinzufügen</summary><p class="hint">Genau ein Wert über das ganze Display, auch von weitem lesbar.</p><div class="poadd">`+a2.map(c=>`<button type="button" data-c="${c}">${esc(BIGF[c-16])}</button>`).join('')+'</div></details>':'');}
 function poBind(p){const ul=$('#'+p+'po');
   ul.onclick=e=>{const b=e.target.closest('.ib');if(!b)return;const o=PO[p],i=[...ul.children].indexOf(b.closest('li')),m=b.dataset.m;
     if(m==='x'){if(o.length>1)o.splice(i,1)}else{const j=i+ +m;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]]}
-    if(o[0]===3&&o.length>1){o.splice(0,1);o.splice(1,0,3)}poRender(p)};
-  $('#'+p+'poa').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;PO[p].push(+b.dataset.c);poRender(p)};
+    if(o[0]===3&&o.length>1){o.splice(0,1);o.splice(1,0,3)}poRender(p);dirty(ul)};
+  $('#'+p+'poa').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;PO[p].push(+b.dataset.c);poRender(p);dirty(ul)};
   // Ziehen am Griff (Maus und Finger): das Element wandert mit, beim Loslassen gilt die neue Reihenfolge
   ul.onpointerdown=e=>{const h=e.target.closest('.hd');if(!h)return;e.preventDefault();const li=h.closest('li');li.classList.add('drag');let y0=e.clientY;
     const mv=ev=>{const dy=ev.clientY-y0;li.style.transform=`translateY(${dy}px)`;const sib=[...ul.children].filter(x=>x!==li);
@@ -647,42 +706,44 @@ function poBind(p){const ul=$('#'+p+'po');
         if(x.compareDocumentPosition(li)&Node.DOCUMENT_POSITION_FOLLOWING&&c<mid){const t0=li.getBoundingClientRect().top;ul.insertBefore(li,x);y0+=li.getBoundingClientRect().top-t0;li.style.transform=`translateY(${ev.clientY-y0}px)`;break}
         if(x.compareDocumentPosition(li)&Node.DOCUMENT_POSITION_PRECEDING&&c>mid&&!sib.slice(sib.indexOf(x)+1).some(z=>{const rz=z.getBoundingClientRect();return c>rz.top+rz.height/2})){const t0=li.getBoundingClientRect().top;ul.insertBefore(li,x.nextSibling);y0+=li.getBoundingClientRect().top-t0;li.style.transform=`translateY(${ev.clientY-y0}px)`;break}}};
     const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
-      const o=[...ul.children].map(x=>+x.dataset.c);if(o[0]===3&&o.length>1){o.splice(0,1);o.splice(1,0,3)}PO[p]=o;poRender(p)};
+      const o=[...ul.children].map(x=>+x.dataset.c);if(o[0]===3&&o.length>1){o.splice(0,1);o.splice(1,0,3)}PO[p]=o;poRender(p);dirty(ul)};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
 function selVal(el,v,txt){if(![...el.options].some(o=>o.value==v)){const o=document.createElement('option');o.value=v;o.textContent=txt(v);el.insertBefore(o,el.lastElementChild)}el.value=v}
 function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
-  <p class="hint">Das Display zeigt diese Seiten in dieser Reihenfolge. Nummer 1 ist die <b>Startseite</b>: Hier beginnt das Display, und hierhin kehrt es zurück, wenn nicht automatisch geblättert wird. Zum Umsortieren am Griff ⠿ ziehen oder die Pfeile benutzen. Die Nummern sehen Sie nur hier und am Live-Bild, nicht auf dem Display.</p>
+  <p class="hint">Nummer 1 ist die <b>Startseite</b>: Hier beginnt das Display, hierhin kehrt es zurück. Umsortieren: am Griff ⠿ ziehen oder die Pfeile benutzen.</p>
   <ol class="po" id="${p}po"></ol>
   <div id="${p}poa"></div>
   <h3>Blättern</h3>
   <label for="${p}rot">Automatisch weiterblättern alle … Sekunden</label><input id="${p}rot" type="number" min="0" max="600">
-  <p class="hint">0 = nicht automatisch blättern, das Display bleibt auf der Startseite (Nummer 1).</p>
-  <label for="${p}mret">Nach dem Blättern von Hand (Taster oder Webinterface)</label><select id="${p}mret"><option value="30">nach 30 Sekunden automatisch weiter</option><option value="60">nach 1 Minute automatisch weiter</option><option value="120">nach 2 Minuten automatisch weiter</option><option value="300">nach 5 Minuten automatisch weiter</option><option value="900">nach 15 Minuten automatisch weiter</option><option value="0">auf der Seite bleiben (anhalten)</option></select>
-  <p class="hint">„Anhalten“: Die gewählte Seite bleibt stehen, bis Sie in der Übersicht unter dem Display-Bild „Weiter blättern“ tippen. Kurz auf den Taster drücken blättert weiter von Hand.</p>
-  <h3>Großansichten</h3><p class="hint">Jede Großansicht zeigt genau einen Wert über das ganze Display, z. B. „Groß: Sonne jetzt“. Rechts steht nur, was die Zahl ist und die Einheit. „Akku als Bild“ zeigt den Füllstand ohne Zahl. Oben als Seiten hinzufügen.</p>
-  <label class="chk"><input type="checkbox" id="${p}bsk">Großansichten ohne Aussage überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
-  <h3>Taster: zweimal kurz drücken</h3>
-  <label for="${p}bdbl">Doppelklick zeigt</label><select id="${p}bdbl"><option value="1">Info-Seite für 30 Sekunden (Adresse, WLAN, Fehlercodes)</option><option value="2">Tageswerte für 30 Sekunden</option><option value="3">zurück zur Startseite</option><option value="0">nichts (einfacher Druck reagiert dann etwas schneller)</option></select>
-  <p class="hint">Die Info-Seite hilft am Telefon: „Bitte zweimal kurz auf den Knopf drücken und vorlesen, was unten steht.“ Einmal kurz drücken beendet sie.</p>
-  <h3>Hauptwerte</h3>
-  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Seite „Hauptwerte“ zeigen (wenn Platz ist)</label>
-  <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne länger mehr, als im Haus verbraucht wird, zeigt das Display einen Tipp (z. B. „Jetzt Waschmaschine“).</p>
-  <div class="grid2"><div><label for="${p}tw">ab Überschuss (W)</label><input id="${p}tw" type="number" min="0"></div>
-  <div><label for="${p}tm">seit mindestens (Minuten)</label><input id="${p}tm" type="number" min="0"></div></div>
-  <h3>Display-Spiegel in der Übersicht</h3>
-  <label class="chk"><input type="checkbox" id="${p}wnav">Pfeile unter dem Display-Bild zum Blättern zeigen</label>
+  <p class="hint">0 = nicht blättern, das Display bleibt auf der Startseite.</p>
+  <div class="x"><label for="${p}mret">Nach dem Blättern von Hand <span class="xtag">Experte</span></label><select id="${p}mret"><option value="30">nach 30 Sekunden automatisch weiter</option><option value="60">nach 1 Minute automatisch weiter</option><option value="120">nach 2 Minuten automatisch weiter</option><option value="300">nach 5 Minuten automatisch weiter</option><option value="900">nach 15 Minuten automatisch weiter</option><option value="0">auf der Seite bleiben (anhalten)</option></select>
+  <p class="hint">Gilt für Taste und Webseite. „Anhalten“: Die Seite bleibt stehen, bis Sie in der Übersicht „Weiter blättern“ tippen.</p>
+  <label class="chk"><input type="checkbox" id="${p}bsk">Großansichten ohne Aussage überspringen</label>
+  <p class="hint">Zum Beispiel die Sonne bei Nacht, ein ruhender Akku oder kein Überschuss.</p>
+  <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Seite „Hauptwerte“ zeigen</label>
+  <p class="hint">Nur wenn in der Zeile Platz dafür ist.</p></div>
+  <h3>Taste zweimal kurz drücken</h3>
+  <label for="${p}bdbl">Doppelklick zeigt</label><select id="${p}bdbl"><option value="1">Info-Seite (30 Sekunden)</option><option value="2">Tageswerte (30 Sekunden)</option><option value="3">Startseite</option><option value="0">nichts</option></select>
+  <p class="hint">Die Info-Seite zeigt Adresse, WLAN und Fehlercodes. Praktisch am Telefon: „Bitte zweimal kurz drücken und vorlesen.“</p>
+  <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne eine Weile mehr, als das Haus braucht, zeigt das Display einen Tipp, zum Beispiel „Jetzt Waschmaschine“.</p>
+  <div class="grid2"><div><label for="${p}tw">Ab Überschuss (Watt)</label><input id="${p}tw" type="number" min="50" max="5000"></div>
+  <div><label for="${p}tm">Seit mindestens (Minuten)</label><input id="${p}tm" type="number" min="0"></div></div>
+  <p class="hint">Kommt der Tipp zu oft, einen der beiden Werte erhöhen.</p>
+  <h3>Display-Bild in der Übersicht</h3>
+  <label for="${p}lcol">Farbe</label><select id="${p}lcol"><option value="0">Gelbgrün, dunkle Schrift</option><option value="1">Blau, helle Schrift</option><option value="2">Grün, dunkle Schrift</option><option value="3">Bernstein, dunkle Schrift</option><option value="4">Weiß, schwarze Schrift</option></select>
+  <p class="hint">Am besten so wählen, wie Ihr Display aussieht. Am Gerät selbst ändert sich nichts.</p>
+  <div class="x"><label class="chk"><input type="checkbox" id="${p}wnav">Pfeile zum Blättern zeigen</label>
   <label class="chk"><input type="checkbox" id="${p}wwake">Blättern schaltet das Display im Dunkeln kurz ein</label>
-  <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch Seiten zeigen, die nicht in der Folge sind (Vorschau)</label>
-  <label for="${p}lcol">Farbe des Display-Bilds</label><select id="${p}lcol"><option value="0">Gelbgrün, dunkle Schrift</option><option value="1">Blau, helle Schrift</option><option value="2">Grün, dunkle Schrift</option><option value="3">Bernstein, dunkle Schrift</option><option value="4">Weiß, schwarze Schrift</option></select>
-  <p class="hint">Nur für das Bild in der Übersicht – am besten so wählen, wie Ihr Display aussieht. Am Gerät selbst ändert sich nichts.</p>
-  <h3>Zeichensatz</h3>
-  <label for="${p}rom">Zeichensatz des LCD</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
+  <label class="chk"><input type="checkbox" id="${p}wall">Beim Blättern auch Seiten zeigen, die nicht in der Folge sind</label>
+  <h3>Zeichensatz <span class="xtag">Experte</span></h3>
+  <label for="${p}rom">Zeichensatz des Displays</label><select id="${p}rom"><option value="0">A00 (japanisch, häufigster)</option><option value="1">A02 (europäisch)</option></select>
   <p class="hint">Falsche Umlaute auf dem Display? Dann den anderen Zeichensatz wählen.</p>
-  <details class="x"><summary>Zeiten (Feineinstellung, Experte)</summary>
-  <label for="${p}mon">Meldung zeigen für (Sekunden)</label><input id="${p}mon" type="number" min="1">
-  <label for="${p}moff">… danach Werte zeigen für (Sekunden, 0 = nur Meldung)</label><input id="${p}moff" type="number" min="0">
-  <p class="hint">Bei einer Störung wechselt das Display zwischen Meldung und Werten, damit beides lesbar bleibt.</p>
-  <label for="${p}talt">Tipp im Wechsel mit der Startseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3"></details>`}
+  <h3>Meldungen und Tipp <span class="xtag">Experte</span></h3>
+  <div class="grid2"><div><label for="${p}mon">Meldung zeigen (Sekunden)</label><input id="${p}mon" type="number" min="1"></div>
+  <div><label for="${p}moff">Danach Werte zeigen (Sekunden)</label><input id="${p}moff" type="number" min="0"></div></div>
+  <p class="hint">Bei einer Störung wechselt das Display zwischen Meldung und Werten. Zweiter Wert 0 = nur die Meldung.</p>
+  <label for="${p}talt">Tipp im Wechsel mit der Startseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3">
+  <p class="hint">So bleiben die Hauptwerte auch während eines Tipps lesbar.</p></div>`}
 function dispFormBind(p){const d=CFG.display;PO[p]=(d.order&&d.order.length?d.order:[0]).slice();poRender(p);poBind(p);
   $('#'+p+'rot').value=d.rotateS;$('#'+p+'bdbl').value=d.buttonDouble===undefined?1:d.buttonDouble;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
 function dispFormRead(p){
@@ -726,12 +787,15 @@ $('#lf').onsubmit=async ev=>{ev.preventDefault();try{await api('/api/login',{met
 
 function go(v){
   if(v==='logout'){if(!confirm('Wirklich abmelden? Danach ist das Webpasswort nötig, um wieder hineinzukommen.'))return;api('/api/logout',{method:'POST'}).finally(()=>location.reload());return}
+  const od=v!=='set'&&view==='set'?$$('#v-set .dirty .ft').map(x=>'„'+x.firstChild.textContent.trim()+'“'):[];
+  if(od.length&&!confirm('Noch nicht gespeichert: '+od.join(', ')+'. Änderungen verwerfen?'))return;
+  $$('.fold.open').forEach(c=>foldOne(c,false));
   view=v;$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));show(v);scrollTo(0,0);
   stopPoll();
   if(v==='ov'||v==='diag'||v==='set')startPoll(3000);
   if(v==='today'){refresh();loadHist();loadArchive()}
   setTimeout(markJump,50);
-  if(v==='set'||v==='diag')fillSettings();  // Diagnose enthält die Karte „System“ (Felder sonst leer)
+  if(v==='set')fillSettings();
 }
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 // Statusabfrage: die nächste erst, wenn die vorige fertig ist (kein Anfragestau), Pause im Hintergrund
@@ -766,10 +830,10 @@ function fW(q){return q.fresh==2?'–':fmtW(q.w).replace(' ','\u202f')}
 function fset(id,on,rev){const e=$('#f-'+id);e.classList.toggle('on',on);e.classList.toggle('rev',!!rev)}
 function flow(v){const ok=q=>q.fresh!=2;
   $('#n-sun').textContent=fW(v.sun);$('#n-house').textContent=fW(v.house);$('#n-grid').textContent=fW(v.grid);
-  $('#n-batt').textContent=ok(v.soc)?Math.round(v.soc.w)+'%':'–';$('#n-battl').textContent=v.battDir==1?'lädt '+fmtW(v.battery.w):v.battDir==-1?'liefert '+fmtW(v.battery.w):'Akku';
+  $('#n-batt').textContent=ok(v.soc)?Math.round(v.soc.w)+'\u202f%':'–';$('#n-battl').textContent=v.battDir==1?'lädt '+fmtW(v.battery.w):v.battDir==-1?'liefert '+fmtW(v.battery.w):'Akku';
   $('#n-gridl').textContent=ok(v.grid)?(v.grid.w<-0.5?'Einspeisung':'Netzbezug'):'Netz';
   fset('sun',ok(v.sun)&&v.sun.w>5);fset('batt',ok(v.soc)&&v.battDir!=0,v.battDir==-1);
-  fset('house',ok(v.stream)&&Math.abs(v.stream.w)>5,v.stream.w<0);fset('grid',ok(v.grid)&&Math.abs(v.grid.w)>5,v.grid.w<0)}
+  fset('house',ok(v.house)&&v.house.w>5);fset('grid',ok(v.grid)&&Math.abs(v.grid.w)>5,v.grid.w<0)}
 // Farben des Display-Bilds: Hintergrund, Schrift, Zeichenfeld (immer wie bei voller Beleuchtung)
 const LCDCOL=[['#9fd23b','#0f2306','#94c537'],['#2f57d8','#f1f5ff','#2a4ec4'],['#5fc35f','#0b2a10','#57b557'],['#f2a51f','#2b1700','#e59a19'],['#e8ece9','#121614','#dce2de']];
 const A00={0xE1:'ä',0xEF:'ö',0xF5:'ü',0xE2:'ß',0xDF:'°',0xE4:'µ'};
@@ -807,7 +871,7 @@ let gcBad=0;
 function gridCheck(c){if(c.gridShelly===undefined||c.gridEcoflow===undefined)return '';const a=c.gridShelly,b=c.gridEcoflow;
   gcBad=(Math.abs(a)>150&&Math.abs(b)>150&&Math.sign(a)!==Math.sign(b))?gcBad+1:0;
   const d=Math.round(Math.abs(a-b));
-  return `<tr><td>Abweichung Shelly – EcoFlow</td><td>${d} W${d>200?' (kurzzeitig normal: EcoFlow meldet seltener)':''}</td></tr>`+(gcBad>=3?'<tr><td colspan=2 style="color:var(--err)">Shelly und EcoFlow zeigen entgegengesetzte Richtung. Ein Wert ist falsch herum: unter Einstellungen → Berechnung „Shelly umkehren“ oder „EcoFlow-Netzwert umkehren“ prüfen.</td></tr>':'')}
+  return `<tr><td>Abweichung Shelly – EcoFlow</td><td>${d} W${d>200?' (kurzzeitig normal: EcoFlow meldet seltener)':''}</td></tr>`+(gcBad>=3?'<tr><td colspan=2 style="color:var(--err)">Shelly und EcoFlow zeigen entgegengesetzte Richtung. Ein Wert ist falsch herum: unter Einstellungen → Berechnung „Shelly-Vorzeichen umkehren“ oder „EcoFlow-Netzwert umkehren“ prüfen.</td></tr>':'')}
 function shellyTable(){const s=ST.shelly;if(!s.phases||!s.phases.length)return '<tr><td>Keine Messwerte vom Shelly.</td></tr>';
   const n=s.phases.length===3&&s.mode!=='EM1'?'L':'Kanal ';
   return '<tr><th></th><th>W</th><th>V</th><th>A</th><th>cos φ</th></tr>'+s.phases.map((p,i)=>`<tr style="${p.used?'':'opacity:.45'}"><td>${n}${i+1}${p.ok?'':' ⚠'}</td><td>${p.w}</td><td>${p.v}</td><td>${p.a}</td><td>${p.pf}</td></tr>`).join('')+
@@ -852,7 +916,7 @@ function render(){
       ['Webinterface','Antwortzeit '+Math.round(RT.avg)+' ms, längste '+Math.round(RT.max)+' ms (seit dem Laden der Seite)',1],['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
       ['Letzter Neustart',s.resetReason,1],['Starts gesamt',s.boots,1],['Freier Arbeitsspeicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')',1],
       ['Stapel frei',(s.stacks||[]).map(t=>t[0]+' '+(t[1]<0?'–':t[1])+'/'+t[2]).join(' · '),1],
-      ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus'],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)'],
+      ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus',!s.safeMode],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)',!s.crash],
       ['EcoFlow-Zähler',ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http+(ST.ecoflow.maxMsg?', größte Nachricht '+ST.ecoflow.maxMsg+' B':''),1],
       ['Shelly-Zähler',(ST.shelly.model?'Gen'+ST.shelly.gen+' · ':'')+ST.shelly.messages+' Abfragen',1],
       ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux · '+s.ldrMv+' mV'+(s.ldrMvAssist>=0?' / mit Hilfswiderstand '+s.ldrMvAssist+' mV':'')+(s.ldrAssistUsed?' (erweitert)':'')),1],
@@ -866,9 +930,9 @@ function render(){
       <tr><td>Speicher ans Haus</td><td>${f(v.stream.w)}</td></tr>`+gridCheck(c)+(c.efSlave?'<tr><td colspan=2 style="color:var(--err)">Eingetragene Seriennummer ist ein Nebengerät – bitte die des Hauptgeräts eintragen.</td></tr>':'');
   }
   if(view==='set'&&$('#lr0')){const ls=ST.system.ledStates||0;LEDC.forEach((c,r)=>{const e=$('#lr'+r);e.classList.toggle('act',!!(ls&(1<<r)));e.classList.toggle('win',ST.system.ledCond==r)});
-    $('#lednow').textContent='Jetzt: '+(ST.system.ledCond>=0?LEDC[ST.system.ledCond]:'keine Bedingung mit Muster')+' · LED '+ST.system.ledPct+' %'}
+    $('#lednow').textContent='Jetzt: '+(ST.system.ledCond>=0?LEDC[ST.system.ledCond]:'keine Bedingung mit Muster')+' · LED\u00a0'+ST.system.ledPct+'\u00a0%'}
   if(view==='set'){const y=ST.system;$('#luxnow').textContent=y.lux<0?(y.ldrFault?'Sensor gestört':'–'):String(y.lux).replace('.',',')+' Lux';
-    $('#mvnow').textContent=y.ldrMv<0?'–':y.ldrMv+' mV'+(y.ldrMvAssist>=0?' / '+y.ldrMvAssist+' mV':'');$('#blnow').textContent=y.backlight+' %';
+    $('#mvnow').textContent=y.ldrMv<0?'–':y.ldrMv+' mV'+(y.ldrMvAssist>=0?' / '+y.ldrMvAssist+' mV':'');$('#blnow').textContent=y.backlight+'\u00a0%';
     const st=['wird geprüft (braucht etwas Abend- oder Dämmerlicht)','wirkt – interner Widerstand gemessen: ca. '+Math.round(y.ldrPullR/1000)+' kΩ','wirkt bei diesem Chip nicht – es wird normal gemessen'][y.ldrAssist]||'';
     $('#ldrassist').textContent=CFG&&CFG.bright.ldrAssist==0?'Ausgeschaltet.':'Stand: '+st+(y.ldrAssistUsed?' · gerade aktiv':'');
     $('#ldrwarn').innerHTML=y.ldrSat&&!y.ldrAssistUsed&&!y.ldrFault?'<div class="msg err">Der Sensor ist gerade am Ende seines Messbereichs (dunkel). Werte darunter sind nicht unterscheidbar'+(EXPERT?' – „Dunkelbereich erweitern“ einschalten.':'.')+'</div>':''}
@@ -907,33 +971,34 @@ let CV=null;
 function drawCurve(svg,c){const keep=CV&&CV.c.date===c.date;CV={svg,c,a:keep?CV.a:0,b:keep?CV.b:287,hi:-1};curveRender();curveBind(svg);
   const S=c.s||[],got=S.filter(v=>v).length;$('#chint').textContent=got?`${dfmt(c.date)}: ${got} von 288 Fünf-Minuten-Werten`+(got<S.length?' (Lücken = keine Daten)':''):'Für diesen Tag gibt es noch keine Kurvenwerte.'}
 const hmS=i=>{const m=Math.round(i*5);return String(Math.floor(m/60)%25).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-function curveRender(){if(!CV)return;const {svg,c}=CV,S=c.s||[],W=720,H=320,L=62,R=56,T=14,B=34,pw=W-L-R,ph=H-T-B;let {a,b}=CV;
+function curveRender(){if(!CV)return;const {svg,c}=CV,S=c.s||[],nar=(svg.clientWidth||720)<520,W=nar?380:720,H=nar?370:400,L=52,R=10,T=26,B=26,hb=66,gap=36,pw=W-L-R,ph=H-T-B-hb-gap,Tb=T+ph+gap;let {a,b}=CV;
+  CV.W=W;CV.L=L;CV.pw=pw;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const ia=Math.max(0,Math.floor(a)-1),ib=Math.min(287,Math.ceil(b)+1);
   let mx=100,mn=0;for(let i=ia;i<=ib;i++){const v=S[i];if(v){mx=Math.max(mx,v[0],v[1],v[2]);mn=Math.min(mn,v[2])}}
   const q=(mx-mn)>3000?500:(mx-mn)>800?250:100;mx=Math.ceil(mx/q)*q;mn=mn<0?-Math.ceil(-mn/q)*q:0;
-  const X=i=>L+(i-a)*pw/(b-a),Y=w=>T+(mx-w)/(mx-mn)*ph,Ys=p=>T+(100-p)/100*ph;let g=`<defs><clipPath id="cclip"><rect x="${L}" y="${T-4}" width="${pw}" height="${ph+8}"/></clipPath></defs>`;
-  const span=(b-a)*5,st=[15,30,60,120,180].find(s=>span/s<=8)||180;
-  for(let m=Math.ceil(a*5/st)*st;m<=b*5+0.01;m+=st){const x=L+(m/5-a)*pw/(b-a);g+=`<line class="ax" x1="${x}" y1="${T}" x2="${x}" y2="${T+ph}"/><text x="${x}" y="${H-8}" text-anchor="middle">${st<60?hmS(m/5):Math.floor(m/60)}</text>`}
-  const step=(mx-mn)>6000?2000:(mx-mn)>3000?1000:(mx-mn)>1200?500:(mx-mn)>500?250:100;for(let w=Math.ceil(mn/step)*step;w<=mx;w+=step){g+=`<line class="${w==0?'z':'ax'}" x1="${L}" y1="${Y(w)}" x2="${L+pw}" y2="${Y(w)}"/><text x="${L-8}" y="${Y(w)+6}" text-anchor="end">${w>=1000||w<=-1000?(w/1000).toString().replace('.',',')+'k':w}</text>`}
-  [0,50,100].forEach(p=>g+=`<text x="${W-R+8}" y="${Ys(p)+6}">${p}%</text>`);
+  const X=i=>L+(i-a)*pw/(b-a),Y=w=>T+(mx-w)/(mx-mn)*ph,Ys=p=>Tb+(100-p)/100*hb;let g=`<defs><clipPath id="cclip"><rect x="${L}" y="${T-4}" width="${pw}" height="${H-T-B+8}"/></clipPath></defs><text class="t" x="0" y="14">Leistung in Watt</text><text class="t" x="0" y="${Tb-13}">Akkustand in %</text>`;
+  const span=(b-a)*5,st=[15,30,60,120,180].find(s=>span/s<=(nar?6:8))||240;
+  for(let m=Math.ceil(a*5/st)*st;m<=b*5+0.01;m+=st){const x=L+(m/5-a)*pw/(b-a);g+=`<line class="ax" x1="${x}" y1="${T}" x2="${x}" y2="${T+ph}"/><line class="ax" x1="${x}" y1="${Tb}" x2="${x}" y2="${Tb+hb}"/><text x="${x}" y="${H-6}" text-anchor="middle">${st<60?hmS(m/5):Math.floor(m/60)}</text>`}
+  const step=(mx-mn)>6000?2000:(mx-mn)>3000?1000:(mx-mn)>1200?500:(mx-mn)>500?250:100;for(let w=Math.ceil(mn/step)*step;w<=mx;w+=step){g+=`<line class="${w==0?'z':'ax'}" x1="${L}" y1="${Y(w)}" x2="${L+pw}" y2="${Y(w)}"/><text x="${L-8}" y="${Y(w)+5}" text-anchor="end">${w}</text>`}
+  [0,50,100].forEach(p=>g+=`<line class="${p?'ax':'z'}" x1="${L}" y1="${Ys(p)}" x2="${L+pw}" y2="${Ys(p)}"/><text x="${L-8}" y="${Ys(p)+5}" text-anchor="end">${p}</text>`);
   const path=(k,f)=>{let d='',pen=false;for(let i=ia;i<=ib;i++){const v=S[i];if(!v||(k==4&&v[4]<0)){pen=false;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+f(v[k]).toFixed(1);pen=true}return d};
-  let area='';{let seg=[];const fl=()=>{if(seg.length>1)area+=`M${X(seg[0][0]).toFixed(1)} ${Y(0)}`+seg.map(([i,w])=>`L${X(i).toFixed(1)} ${Y(w).toFixed(1)}`).join('')+`L${X(seg[seg.length-1][0]).toFixed(1)} ${Y(0)}Z`;seg=[]};for(let i=ia;i<=ib;i++){const v=S[i];if(v)seg.push([i,v[0]]);else fl()}fl()}
-  g+=`<g clip-path="url(#cclip)"><path d="${area}" fill="var(--sun)" fill-opacity=".28" stroke="none"/><path d="${path(0,Y)}" fill="none" stroke="var(--sun)" stroke-width="3"/>`+
-    `<path d="${path(2,Y)}" fill="none" stroke="var(--grid)" stroke-width="2.5"/><path d="${path(1,Y)}" fill="none" stroke="var(--house)" stroke-width="3"/>`+
-    `<path d="${path(4,Ys)}" fill="none" stroke="var(--batt)" stroke-width="2.5" stroke-dasharray="7 5"/></g>`;
+  const area=(k,f)=>{let d='',seg=[];const fl=()=>{if(seg.length>1)d+=`M${X(seg[0][0]).toFixed(1)} ${f(0)}`+seg.map(([i,w])=>`L${X(i).toFixed(1)} ${f(w).toFixed(1)}`).join('')+`L${X(seg[seg.length-1][0]).toFixed(1)} ${f(0)}Z`;seg=[]};for(let i=ia;i<=ib;i++){const v=S[i];if(v&&v[k]>=0)seg.push([i,v[k]]);else fl()}fl();return d};
+  g+=`<g clip-path="url(#cclip)"><path d="${area(0,Y)}" fill="var(--sun)" fill-opacity=".22" stroke="none"/><path d="${area(4,Ys)}" fill="var(--batt)" fill-opacity=".18" stroke="none"/><path d="${path(0,Y)}" fill="none" stroke="var(--sun)" stroke-width="2.5"/>`+
+    `<path d="${path(2,Y)}" fill="none" stroke="var(--grid)" stroke-width="2.5"/><path d="${path(1,Y)}" fill="none" stroke="var(--house)" stroke-width="2.5"/>`+
+    `<path d="${path(4,Ys)}" fill="none" stroke="var(--batt)" stroke-width="2.5"/></g>`;
   const h=CV.hi,v=S[h];
   if(h>=0&&v&&h>=a&&h<=b){const x=X(h),lines=[hmS(h)+' Uhr','Sonne '+fmtW(v[0]),'Haus '+fmtW(v[1]),(v[2]<0?'Einspeisung ':'Netzbezug ')+fmtW(Math.abs(v[2]))].concat(v[4]>=0?['Akku '+v[4]+' %']:[]);
-    const bw=230,bh=14+lines.length*27,bx=x+bw+14>L+pw?x-bw-12:x+12;
-    g+=`<line x1="${x}" y1="${T}" x2="${x}" y2="${T+ph}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>`+
-      [[0,Y],[1,Y],[2,Y]].map(([k,f])=>`<circle cx="${x}" cy="${f(v[k])}" r="5" fill="${['var(--sun)','var(--house)','var(--grid)'][k]}"/>`).join('')+
+    const bw=178,bh=14+lines.length*22,bx=x+bw+14>L+pw?x-bw-12:x+12;
+    g+=`<line x1="${x}" y1="${T}" x2="${x}" y2="${Tb+hb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>`+
+      [[0,Y,'sun'],[1,Y,'house'],[2,Y,'grid'],[4,Ys,'batt']].filter(([k])=>k<4||v[4]>=0).map(([k,f,n])=>`<circle cx="${x}" cy="${f(v[k])}" r="5" fill="var(--${n})" stroke="var(--card)" stroke-width="2"/>`).join('')+
       `<rect x="${bx}" y="${T+4}" width="${bw}" height="${bh}" rx="10" fill="var(--card)" stroke="var(--line)"/>`+
-      lines.map((t,i)=>`<text x="${bx+14}" y="${T+30+i*27}" style="fill:var(--ink);font-size:21px${i?'':';font-weight:700'}">${esc(t)}</text>`).join('')}
-  svg.innerHTML=g;const z=b-a<286.5;$('#czr').disabled=!z;$('#czo').disabled=!z;$('#czi').disabled=b-a<=12.5;
+      lines.map((t,i)=>`<text x="${bx+14}" y="${T+26+i*22}" style="fill:var(--ink);font-size:16px${i?'':';font-weight:700'}">${esc(t)}</text>`).join('')}
+  svg.innerHTML=g;const z=b-a<286.5;$('#czr').classList.toggle('hidden',!z);$('#czo').disabled=!z;$('#czi').disabled=b-a<=12.5;
   $('#czl').textContent=z?hmS(a)+' – '+hmS(b):'Ganzer Tag'}
 function curveZoom(f,center){if(!CV)return;const {a,b}=CV;const c=center??(a+b)/2;let s=Math.min(287,Math.max(12,(b-a)*f));let na=c-(c-a)*s/(b-a);na=Math.max(0,Math.min(287-s,na));CV.a=na;CV.b=na+s;curveRender()}
 function curvePan(d){if(!CV)return;const s=CV.b-CV.a;let na=Math.max(0,Math.min(287-s,CV.a+d));CV.a=na;CV.b=na+s;curveRender()}
 function curveBind(svg){if(svg._bound)return;svg._bound=true;
-  const idx=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*720;return CV.a+(px-62)/(720-62-56)*(CV.b-CV.a)};
+  const idx=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*CV.W;return CV.a+(px-CV.L)/CV.pw*(CV.b-CV.a)};
   let raf=0;const draw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;curveRender()})};
   svg.addEventListener('wheel',e=>{if(!CV||!e.ctrlKey)return;  // Strg + Rad (auch Zwei-Finger-Zoom am Touchpad); sonst scrollt die Seite normal
   e.preventDefault();curveZoom(e.deltaY<0?0.8:1.25,idx(e))},{passive:false});
@@ -942,7 +1007,7 @@ function curveBind(svg){if(svg._bound)return;svg._bound=true;
     if(P.size==1)pan={x:e.clientX,a:CV.a};else if(P.size==2){const [p,q]=[...P.values()];pinch={d:Math.abs(p.clientX-q.clientX)||1,a:CV.a,b:CV.b,c:(idx(p)+idx(q))/2};pan=null}});
   svg.addEventListener('pointermove',e=>{if(!CV)return;if(P.has(e.pointerId))P.set(e.pointerId,e);
     if(pinch&&P.size==2){const [p,q]=[...P.values()],d=Math.abs(p.clientX-q.clientX)||1;CV.a=pinch.a;CV.b=pinch.b;curveZoom(pinch.d/d,pinch.c);moved=true;return}
-    if(pan&&P.size==1){const r=svg.getBoundingClientRect(),dx=(e.clientX-pan.x)/r.width*720;if(Math.abs(dx)>6)moved=true;if(moved){const s=CV.b-CV.a,na=Math.max(0,Math.min(287-s,pan.a-dx/(720-118)*s));CV.a=na;CV.b=na+s;CV.hi=-1;draw()}return}
+    if(pan&&P.size==1){const r=svg.getBoundingClientRect(),dx=(e.clientX-pan.x)/r.width*CV.W;if(Math.abs(dx)>6)moved=true;if(moved){const s=CV.b-CV.a,na=Math.max(0,Math.min(287-s,pan.a-dx/CV.pw*s));CV.a=na;CV.b=na+s;CV.hi=-1;draw()}return}
     if(e.pointerType==='mouse'){const i=Math.round(idx(e));CV.hi=i>=0&&i<=287?i:-1;draw()}});
   const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;if(!P.size){if(!moved&&CV){const i=Math.round(idx(e));CV.hi=CV.hi===i?-1:i;draw()}pan=null}};
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
@@ -950,17 +1015,17 @@ function curveBind(svg){if(svg._bound)return;svg._bound=true;
   svg.addEventListener('dblclick',()=>{if(CV){CV.a=0;CV.b=287;curveRender()}});
   $('#czi').onclick=()=>curveZoom(0.5);$('#czo').onclick=()=>curveZoom(2);$('#czr').onclick=()=>{CV.a=0;CV.b=287;CV.hi=-1;curveRender()};
   $('#czl2').onclick=()=>curvePan(-(CV.b-CV.a)/2);$('#czr2').onclick=()=>curvePan((CV.b-CV.a)/2)}
-async function loadHist(){try{const h=await api('/api/history');const d=x=>String(x).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.');
-  $('#hist').innerHTML='<tr><td>Tag</td><td>Sonne · Verbrauch · Bezug · Einsp.</td></tr>'+[['7 Tage',h.sum7],['30 Tage',h.sum30]].map(([n,s])=>`<tr><td><b>${n}</b>${s.complete?'':' *'}</td><td>${fmtKwh(s.sunWh)} · ${fmtKwh(s.houseWh)} · ${fmtKwh(s.importWh)} · ${fmtKwh(s.exportWh)}</td></tr>`).join('')+
-  h.days.map(x=>`<tr><td>${d(x.date)}${x.gap?' *':''}</td><td>${fmtKwh(x.sunWh)} · ${fmtKwh(x.houseWh)} · ${fmtKwh(x.importWh)} · ${fmtKwh(x.exportWh)}</td></tr>`).join('')+'<tr><td colspan=2 class="hint">* unvollständig (Datenlücke)</td></tr>'}catch(e){}}
+async function loadHist(){try{const h=await api('/api/history');const r=(n,x)=>`<tr><td>${n}</td>${[x.sunWh,x.houseWh,x.importWh,x.exportWh].map(w=>`<td>${kwh1(w)}</td>`).join('')}</tr>`;const d=x=>String(x).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.');
+  $('#hist').innerHTML='<tr><th>Tag</th><th>Sonne</th><th>Verbr.</th><th>Bezug</th><th>Einsp.</th></tr>'+[['7 Tage',h.sum7],['30 Tage',h.sum30]].map(([n,s])=>r(`<b>${n}</b>${s.complete?'':' *'}`,s)).join('')+
+  h.days.map(x=>r(d(x.date)+(x.gap?' *':''),x)).join('')+'<tr><td colspan=5 class="hint">kWh · * unvollständig (Datenlücke)</td></tr>'}catch(e){}}
 
 // ---------- Einstellungen
-async function fillSettings(){CFG=await api('/api/config');
+async function fillSettings(){CFG=await api('/api/config');$$('.dirty').forEach(c=>c.classList.remove('dirty'));
   $('#s_ssid').value=CFG.wifi.ssid;$('#s_tx').value=CFG.wifi.txQdBm||0;$('#efform2').innerHTML=efFormHtml('e2');efFormBind('e2');$('#shform2').innerHTML=shFormHtml('s2');shFormBind('s2');
   $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
   const L=CFG.led;$('#ledmx').innerHTML=ledMxHtml(L.rules);
   const pm=ledPreMatch(L.rules);$('#ledpre').innerHTML='<option value="-1">'+(pm<0?'Eigene Zuordnung (Experte)':'– Vorlage wählen –')+'</option>'+LEDPRE.map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('');$('#ledpre').value=String(pm);
-  $('#ledpre').onchange=()=>{const i=+$('#ledpre').value;if(i>=0){ledPreApply(i);msg($('#ltest').parentNode.querySelector('.m'),'Vorlage übernommen – bitte „Speichern“ drücken.',true)}};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>$('#l_'+k).value=L[k]);$('#l_followDisplay').checked=L.followDisplay;$('#l_nightPct').value=L.nightPct;$('#l_nightPattern').checked=L.nightPattern;
+  $('#ledpre').onchange=()=>{const i=+$('#ledpre').value;if(i>=0){ledPreApply(i);msg($('#ltest').parentNode.querySelector('.m'),'Vorlage gewählt. Bitte noch „Speichern“ tippen.',true)}};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>$('#l_'+k).value=L[k]);$('#l_followDisplay').checked=L.followDisplay;$('#l_nightPct').value=L.nightPct;$('#l_nightPattern').checked=L.nightPattern;
   $$('[data-lt]').forEach(e=>e.onclick=()=>ledTest(+e.dataset.lt));
   if(view==='set')refresh();
   const b=CFG.bright;['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR','pullR','ldrAssist'].forEach(k=>$('#b_'+k).value=b[k]);
@@ -969,7 +1034,8 @@ async function fillSettings(){CFG=await api('/api/config');
   const c=CFG.calc;$('#c_gridSource').value=c.gridSource;$('#c_houseMode').value=c.houseMode;['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>$('#c_'+k).checked=c[k]);
   ['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>$('#c_'+k).value=c[k]);
   const y=CFG.system;$('#y_rh').value=String(y.restartHour??-1);$('#y_hostname').value=y.hostname;$('#y_tz').value=y.tz;$('#y_tzs').value=TZS.some(z=>z[1]===y.tz)?y.tz:'';tzShow();$('#y_ntp').value=y.ntp;
-  $('#eftest2').onclick=async()=>{try{await save({ecoflow:efFormRead('e2')});const r=await api('/api/ecoflow/test',{method:'POST'});msg($('#eftest2').parentNode.querySelector('.m'),r.message+' (Übersicht ansehen)',true)}catch(e){msg($('#eftest2').parentNode.querySelector('.m'),e.message)}};
+  $('#eftest2').onclick=async()=>{try{await save({ecoflow:efFormRead('e2')});const r=await api('/api/ecoflow/test',{method:'POST'});msg($('#eftest2').parentNode.querySelector('.m'),r.message+' (Übersicht ansehen)',true);$('#c-ef').classList.remove('dirty')}catch(e){msg($('#eftest2').parentNode.querySelector('.m'),e.message)}};
+  pwEyes();ifUi();
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
 const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value,txQdBm:+$('#s_tx').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
@@ -979,11 +1045,14 @@ const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').v
   system:()=>({system:{restartHour:+$('#y_rh').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
 async function save(body){return api('/api/config',{method:'POST',body})}
 $$('[data-take]').forEach(b=>b.onclick=()=>{const L=ST&&ST.system?ST.system.lux:-1;const m=b.parentNode.querySelector('.m');if(L<0){msg(m,'Kein Sensorwert vorhanden.');return}
-  const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1,v=L*f;$('#'+b.dataset.take).value=v<10?Math.round(v*100)/100:Math.round(v*10)/10;msg(m,'Übernommen – bitte noch „Speichern“ drücken.',true)});
-$$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);await fillSettings();navArrows()}catch(e){msg(m,e.message)}});
+  const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1,v=L*f;$('#'+b.dataset.take).value=v<10?Math.round(v*100)/100:Math.round(v*10)/10;dirty(b);msg(m,'Übernommen. Bitte noch „Speichern“ tippen.',true)});
+$$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);b.closest('.card').classList.remove('dirty');
+  // Hat eine andere Karte noch ungespeicherte Änderungen, die Formulare nicht neu füllen (sie wären sonst weg)
+  if($('#v-set .dirty'))CFG=await api('/api/config');else await fillSettings();navArrows()}catch(e){msg(m,e.message)}});
 async function ledTest(p){const m=$('#ltest').parentNode.querySelector('.m');try{const r=await api('/api/led/test',{method:'POST',body:p===undefined?{}:{pattern:p}});msg(m,(p!==undefined?LEDP[p].replace('-','')+': ':'')+r.message,true)}catch(e){msg(m,e.message)}}
 $('#ltest').onclick=()=>ledTest();
-$('#pwchg').onclick=async()=>{try{const r=await api('/api/password',{method:'POST',body:{old:$('#op').value,new:$('#np3').value}});msg('#pwm',r.message,true);setTimeout(()=>location.reload(),1500)}catch(e){msg('#pwm',e.message)}};
+$('#lgo').onclick=()=>go('logout');
+$('#pwchg').onclick=async()=>{if($('#np3').value!==$('#np4').value)return msg('#pwm','Die beiden neuen Passwörter sind verschieden.');try{const r=await api('/api/password',{method:'POST',body:{old:$('#op').value,new:$('#np3').value}});msg('#pwm',r.message,true);setTimeout(()=>location.reload(),1500)}catch(e){msg('#pwm',e.message)}};
 
 // ---------- Diagnose-Aktionen
 async function restoreSettings(fileEl,out){const f=$(fileEl).files[0];if(!f)return msg(out,'Bitte die Sicherungsdatei (.json) wählen');
@@ -1027,7 +1096,7 @@ $('#qrp').onclick=()=>{document.body.classList.add('pqr');addEventListener('afte
 const isoD=d=>String(d).replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3');
 $('#delw').onchange=()=>{$('#delr').classList.toggle('hidden',$('#delw').value!=='range')};
 {const t=new Date();$('#dela').value=$('#delz').value=isoD(t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate())}
-$('#cdel').onclick=()=>{const d=$('#cdate').value;if(!d)return;$('#delw').value='range';$('#delw').onchange();$('#dela').value=$('#delz').value=isoD(d);msg('#delm','');$('#h-del').scrollIntoView({behavior:'smooth',block:'center'})};
+$('#cdel').onclick=()=>{const d=$('#cdate').value;if(!d)return;$('#delw').value='range';$('#delw').onchange();$('#dela').value=$('#delz').value=isoD(d);msg('#delm','');toCard($('#h-del'))};
 $('#delb').onclick=async()=>{const sel=$('#delw'),body={what:sel.value,confirm:'LOESCHEN'};let what=sel.options[sel.selectedIndex].text;
   if(sel.value==='range'){const n=v=>+v.replace(/-/g,'');body.from=n($('#dela').value);body.to=n($('#delz').value);if(!body.from||!body.to||body.from>body.to)return msg('#delm','Bitte einen gültigen Zeitraum angeben (von – bis).');
     what=body.from===body.to?'den '+dfmt(body.from):dfmt(body.from)+' bis '+dfmt(body.to)}
@@ -1040,7 +1109,7 @@ $('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwör
 let wizStep=1;
 function wizShow(n){wizStep=n;for(let i=1;i<=5;i++)$('#w'+i).classList.toggle('hidden',i!==n);$('#wsteps').textContent='Schritt '+n+' von 5'}
 async function startWizard(s){setNav(false);show('wiz');
-  $('#efform').innerHTML=efFormHtml('e1');efFormBind('e1');$('#shform').innerHTML=shFormHtml('s1');shFormBind('s1');$('#dispform').innerHTML=dispFormHtml('d1');dispFormBind('d1');
+  $('#efform').innerHTML=efFormHtml('e1');efFormBind('e1');$('#shform').innerHTML=shFormHtml('s1');shFormBind('s1');$('#dispform').innerHTML=dispFormHtml('d1');dispFormBind('d1');pwEyes();ifUi();
   if(!CFG.wifi.ssid||(s.setup&&s.apActive&&!ST?.wifi?.connected))wizShow(1);else if(s.needPassword)wizShow(2);else wizShow(3);scan()}
 async function scan(){$('#nets').textContent='Suche läuft …';for(let i=0;i<15;i++){try{const r=await api('/api/wifi/scan');
   if(r.networks){r.networks.sort((a,b)=>b.rssi-a.rssi);$('#nets').innerHTML=r.networks.map(n=>`<div class="net" data-s="${esc(n.ssid)}"><span>${esc(n.ssid)}</span><span>${n.rssi>-60?'▮▮▮▮':n.rssi>-70?'▮▮▮▯':n.rssi>-80?'▮▮▯▯':'▮▯▯▯'} ${n.secure?'🔒':''}</span></div>`).join('')||'Keine Netze gefunden.';
@@ -1052,7 +1121,7 @@ $('#wsave').onclick=async()=>{try{await save({wifi:{ssid:$('#wssid').value,passw
 $('#npsave').onclick=async()=>{if($('#np1').value!==$('#np2').value)return msg('#npm','Die Passwörter sind verschieden');try{await api('/api/password',{method:'POST',body:{new:$('#np1').value}});
   await api('/api/login',{method:'POST',body:{password:$('#np1').value}});msg('#npm','Gespeichert',true);wizShow(3)}catch(e){msg('#npm',e.message)}};
 $('#efskip').onclick=()=>wizShow(4);
-$('#wrb').onclick=async()=>{await restoreSettings('#wrf','#wrm');if(CFG){$('#efform').innerHTML=efFormHtml('e1');efFormBind('e1');$('#shform').innerHTML=shFormHtml('s1');shFormBind('s1');$('#dispform').innerHTML=dispFormHtml('d1');dispFormBind('d1')}};
+$('#wrb').onclick=async()=>{await restoreSettings('#wrf','#wrm');if(CFG){$('#efform').innerHTML=efFormHtml('e1');efFormBind('e1');$('#shform').innerHTML=shFormHtml('s1');shFormBind('s1');$('#dispform').innerHTML=dispFormHtml('d1');dispFormBind('d1');pwEyes();ifUi()}};
 $('#efsave').onclick=async()=>{try{await save({ecoflow:efFormRead('e1')});await api('/api/ecoflow/test',{method:'POST'});msg('#efm','Verbinde mit EcoFlow …',true);
   for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const st=await api('/api/status');$('#eflive').innerHTML=`<p class="hint">Status: ${esc(st.ecoflow.state)} ${esc(st.ecoflow.detail)}</p>`;
    if(st.values.sun.fresh==0||st.values.soc.fresh==0){msg('#efm','Es kommen echte Werte: Sonne '+fmtW(st.values.sun.w)+', Akku '+Math.round(st.values.soc.w)+' %. Bitte mit der EcoFlow-App vergleichen.',true);$('#efskip').textContent='Weiter';return}

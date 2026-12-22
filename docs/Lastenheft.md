@@ -181,10 +181,13 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
   - Ein kleines Lämpchen in der Titelleiste zeigt, ob die Seite verbunden ist und live Werte bekommt (SOLL).
 - **Verlauf**: Tageskurve, Tage, Monate und Jahre mit CSV-Export. Die Tageskurve lässt sich zoomen, verschieben und antippen; das rechnet nur der Browser (KANN).
 - **Anmeldung**: Webpasswort; auf Wunsch „Angemeldet bleiben (30 Tage)“ mit festem Ablauf, ohne gespeichertes Passwort, jederzeit „Überall abmelden“ (KANN).
-- **Expertenmodus** (MUSS): ein gut sichtbarer Schalter auf den Seiten Einstellungen und Diagnose, nicht auf der Übersicht. Ohne ihn sieht man nur, was ein Laie einstellen kann (WLAN, Zugangsdaten, Seiten, Helligkeitsschwellen, LED-Vorlagen, Passwort, Sicherung, Update). Mit ihm erscheinen alle Feinwerte, Vorzeichen, Sensorparameter, Zähler und Diagnosedaten. Der Schalter gilt pro Browser (Handy des Helfers ja, Gerät der Nutzer nein).
+- **Expertenmodus** (MUSS): ein gut sichtbarer Schalter auf den Seiten Einstellungen und Diagnose, nicht auf der Übersicht. Ohne ihn sieht man nur, was ein Laie einstellen kann (WLAN, Zugangsdaten, Seiten, Helligkeitsschwellen, LED-Vorlagen, Passwort, Sicherung, Update). Jede Einstellung hat einen kurzen Hilfetext. Mit ihm erscheinen alle Feinwerte, Vorzeichen, Sensorparameter, Zähler und Diagnosedaten. Der Schalter gilt pro Browser (Handy des Helfers ja, Gerät der Nutzer nein).
 - **Handy zuerst** (MUSS): Jede Seite muss auf einem Smartphone (ab 360 px Breite) vollständig bedienbar sein. Auf dem Handy liegt die Navigation unten. Lange Seiten haben eine Sprungleiste, die beim Scrollen oben stehen bleibt, und einen Knopf „nach oben“. Man muss nie weit hochscrollen.
 
-Deutsch, große Schrift, fürs Handy gebaut, ohne Inhalte aus fremden Quellen (läuft auch ohne Internet). Passwörter lassen sich nur neu setzen, nie anzeigen. Im Webinterface soll man alles einstellen können, auch was das LCD anzeigt.
+- **Lesbar für jedes Alter** (MUSS): Text mindestens 4,5:1 Kontrast, Feldränder und Schalter mindestens 3:1, hell und dunkel. Keine Schrift unter 13 px, Hilfetexte 15 px. Die vier Energiefarben sind auch bei Farbsehschwäche unterscheidbar, Farbe steht nie allein (immer mit Wort, Zeichen oder Zahl).
+- **Übersichtliche Einstellungen** (MUSS): aufklappbare Bereiche mit Kurzbeschreibung, einer offen. Felder, die gerade nicht gelten, sind ausgeblendet. Ungespeicherte Änderungen sind markiert und gehen nicht still verloren.
+
+Deutsch, große Schrift, fürs Handy gebaut, ohne Inhalte aus fremden Quellen (läuft auch ohne Internet). Gespeicherte Passwörter lassen sich nur neu setzen, nie anzeigen (der Knopf „Anzeigen“ zeigt nur, was man gerade eintippt). Im Webinterface soll man alles einstellen können, auch was das LCD anzeigt.
 
 Keine Sonderseite des Displays darf hängen bleiben (MUSS): Einrichtungs-, Info- und Startbild enden von selbst und per Taste oder Webinterface.
 
