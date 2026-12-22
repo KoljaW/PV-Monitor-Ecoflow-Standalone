@@ -17,7 +17,7 @@ Ausführen der Firmware verschleißen nichts.
 Der Flash verträgt laut Herstellerangaben typischerweise **100 000 Lösch-/Schreibzyklen je 4-KB-Sektor**. Die
 Rechnungen unten gehen von diesem Wert aus.
 
-## Speicheraufteilung (ab Version 0.9.4)
+## Speicheraufteilung
 
 | Bereich | Adresse | Größe | Inhalt | Wird beschrieben |
 |---|---|---|---|---|
@@ -27,12 +27,11 @@ Rechnungen unten gehen von diesem Wert aus.
 | `app0` / `app1` | 0x20000 / 0x1F0000 | je 1,81 MB | zwei Firmware-Plätze (Update mit Rückfall) | nur bei Update |
 | `log` | 0x3C0000 | 256 KB | **Datenarchiv** (LittleFS) | gebündelt, siehe unten |
 
-Änderungen gegenüber der ersten Fassung, mit Begründung:
-- **Neuer Bereich `log`:** Das Archiv braucht ein Dateisystem mit Verschleißausgleich. NVS ist für kleine Werte
+Begründung:
+- **Eigener Bereich `log`:** Das Archiv braucht ein Dateisystem mit Verschleißausgleich. NVS ist für kleine Werte
   gedacht, nicht für Jahreslisten.
-- **Kein `coredump` mehr:** Das Absturzabbild wurde nirgends ausgewertet. Sein Platz geht an Firmware und Archiv.
-- **Firmware-Plätze 1,81 MB statt 1,875 MB:** Die Firmware 0.9.4 belegt etwa 84 %. Damit bleiben rund 290 KB
-  Reserve für spätere Funktionen.
+- **Kein `coredump`:** Das Absturzabbild würde nirgends ausgewertet; den Bericht liefert der RTC-Speicher.
+- **Firmware-Plätze 1,81 MB:** Die Firmware belegt etwa 87 %, damit bleiben rund 230 KB Reserve.
 - **`nvs` und `otadata` bleiben an derselben Stelle:** Beim USB-Flashen bleiben die Einstellungen erhalten.
 
 **Wichtig:** Eine geänderte Partitionstabelle lässt sich **nur per USB** aufspielen, nie per Update im
@@ -46,9 +45,9 @@ Diagnose und Verlauf zeigen dann „Datenbereich fehlt – einmal per USB flashe
 | Einstellungen | NVS | nur beim Speichern im Webinterface und nur bei Änderung | ~1–2 KB |
 | heutige Tageswerte | NVS | alle 15 min, nur bei Änderung | 44 Byte |
 | 31-Tage-Liste | NVS | 1× pro Tag (Mitternacht) | 1,4 KB |
-| „Angemeldet bleiben“ (ab 0.9.15) | NVS | nur beim Anmelden mit Häkchen, Abmelden, „Überall abmelden“, Passwortwechsel (Schreibbremse) | 144 Byte |
-| Startzähler | NVS | 1× pro Start, **erst nach 60 s stabilem Lauf** (mit täglichem Neustart, ab 0.9.18: 1× pro Tag; dazu je 1× Tageswerte und Kurve vor dem Neustart, beides nur bei Änderung) | 4 Byte |
-| letzte Störung, MQTT-Client-ID | NVS | selten, nur bei Änderung (Gesundheitswächter ab 0.9.20: höchstens 1 Bericht je Start; Störung ab 0.9.8 mit Absturzbericht, bis 240 Zeichen, nur nach Absturz; Schreibbremse) | klein |
+| „Angemeldet bleiben“ | NVS | nur beim Anmelden mit Häkchen, Abmelden, „Überall abmelden“, Passwortwechsel (Schreibbremse) | 144 Byte |
+| Startzähler | NVS | 1× pro Start, **erst nach 60 s stabilem Lauf** (mit täglichem Neustart 1× pro Tag; dazu je 1× Tageswerte und Kurve vor dem Neustart, beides nur bei Änderung) | 4 Byte |
+| letzte Störung, MQTT-Client-ID | NVS | selten, nur bei Änderung (Gesundheitswächter: höchstens 1 Bericht je Start; Störung mit Absturzbericht, bis 240 Zeichen, nur nach Absturz; Schreibbremse) | klein |
 | Tageskurve (5-min-Mittelwerte) | Archiv | **alle 30 min** angehängt, dazu am Tagesende und vor Neustart/Update | 10 Byte je Punkt, 2,9 KB je Tag |
 | Tageswerte | Archiv `/d/JJJJ.bin` | 1× pro Tag | 44 Byte |
 | Monatssumme | Archiv `/m.bin` | 1× pro Monat | 36 Byte |
@@ -94,8 +93,8 @@ Ein Programmfehler, der in einer Schleife schreibt, könnte den Flash in Tagen v
 | NVS | ~4 pro Stunde, ~100 pro Tag | 30 | 200 | 200 × 47 Einträge (größter Datensatz) ≈ 75 Seiten/Tag auf 16 Seiten → **≈ 58 Jahre** |
 | Archiv | ~2 pro Stunde, ~52 pro Tag | 12 | 100 | 100 × 3 Löschungen auf 16 freie Blöcke ≈ 19/Tag → **≈ 14 Jahre** |
 
-Die Tagesgrenze ist neu in 0.9.5. Vorher galt nur die Stundengrenze, und im schlimmsten Fall wären es beim Archiv
-nur etwa 5–8 Jahre gewesen.
+Ohne die Tagesgrenze, nur mit der Stundengrenze, wären es im schlimmsten Fall beim Archiv
+nur etwa 5–8 Jahre.
 
 Was darüber hinausgeht, wird verworfen und einmal protokolliert („Schreibbremse“). Die Zähler stehen im
 Webinterface unter **Verlauf → Datenspeicher** („Schreibvorgänge seit Start … gebremst …“). Steht dort im
@@ -104,7 +103,7 @@ Normalbetrieb „gebremst“, liegt ein Fehler vor: Protokoll an den Entwickler.
 Der Startzähler wird erst nach 60 s stabilem Lauf gespeichert. So schreibt auch eine Neustart-Schleife, etwa durch
 ein schwaches Netzteil, nicht in den Flash.
 
-### Ausführliches Protokoll (ab 0.9.9)
+### Ausführliches Protokoll
 
 Nur auf Knopfdruck (Fernhilfe), höchstens 30 min am Stück, nie automatisch. Die Zeilen sammeln sich im Arbeitsspeicher
 (2 × 4 KB, nur solange es läuft) und werden gebündelt an `/trace.txt` angehängt: **ab 3 KB, spätestens nach 30 s**.
@@ -178,11 +177,11 @@ Diese Regeln stehen auch in `CLAUDE.md` und im Lastenheft (S8, S14–S16):
    Webinterface nie aufhalten.
 10. **Schreibbremse mit Stunden- und Tagesgrenze:** Neue automatische Schreiber werden in die Rechnung oben
     aufgenommen. Der schlimmste Fall muss über 10 Jahre ergeben.
-11. **Simulierte Werte nie in den Flash** (ab 0.9.6): Während der Simulation schreiben weder `saveEnergy` noch
+11. **Simulierte Werte nie in den Flash**: Während der Simulation schreiben weder `saveEnergy` noch
     `flushCurve` noch der Tageswechsel. Einziger Schreibvorgang ist das Sichern der echten Tageswerte beim Start
     (über die Schreibbremse). Neue Schreiber müssen `g.sim.active` bzw. `g.curveSim` beachten.
 
-## Daten löschen (ab 0.9.6)
+## Daten löschen
 
 Webinterface → Diagnose → „Daten löschen“. Löschen verschleißt den Flash praktisch nicht (LittleFS gibt Blöcke frei,
 NVS markiert Einträge als ungültig); es läuft darum ohne Schreibbremse, aber nur auf Knopfdruck mit Bestätigung.

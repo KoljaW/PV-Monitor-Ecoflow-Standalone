@@ -1,14 +1,17 @@
 # Projektregeln PV Monitor
 
-Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lastenheft.md` (Abschnitt 13),
+Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lastenheft.md` (Abschnitt 12 und 13),
 `docs/Datenhaltung.md` (Flash) und `docs/Sicherheit.md` (Sicherheit, Prüfliste).
 
 ## Zusammenarbeit
 - Deutsch, den Auftraggeber mit „Sie“ ansprechen. Schritt-für-Schritt-Anleitungen statt Kurzformeln.
 - **Nie behaupten, etwas sei getestet, wenn es nur geschrieben oder am PC geprüft wurde.** Immer sagen, was auf
   echter Hardware noch offen ist.
-- Keine Protokolldetails erfinden. Bei Unklarheit am echten Gerät messen lassen (Phase 0 / Mitschnitte).
-- Das Lastenheft ist die Richtung, nicht in Stein gemeißelt. Abweichungen in `docs/Umsetzung_und_Abweichungen.md`.
+- Keine Protokolldetails erfinden. Bei Unklarheit am echten Gerät messen lassen (Fernhilfe-Aufzeichnung).
+- Das Lastenheft ist final (Stand je Anforderung in den Tabellen). Neue Wünsche dort einarbeiten, Entscheidungen mit Grund in
+  `docs/Architektur.md`, jede Version in `CHANGELOG.md`.
+- **Das Repository ist öffentlich:** keine Namen, Anlässe, Adressen, Seriennummern, MAC-Adressen oder Protokolle der Nutzer
+  einchecken, auch nicht in Commit-Nachrichten.
 
 ## Prioritäten bei Zielkonflikten
 1. Sicherheit, 2. Stabilität und Langlebigkeit, 3. ehrliche Werte, 4. einfache Bedienung, 5. Funktionsumfang.
@@ -31,6 +34,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   `backup_roundtrip_keeps_every_setting`; Werte beim Einspielen immer begrenzen (`clampAll`).
 
 ## Hardware ist fertig
+- **Es gibt genau eine Firmware** (Umgebung `esp32c3`). Keine Sonder-Builds; zum Ausprobieren dient die Simulation.
 - **Keine Hardware-Änderungen mehr.** Neue Funktionen nur per Software. Ideen für einen späteren Neubau nur in
   `docs/Hardware_Rev2_Ideen.md` sammeln.
 - Pins (`src/pins.h`): SDA 6, SCL 7, Beleuchtung 4 (PWM), LDR 3 (ADC), Taster 10, BOOT 9 (Ersatz-Taster),
@@ -66,14 +70,14 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Zeitstempel anderer Aufgaben nie direkt abziehen (`now - g.x`), sondern `ageMs(now, x)` (`timeutil.h`) und bei
   64-Bit-Lebenszeichen `readStamp()`: „now“ kann älter sein als der fremde Stempel (falsche Hänger bis 0.9.15).
 - Nie die Größe einer im Anhängemodus („a“) geöffneten LittleFS-Datei nehmen; Größe über eine Lese-Öffnung.
+- Werkseinstellungen löschen alles, auch Archiv und Aufzeichnung (ab 0.9.24). Neue Datenspeicher dort mit löschen.
 - Jeder gewollte Neustart sichert vorher Tageswerte und Kurve (`saveEnergy`, `flushCurve`). Der tägliche Neustart
   (ab 0.9.18) trägt keine „Letzte Störung“ ein, sondern setzt den RTC-Merker für „Täglicher Neustart (geplant)“.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - WLAN-Zustand nur über `linkUp()` (`net.cpp`) bzw. `g.staConnected`, nie `WiFi.status()` allein: bleibt bei
   Trennungsgrund 2 auf „verbunden“ (Hänger bis 0.9.20).
 - Webantworten laufen über `sendBuf` (`SendBuffer`, volle Pakete, wartet bei knappem Speicher); eigene Handler geben immer
-  `sc.finish()` zurück. Geschlossene Webverbindungen ohne Gegenstelle räumt `tcpDropOrphans` (`tcp_care.cpp`, Test
-  `test/lwip/run.sh`) auf. lwIP-Listen nur mit `LOCK_TCPIP_CORE`.
+  `sc.finish()` zurück. Geschlossene Webverbindungen ohne Gegenstelle räumt `tcpDropOrphans` (`tcp_care.cpp`) auf. lwIP-Listen nur mit `LOCK_TCPIP_CORE`.
 - Browser: Das Zeitlimit in `api1()` muss bis zum letzten Byte gelten, sonst blockiert eine halbe Antwort die Schlange.
 - WLAN-Treiberabfragen (`WiFi.RSSI()`, `getTxPower()` …) nie unter `StateLock`. WLAN-Puffer sind über
   `__wrap_esp_wifi_init` (`net.cpp`, `platformio.ini`) auf 16/16 begrenzt; nach Bibliothekswechsel prüfen, ob es greift.
@@ -114,9 +118,9 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   Zeitlimit, Pause bei verdecktem Tab.
 
 ## Simulation (ab 0.9.6, `docs/Simulation.md`)
-- Ersetzt den Demo-Modus. Läuft in eigener Aufgabe `sim` und muss immer gehen (auch bei EcoFlow-/Shelly-Fehlern und im
-  abgesicherten Modus). Echte Quellen schreiben währenddessen nicht dazwischen (`fromSim`). Zustand nur im Arbeitsspeicher (`g.sim`), **nie gespeichert**, nach Neustart aus (außer
-  Demo-Build), mit Selbstabschaltung. Während sie läuft: echte Quellen ruhen, nichts Simuliertes in den Flash
+- Läuft in eigener Aufgabe `sim` und muss immer gehen (auch bei EcoFlow-/Shelly-Fehlern und im
+  abgesicherten Modus). Echte Quellen schreiben währenddessen nicht dazwischen (`fromSim`). Zustand nur im Arbeitsspeicher (`g.sim`), **nie gespeichert**, nach Neustart aus, mit
+  Selbstabschaltung. Während sie läuft: echte Quellen ruhen, nichts Simuliertes in den Flash
   (`g.sim.active`, `g.curveSim` beachten), beim Beenden sind simulierte Werte, Tageswerte und Kurven weg.
 - Immer erkennbar: lila Hinweis im Webinterface, Einblendung „** SIMULATION **“ auf dem LCD.
 - Neue Messgrößen bekommen auch einen simulierten Wert (`lib/pvcore/src/simulator.*`, `src/sim_source.cpp`).
@@ -137,13 +141,13 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 ## Vor jedem Commit
 ```bash
 ./test/native/run_tests.sh
-./test/lwip/run.sh   # wenn Webserver/Netzwerk geändert
-for e in esp32c3 esp32c3_demo esp32c3_absturztest; do pio run -e $e; done
+pio run
 python3 tools/check_size.py
 # Webinterface-JavaScript prüfen (node --check auf den <script>-Teil von web/index.html)
 ```
 - Version in `src/version.h` erhöhen, wenn sich die Firmware ändert.
-- Betroffene Dokumente mitpflegen: Lastenheft (bei neuen Anforderungen), Anleitungen (`docs/anleitung/`),
-  Wartungsanleitung, Umsetzung/Abweichungen, Datenhaltung (Speicher), Sicherheit, Architektur, README (Testanzahl).
+- Betroffene Dokumente mitpflegen: `CHANGELOG.md` immer; Lastenheft (neue Anforderungen), Installation, Kurzanleitung,
+  Wartungsanleitung, Datenhaltung (Speicher), Sicherheit, Architektur.
+- Veröffentlichen: Tag `vX.Y.Z` passend zu `src/version.h`; GitHub baut und legt die Veröffentlichung an (`docs/Flashen.md`).
 - Commit-Nachrichten auf Deutsch. Auf `claude/erste-umsetzung` und `main` pushen, wenn der Auftraggeber das so
   freigegeben hat. CI muss grün sein.

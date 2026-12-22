@@ -768,7 +768,7 @@ static void uiTask(void*) {
       if (safe) page = pv::PageId::SafeMode;
       else if (setupMode && (now < setupShowUntil || (!sim && (!cfg.wifiSsid[0] || apActive)) ||
                              (sim && !cfg.wifiSsid[0] && now < 60000)))
-        // Simulation ohne WLAN (Demo-Build): Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten),
+        // Simulation ohne eingerichtetes WLAN: Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten),
         // danach simulierte Werte
         page = pv::PageId::Setup;
       else if (apActive && page != pv::PageId::Message && msg == pv::E_WIFI)
@@ -826,10 +826,6 @@ static void uiTask(void*) {
       saveEnergy();
     }
 
-#ifdef PV_CRASH_TEST
-    // Absichtlich defekte Firmware für den Rückfall-Test (Phase 2): stürzt nach 10 s ab
-    if (now > 10000) abort();
-#endif
     // --- Stabiler Lauf: Fehlstartzähler zurücksetzen, Firmware bestätigen
     if (!g_validated && now > 60000) {
       rtcBootFails = 0;
@@ -868,6 +864,10 @@ static void uiTask(void*) {
       pv::renderPage(pv::PageId::FactoryReset, c2, screen);
       lcd.show(screen);
       LOGW("sys", "Werkseinstellungen");
+      // Auch das Archiv und die Fernhilfe-Aufzeichnung: Sie verraten den Tagesablauf des bisherigen Haushalts
+      dlog::wipeCurves();
+      dlog::wipeDays();
+      dlog::traceDelete();
       store::factoryReset();
       delay(1500);
       esp_restart();
@@ -985,10 +985,6 @@ void setup() {
   // und Tageskurve bis zum NTP-Abgleich eine Stunde falsch (bis 0.9.15 nur beim Speichern gesetzt)
   setenv("TZ", s.tz, 1);
   tzset();
-#ifdef PV_DEMO_DEFAULT
-  // Demo-Build: Simulation bei jedem Start an (ohne Selbstabschaltung), im Webinterface abschaltbar
-  simStart(0, 1, 0, -1);
-#endif
   updateLogSecrets(s);
   store::loadHistory(g.history);
   if (!s.wifiSsid[0]) g.setupMode = true;

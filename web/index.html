@@ -992,7 +992,7 @@ $('#delb').onclick=async()=>{const sel=$('#delw');const what=sel.options[sel.sel
   const t=prompt('Wirklich löschen: „'+what+'“?\nDas lässt sich nicht rückgängig machen.\nZum Bestätigen LÖSCHEN eintippen:');if(t===null)return;
   if(!/^l(ö|oe)schen$/i.test(t.trim())){msg('#delm','Nicht gelöscht – Bestätigung stimmte nicht.');return}
   try{const r=await api('/api/data/delete',{method:'POST',body:{what:sel.value,confirm:'LOESCHEN'}});msg('#delm',r.message,true)}catch(e){msg('#delm',e.message)}};
-$('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwörter, Einstellungen, Tageswerte)?'))return;try{await api('/api/factory',{method:'POST',body:{confirm:'RESET'}});msg('#sm','Werkseinstellungen werden geladen. Danach Hotspot PV-Monitor-… verbinden.',true)}catch(e){msg('#sm',e.message)}};
+$('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwörter, Einstellungen, Tageswerte, gesamter Verlauf)?'))return;try{await api('/api/factory',{method:'POST',body:{confirm:'RESET'}});msg('#sm','Werkseinstellungen werden geladen. Danach Hotspot PV-Monitor-… verbinden.',true)}catch(e){msg('#sm',e.message)}};
 
 // ---------- Einrichtungsassistent
 let wizStep=1;

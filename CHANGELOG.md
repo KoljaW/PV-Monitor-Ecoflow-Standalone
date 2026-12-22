@@ -1,0 +1,49 @@
+# Änderungsverlauf
+
+Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
+
+## 0.9.24 – 22.12.2026
+
+- Werkseinstellungen löschen jetzt auch den gesamten Verlauf und die Fernhilfe-Aufzeichnung. Bisher blieben sie im Gerät.
+- Repository aufgeräumt: eine Firmware, eine Anleitung zur Einrichtung und Übergabe statt neun Phasen, Lastenheft final.
+
+## 0.9.23 – 22.12.2026
+
+- Webinterface nach Stunden träge oder tot, zwei Ursachen behoben: Abgebrochene Webverbindungen hielten bis zu 38 min
+  Arbeitsspeicher fest (mit dem Netzwerkcode von Espressif nachgestellt: vier Abbrüche = 32 KB), und eine halb
+  angekommene Antwort legte die Seite im Browser für immer lahm.
+- Antworten gehen als ganze Pakete hinaus, Neuladen überträgt die Seite nur bei Änderung.
+- Hotspot per Taster schloss sich sofort wieder – behoben.
+- Einzelne Shelly-Aussetzer sind keine Störung mehr; eine Stundenzeile im Protokoll fasst sie zusammen.
+- 50 KB Firmware-Platz frei gemacht.
+
+## 0.9.20 bis 0.9.22 – 21./22.12.2026
+
+- Gesundheitswächter: Ist das Gerät nicht mehr erreichbar, heilt es sich stufenweise selbst.
+- WLAN-Trennung mit „Anmeldung abgelaufen“ wird erkannt (die Bibliothek meldete weiter „verbunden“).
+- Kein unnötiger Neustart nach längerem Router-Ausfall, WLAN-Puffer begrenzt, keine doppelten Browser-Abfragen.
+
+## 0.9.17 bis 0.9.19 – 20.12.2026
+
+- Fehlercodes mit Erklärung im Webinterface, täglicher Neustart (Standard aus).
+
+## 0.9.13 bis 0.9.16 – 20.12.2026
+
+- Seiten des Displays frei wählbar und sortierbar, jeder Großwert als eigene Seite.
+- Tageskurve zum Zoomen, Netz-Kachel mit Richtung, „Angemeldet bleiben“ für 30 Tage.
+- Falsche Neustarts „Netz-Aufgabe hängt“ behoben (Rechenfehler), Zeitzone sofort beim Start.
+
+## 0.9.8 bis 0.9.12 – 20.12.2026
+
+- Speichermangel führt nie mehr zum Absturz: Puffer nur bei Bedarf, Prüfung vor jedem TLS-Aufbau, Absturzbericht.
+- Ausführliches Protokoll für die Fernhilfe, Verbindungs-Lämpchen, geordnete Einstellungen, wählbare Display-Farbe.
+
+## 0.9.4 bis 0.9.7 – 20.12.2026
+
+- Datenarchiv (Tage, Monate, Jahre, Tageskurven), Auslegung auf 10 Jahre, neue Speicheraufteilung.
+- Neuer Webserver, Expertenmodus, Handy-Ansicht, Simulation, Daten löschen, Nachtlicht im Taster.
+- Shelly-Anbindung mit allen Messwerten und weiteren Geräten.
+
+## 0.9.0 bis 0.9.3 – 19./20.12.2026
+
+- Erste Fassung: EcoFlow (App-Zugang und Open API), Shelly, LCD-Seiten, Lichtsensor, Taster, Webinterface, Status-LED.

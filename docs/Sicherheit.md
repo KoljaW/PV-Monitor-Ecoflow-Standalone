@@ -1,6 +1,6 @@
 # Sicherheit und Datenschutz
 
-Stand: Version 0.9.5 (Dezember 2026). Diese Seite beschreibt, was das Gerät schützt und was nicht. Bei jeder Änderung,
+Diese Seite beschreibt, was das Gerät schützt und was nicht. Bei jeder Änderung,
 die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen betrifft, wird sie mitgepflegt (siehe
 `CLAUDE.md`).
 
@@ -19,14 +19,14 @@ die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen bet
 | Einrichtungs-Hotspot | WPA2, zufälliges 8-stelliges Passwort, steht nur auf dem Display | gut |
 | Update | Nur angemeldet; Abbild wird geprüft (Größe, Magic, SHA-256); Rückfall auf die alte Version bei Fehlstart | mittel (keine Signatur, siehe unten) |
 | Zugriff von außen | Keiner. Keine Portfreigabe, kein Cloud-Dienst des Projekts | gut |
-| Ausführliches Protokoll (0.9.9) | Start/Stopp nur angemeldet (`POST /api/trace`, `guard(true)`), Download wie das kurze Protokoll (`guard(false)`). Jede Zeile läuft durch dieselbe Schwärzung; der Kopf nennt Einstellungen ohne E-Mail, Passwörter, Schlüssel und Seriennummer; Web-Pfade ohne Abfrageteil | gut |
-| Abgesicherter Modus (0.9.8) | „Normal neu starten“ (`/api/safe/exit`) nur angemeldet (`guard(true)`). Absturzbericht enthält nur Aufgabennamen, feste Texte und Web-Pfade ohne Abfrageteil, nie Zugangsdaten | gut |
-| EcoFlow-Server (0.9.8) | Nur Namen unter `ecoflow.com` werden angenommen (`clampAll`); E-Mail und Passwort gehen nie an einen fremden Server, auch nicht über eine manipulierte Sicherung | gut |
-| Daten löschen / Simulation (0.9.6) | nur angemeldet (`guard(true)`); Löschen zusätzlich mit Bestätigungswort; Simulation ist erkennbar (lila Hinweis, LCD-Einblendung), endet selbst und nach jedem Neustart | gut |
+| Ausführliches Protokoll | Start/Stopp nur angemeldet (`POST /api/trace`, `guard(true)`), Download wie das kurze Protokoll (`guard(false)`). Jede Zeile läuft durch dieselbe Schwärzung; der Kopf nennt Einstellungen ohne E-Mail, Passwörter, Schlüssel und Seriennummer; Web-Pfade ohne Abfrageteil | gut |
+| Abgesicherter Modus | „Normal neu starten“ (`/api/safe/exit`) nur angemeldet (`guard(true)`). Absturzbericht enthält nur Aufgabennamen, feste Texte und Web-Pfade ohne Abfrageteil, nie Zugangsdaten | gut |
+| EcoFlow-Server | Nur Namen unter `ecoflow.com` werden angenommen (`clampAll`); E-Mail und Passwort gehen nie an einen fremden Server, auch nicht über eine manipulierte Sicherung | gut |
+| Daten löschen / Simulation | nur angemeldet (`guard(true)`); Löschen zusätzlich mit Bestätigungswort; Simulation ist erkennbar (lila Hinweis, LCD-Einblendung), endet selbst und nach jedem Neustart | gut |
 
 ## Was bewusst nicht geschützt ist (Restrisiken)
 
-0. **„Angemeldet bleiben“ (ab 0.9.15, freiwillig, Wunsch des Auftraggebers).** Wer ein Gerät mit eingeschaltetem
+0. **„Angemeldet bleiben“ (freiwillig).** Wer ein Gerät mit eingeschaltetem
    „Angemeldet bleiben“ in die Hand bekommt, kommt bis zu 30 Tage ohne Passwort ins Webinterface. Umsetzung wie heute
    üblich: Das **Passwort wird nicht gespeichert**, nur ein zufälliger Anmelde-Schlüssel (128 Bit) im Cookie `pvr`
    (HttpOnly, SameSite=Strict, Max-Age 30 Tage). Im Gerät liegt nur sein SHA-256 (NVS, höchstens 4 Geräte), mit festem
@@ -59,6 +59,8 @@ die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen bet
 - [ ] Sicherung: Rundlauftest `backup_roundtrip_keeps_every_setting` um neue Felder erweitern.
 - [ ] Nichts, was eine Stellgröße an EcoFlow oder Shelly sendet.
 - [ ] Löschende Web-Adressen (`/api/factory`, `/api/data/delete`) verlangen zusätzlich ein Bestätigungswort im Rumpf.
+- [ ] Werkseinstellungen löschen alles: Einstellungen, Zugangsdaten, Verlauf, Aufzeichnung.
+- [ ] Testdaten und Beispiele ohne Seriennummern, MAC-Adressen, E-Mail-Adressen (das Repository ist öffentlich).
 - [ ] Simulation: sendet nichts nach außen, speichert nichts dauerhaft, ist im Webinterface und auf dem LCD erkennbar.
 
 ## Datenschutz

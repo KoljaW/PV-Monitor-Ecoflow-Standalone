@@ -8,9 +8,9 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
 2. **Diagnose → Protokoll herunterladen** → Datei `pv-monitor-protokoll.txt` per Mail/Messenger schicken lassen.
    Das Protokoll enthält **keine** Passwörter, Schlüssel, E-Mail-Adressen oder Token
    (werden nie protokolliert und zusätzlich vor dem Speichern geschwärzt).
-   Oben steht eine Zusammenfassung (Speicher, letzte Störung, letzter Absturz), darunter die letzten 100 wichtigen
+   Oben steht eine Zusammenfassung (Speicher, letzte Störung, letzter Absturz), darunter die letzten 80 wichtigen
    Meldungen. Läuft alles normal, kommen kaum neue Zeilen dazu – das ist Absicht.
-3. **Ausführliches Protokoll** (ab 0.9.9), wenn das kurze nicht reicht: Diagnose → Fernhilfe → Dauer wählen
+3. **Ausführliches Protokoll**, wenn das kurze nicht reicht: Diagnose → Fernhilfe → Dauer wählen
    (5, 15 oder 30 min) → „Aufzeichnung starten“. Am besten kurz bevor das Problem meist auftritt. Aufgezeichnet wird
    **alles**: jeder Schritt der Verbindungen zu EcoFlow und Shelly (jede Zustandsänderung und jeder Fehler; von den
    vielen gleichartigen Shelly-Abfragen und EcoFlow-Nachrichten jede 10. bzw. 20. und jede auffällige), jede Webanfrage
@@ -18,8 +18,8 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
    geschwärzt, E-Mail und Seriennummer stehen nicht drin. Stürzt das Gerät während der Aufzeichnung ab, läuft sie
    nach dem Neustart für die Restzeit weiter. Danach „Ausführliches Protokoll herunterladen“ und die Datei
    `pv-monitor-protokoll-ausfuehrlich.txt` schicken. Sie bleibt nach dem Herunterladen absichtlich im Datenbereich
-   (falls der Download abbricht), bis zur nächsten Aufzeichnung oder bis Sie **„Löschen“** drücken (ab 0.9.14; gibt den
-   Platz sofort frei). Höchstens 128 KB, sonst endet die Aufzeichnung früher; ab 0.9.14 nennt die Meldung dann die
+   (falls der Download abbricht), bis zur nächsten Aufzeichnung oder bis Sie **„Löschen“** drücken (gibt den
+   Platz sofort frei). Höchstens 128 KB, sonst endet die Aufzeichnung früher; die Meldung nennt dann die
    Dateigröße. Braucht das Archiv den Platz, wird sie zuerst gelöscht – sie verdrängt nie Verlaufsdaten.
    Weil sie gebündelt schreibt (ab 3 KB, spätestens nach 30 s), können bei einem Absturz die letzten Sekunden fehlen.
    Dafür gibt es den Absturzbericht. Höchstens 128 KB und 80 Schreibvorgänge pro Tag (Flash schonen).
@@ -30,7 +30,7 @@ Version, Fehlercodes.
 
 ## Fehlercodes
 
-Ab 0.9.17 steht diese Liste auch im Webinterface unter **Diagnose → Fehlercodes** (aktive Codes oben markiert, die übrigen
+Diese Liste steht auch im Webinterface unter **Diagnose → Fehlercodes** (aktive Codes oben markiert, die übrigen
 unter „Alle Fehlercodes anzeigen“).
 
 | Code | Anzeige | Bedeutung | Was tun |
@@ -47,8 +47,8 @@ unter „Alle Fehlercodes anzeigen“).
 | E10 | 3 Abstürze in Folge – nur Webinterface läuft | 3 Abstürze in Folge, jeweils in der ersten Minute nach dem Start | Ausführlich im Abschnitt [Abgesicherter Modus (E10)](#abgesicherter-modus-e10). Kurz: Protokoll holen, „Normal neu starten“ drücken. Nach 1 h versucht das Gerät es von selbst wieder. |
 | E11 | Bitte einrichten | Kein WLAN eingerichtet | Hotspot `PV-Monitor-XXXX` (Passwort steht auf dem LCD) → Einrichtung. |
 | E12 | Nebengerät gewählt: Seriennummer des Hauptgeräts nehmen | Seriennummer gehört zu einem Nebengerät (`distributedDeviceStatus = 2`) | Bei mehreren Geräten im EcoFlow-System die SN des **Hauptgeräts** eintragen. Bis dahin zeigt das Gerät nur den eigenen Akkustand, Sonne/Haus/Akkuleistung als „--“ (ein Nebengerät sendet dort 0). |
-| E13 | (Info-Seite) | Mehr als die Hälfte der EcoFlow-Nachrichten unlesbar | Protokoll hat sich evtl. geändert → Phase-0-Skript laufen lassen, Mitschnitt an Entwickler; Umstieg auf Open API prüfen. |
-| E14 | (Info-Seite) | Freier Speicher < 20 KB | Protokoll schicken. Ab 0.9.20 hilft sich das Gerät selbst (Gesundheitswächter, siehe „Selbstheilung“); davor nicht. |
+| E13 | (Info-Seite) | Mehr als die Hälfte der EcoFlow-Nachrichten unlesbar | Protokoll hat sich evtl. geändert → Protokoll an den Entwickler; Umstieg auf Open API prüfen. |
+| E14 | (Info-Seite) | Freier Speicher < 20 KB | Meist hilft sich das Gerät selbst (Gesundheitswächter, siehe „Selbstheilung“). Kommt es öfter vor: Protokoll schicken. |
 
 Vollbildmeldungen (abwechselnd 5 s mit den Werten): E11, E01, E03, E02, E04, E07, E12 – in dieser Rangfolge.
 Alle anderen nur auf der Info-Seite und im Webinterface.
@@ -80,7 +80,7 @@ Was hilft (der ESP32-C3 Super Mini ist für seine schwache Antenne bekannt):
 
 ## Weiße Status-LED
 
-Die LED sitzt **im Taster**. **Nachtlicht** (ab 0.9.6): Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED
+Die LED sitzt **im Taster**. **Nachtlicht**: Ist das Display aus (dunkel oder Nachtzeit), glimmt die LED
 mit „Nachtlicht im Taster“ (Standard 3 %, 0 = aus) – so findet man den Taster im Dunkeln. Ist es zu hell: 1–2 %
 wählen. Mit „Muster auch nachts zeigen“ (Experte) flackert sie bei einer Störung nachts schwach im Takt des Musters.
 Das Nachtlicht gilt nur mit „Mit der Display-Beleuchtung mitdimmen“. Tipp: Die Vorlage „Ruhiges Lebenszeichen“ oder
@@ -118,8 +118,6 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
   Display aus ist** (Dunkelheit/Nacht). Maximalhelligkeit „Helligkeit (%)“ (Standard 60), Muster „schwach“ = 25 % davon.
 * **Beim Einschalten** leuchtet die LED ca. 1 s schwach – Lebenszeichen der Firmware.
 * **„LED testen“**: 5 s schnelles Blinken (Verdrahtung prüfen).
-* Einstellungen aus Version 0.9.0/0.9.1 werden beim Update übernommen (alte „Bedeutung“ → passende Zeile auf „an“,
-  Störungsblitz → Zeile „Störung“ auf „Blitz“).
 
 ## Selbstheilung (was das Gerät allein macht)
 
@@ -129,30 +127,29 @@ Alle Leistungsschwellen haben eine kleine Hysterese (z. B. Einspeisung aus erst 
 | 3 min nichts | MQTT neu verbinden |
 | 10 min nichts | neu anmelden; danach nur noch alle 10 min anfordern, stündlich neu anmelden |
 | WLAN da, aber 60 min **kein** erfolgreicher Verbindungsaufbau **und** auch der Shelly antwortet nicht | Neustart (höchstens 1× pro Stunde) |
-| Netz- oder EcoFlow-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Bis 0.9.15 löste ein Rechenfehler diesen Neustart oft fälschlich aus (erkennbar an „wartet (seit 0 s)“); ab 0.9.16 behoben. Ab 0.9.14 steht vor „Letzte Störung“ in eckigen Klammern Datum, Uhrzeit und Version – ältere Einträge ohne Klammern stammen von einer früheren Version. Ab 0.9.11 steht im Protokoll und unter „Letzte Störung“, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) – bitte bei der Fernhilfe mitschicken |
-| **Gesundheitswächter (ab 0.9.20):** Arbeitsspeicher dauerhaft unter 20 KB **oder** Webserver antwortet intern nicht | nach 1 min Bericht unter „Letzte Störung“ sichern (übersteht auch Steckerziehen), nach 2 min WLAN neu starten, nach 5 min (Speicher) bzw. 4 min (Webserver) Neustart. Neustart nie in der ersten Stunde nach einem Start |
+| Netz-, EcoFlow- oder Shelly-Aufgabe hängt (kein Lebenszeichen) | Neustart (höchstens 1× pro Stunde). Unter „Letzte Störung“ und im Protokoll steht mit Datum und Version, **wobei** sie hing (z. B. „Netz-Aufgabe hängt bei: Uhrzeit“) |
+| **Gesundheitswächter:** Arbeitsspeicher dauerhaft unter 20 KB **oder** Webserver antwortet intern nicht | nach 1 min Bericht unter „Letzte Störung“ sichern (übersteht auch Steckerziehen), nach 2 min WLAN neu starten, nach 5 min (Speicher) bzw. 4 min (Webserver) Neustart. Neustart nie in der ersten Stunde nach einem Start |
 | **Gesundheitswächter:** WLAN „verbunden“, aber weder Shelly noch EcoFlow kommen durch | nach 2 min Bericht, nach 3 min WLAN neu starten (höchstens alle 30 min). Deswegen allein kein Neustart, der Router oder das Internet kann weg sein |
-| Browser verschwindet mitten im Laden (Neuladen, PC schläft, Funkloch) | ab 0.9.23: verwaiste Verbindung nach 10 bis 15 s beenden (bei knappem Speicher nach 3 s); vorher blieb der Speicher bis zu 38 min belegt |
-| Shelly verliert einzelne Abfragen | ab 0.9.23: erst nach 3 Fehlschlägen in Folge oder 20 s ohne Wert als E05 melden; Zählung in der Stundenzeile |
-| WLAN war länger als 5 min weg (z. B. Nachtabschaltung) | ab 0.9.22 beginnen alle Wartezeiten nach dem Wiederverbinden neu, kein unnötiger Neustart |
-| WLAN getrennt | sofort neu verbinden, dann mit wachsenden Pausen (5 bis 60 s); nach 5 min zusätzlich Hotspot; ab 0.9.21 nach 10 min und dann alle 30 min den WLAN-Treiber neu starten (außer jemand benutzt gerade den Hotspot). Im Protokoll steht der Trennungsgrund („WLAN getrennt, Grund 2“) |
+| Browser verschwindet mitten im Laden (Neuladen, PC schläft, Funkloch) | verwaiste Verbindung nach 10 bis 15 s beenden (bei knappem Speicher nach 3 s) |
+| Shelly verliert einzelne Abfragen | erst nach 3 Fehlschlägen in Folge oder 20 s ohne Wert als E05 melden; Zählung in der Stundenzeile |
+| WLAN war länger als 5 min weg (z. B. Nachtabschaltung) | alle Wartezeiten beginnen nach dem Wiederverbinden neu, kein unnötiger Neustart |
+| WLAN getrennt | sofort neu verbinden, dann mit wachsenden Pausen (5 bis 60 s); nach 5 min zusätzlich Hotspot; nach 10 min und dann alle 30 min den WLAN-Treiber neu starten (außer jemand benutzt gerade den Hotspot). Im Protokoll steht der Trennungsgrund („WLAN getrennt, Grund 2“) |
 | Anzeige-Aufgabe hängt 30 s | Hardware-Watchdog startet neu |
 | LCD zeigt Zeichensalat | Neuinitialisierung alle 10 min |
 | Neue Firmware stürzt ab | Bootloader startet die alte Version |
 | 3 Abstürze in Folge | Abgesicherter Modus (E10), nach 1 h (dann 2, 4 … 24 h) selbst Versuch im Normalbetrieb |
-| Zu wenig Arbeitsspeicher mitten in einem Vorgang (ab 0.9.10) | nur dieser Vorgang scheitert (Webanfrage, Shelly-Abfrage, EcoFlow-Verbindung: neuer Versuch in 30 s), Meldung „Zu wenig Speicher“ im Protokoll, **kein Absturz** |
+| Zu wenig Arbeitsspeicher mitten in einem Vorgang | nur dieser Vorgang scheitert (Webanfrage, Shelly-Abfrage, EcoFlow-Verbindung: neuer Versuch in 30 s), Meldung „Zu wenig Speicher“ im Protokoll, **kein Absturz** |
 | Zu wenig Arbeitsspeicher für TLS | EcoFlow-Verbindung wird verschoben (alle 30 s neu geprüft) statt mit sicherem Fehlschlag versucht |
 | EcoFlow baut TLS auf | Shelly-Abfragen pausieren für diese Sekunden (Speicherspitze) |
 
-**Stundenzeilen im Protokoll lesen (ab 0.9.23):**
+**Stundenzeilen im Protokoll lesen:**
 
 ```text
 I sys    Laufzeit 22 h, freier Speicher 45160 (min 27320, Block 29684)
 I netz   -66 dBm; Shelly 880 ok, 12 Wdh, 3 aus (Router ok 2/weg 1); EF neu 1; Web verwaist 4
 ```
 
-- `min` ist ab 0.9.23 der echte Tiefstwert seit dem Start (auch für Sekundenbruchteile, z. B. beim TLS-Aufbau) und
-  fällt deshalb niedriger aus als in älteren Versionen.
+- `min` ist der Tiefstwert seit dem Start, auch für Sekundenbruchteile (z. B. beim Verbinden mit EcoFlow).
 - `Wdh`: erst der zweite Versuch klappte. `aus`: beide Versuche scheiterten. `Router ok/weg`: Hat der Router beim ersten
   Ausfall auf ein Ping geantwortet? **ok** spricht für den Shelly oder dessen Empfang, **weg** für das WLAN des PV Monitors.
   Manche Router beantworten kein Ping; dann steht dort immer „weg“.
@@ -181,7 +178,7 @@ oder einem Stromausfall beginnt sie wieder bei 1 h.
    tat, z. B. `EcoFlow: Anmeldung (HTTPS) (2 s); Web: /api/status (0 s)`. Daran erkennt man die Ursache.
 2. **„Normal neu starten“** drücken. Das löscht den Absturzzähler und startet normal.
 3. Stecker ziehen und wieder einstecken wirkt genauso.
-4. Hilft das nicht: neuere Firmware einspielen (Einstellungen → Update) oder Werkseinstellungen.
+4. Hilft das nicht: neuere Firmware einspielen (Diagnose → Update) oder Werkseinstellungen.
 
 Die Spuren für den Absturzbericht liegen im RTC-Speicher, nicht im Flash (kein Verschleiß). Dieser Speicher übersteht
 einen Absturz, aber keinen Stromausfall. Nach einem Absturz wird der Bericht einmal als „Letzte Störung“ in den Flash
@@ -189,7 +186,7 @@ geschrieben (über die Schreibbremse) und steht im Protokoll.
 
 ## EcoFlow nicht erreichbar
 
-Ab 0.9.8 nennt die Diagnose die **genaue Ursache** statt nur „nicht erreichbar“:
+Die Diagnose nennt die **genaue Ursache**:
 
 | Meldung | Bedeutung | Was tun |
 |---|---|---|
@@ -207,12 +204,13 @@ alten Sicherung, wird automatisch auf `api-e.ecoflow.com` zurückgesetzt.
 ## Werkseinstellungen
 
 Taste **15 s** halten (Countdown auf dem LCD, Loslassen bricht ab) **oder** Webinterface → Diagnose →
-Werkseinstellungen. Löscht WLAN, Passwörter, Schlüssel, Einstellungen, Tageswerte und die MQTT-Client-ID.
+Werkseinstellungen. Löscht WLAN, Passwörter, Schlüssel, Einstellungen, Tageswerte, MQTT-Client-ID und den gesamten Verlauf samt
+Fernhilfe-Aufzeichnung.
 **Vor jeder Weitergabe des Geräts durchführen.**
 
 Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hintertür).
 
-**Angemeldet bleiben** (ab 0.9.15): Beim Anmelden „Angemeldet bleiben (30 Tage)“ einschalten – dann fragt dieser
+**Angemeldet bleiben**: Beim Anmelden „Angemeldet bleiben (30 Tage)“ einschalten – dann fragt dieser
 Browser 30 Tage lang nicht nach dem Passwort, auch nach einem Neustart des Geräts. Danach einmal neu anmelden. Handy
 verloren oder Gerät weitergegeben: **Einstellungen → Webpasswort → „Überall abmelden“** (oder Passwort ändern).
 Höchstens 4 Geräte gleichzeitig; ein fünftes verdrängt das am frühesten ablaufende.
@@ -228,14 +226,13 @@ feste IP im Router, WLAN-Empfang des Shelly prüfen (Shelly-App). Ausführlich: 
 
 Webinterface → Diagnose → **Daten löschen**: Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit
 31-Tage-Liste oder alles. Einstellungen und Zugangsdaten bleiben. Zur Sicherheit muss man „LÖSCHEN“ eintippen. Vorher
-am besten **Archiv sichern**. Einzelheiten: [Datenhaltung.md](Datenhaltung.md#daten-löschen-ab-096).
+am besten **Archiv sichern**. Einzelheiten: [Datenhaltung.md](Datenhaltung.md#daten-löschen).
 
 ## Simulation (Ausprobieren ohne echte Anlage)
 
 Diagnose → Expertenmodus → **Simulation**. Solange oben der lila Hinweis steht, sind **alle Werte erfunden** und es
 wird nichts gespeichert. Sieht das Gerät „komisch“ aus (Werte passen nicht zur App): zuerst prüfen, ob die
-Simulation läuft → „Beenden“. Nach einem Neustart ist sie immer aus. Ab 0.9.9 läuft sie in einer eigenen Aufgabe und
-geht deshalb **immer**: auch wenn EcoFlow oder Shelly gerade nicht erreichbar sind oder hängen, und auch im
+Simulation läuft → „Beenden“. Nach einem Neustart ist sie immer aus. Sie geht **immer**: auch wenn EcoFlow oder Shelly gerade nicht erreichbar sind oder hängen, und auch im
 abgesicherten Modus (E10). Ausführlich: [Simulation.md](Simulation.md).
 
 ## Sichern / Wiederherstellen
@@ -259,7 +256,7 @@ Webinterface → Verlauf → ganz unten „Datenspeicher“ sowie Diagnose → �
 | Anzeige | Bedeutung | Was tun |
 |---|---|---|
 | „bereit“ | Archiv läuft | nichts |
-| „aus – Datenbereich fehlt“ | Firmware ab 0.9.4 nur per Webinterface eingespielt | einmal per USB flashen, siehe [Flashen.md](Flashen.md) |
+| „aus – Datenbereich fehlt“ | Speicheraufteilung fehlt (nur bei sehr alten Geräten) | einmal per USB flashen, siehe [Flashen.md](Flashen.md) |
 | „gebremst N“ bei den Schreibvorgängen | Schreibbremse hat zugeschlagen, Programmfehler | Protokoll herunterladen und an den Entwickler schicken; das Gerät schützt den Flash bis dahin selbst |
 | Belegung über 60 % | ältere Tageskurven werden gelöscht (mindestens 7 bleiben) | nichts |
 | Belegung über 75 % | normal erst nach ca. 8 Jahren; ältestes Jahr der Tageswerte wird gelöscht, Monate und Jahre bleiben | vorher „Archiv sichern“, wenn gewünscht |
@@ -270,7 +267,7 @@ Der Flash ist auf 10 Jahre Dauerbetrieb ausgelegt, auch wenn ein Fehler dauernd 
 
 ## Webinterface reagiert langsam
 
-**Verbindungs-Lämpchen oben rechts** (ab 0.9.11, neben der Versionsnummer):
+**Verbindungs-Lämpchen oben rechts** (neben der Versionsnummer):
 
 | Lämpchen | Bedeutung |
 |---|---|
@@ -280,7 +277,7 @@ Der Flash ist auf 10 Jahre Dauerbetrieb ausgelegt, auch wenn ein Fehler dauernd 
 | rot, Text „getrennt“ | keine Antwort vom Gerät (WLAN weg, Gerät startet neu) |
 
 
-Ab 0.9.5 bedient der Webserver mehrere Geräte gleichzeitig (Handy und PC). Langsame Vorgänge laufen im Hintergrund.
+Der Webserver bedient mehrere Geräte gleichzeitig (Handy und PC). Langsame Vorgänge laufen im Hintergrund.
 
 1. Steht oben „Verbindung unterbrochen …“: Die Seite versucht es selbst weiter. Meist ist kurz das WLAN schwach
    (Diagnose → WLAN-Bewertung, ggf. Abschnitt „Schwaches WLAN“).
@@ -306,7 +303,7 @@ unter dem Display-Bild „Automatisches Blättern pausiert – weiter in m:ss“
 ## Lichtsensor im Dunkeln
 
 Der Messeingang des ESP32-C3 kann nur bis ca. 2,9 V messen. Im Dunkeln liegt der Sensor darüber. Deshalb nutzt
-die Firmware ab 0.9.5 automatisch einen zweiten Messbereich mit dem eingebauten Widerstand des Chips („Dunkelbereich
+die Firmware automatisch einen zweiten Messbereich mit dem eingebauten Widerstand des Chips („Dunkelbereich
 erweitern“, Einstellungen → Helligkeit, im Expertenmodus).
 
 | Anzeige bei „Dunkelbereich erweitern“ | Bedeutung |
@@ -318,25 +315,21 @@ erweitern“, Einstellungen → Helligkeit, im Expertenmodus).
 Nach dem Einmessen die Schwellen neu mit „Jetzt-Wert übernehmen“ setzen (die Lux-Werte im Dunkeln werden genauer
 und damit kleiner). Hinweise für einen besseren Sensor bei einem späteren Neubau: [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md).
 
-## Täglicher Neustart (ab 0.9.18, Standard aus; zuverlässig ab 0.9.19)
+## Täglicher Neustart (Standard aus)
 
 Unter **Diagnose → System → Täglicher Neustart** lässt sich eine Uhrzeit wählen (z. B. 03:00 Uhr). Das Gerät startet
-dann jede Nacht 30 s nach dieser vollen Stunde neu. Vorher sichert es Tageswerte und Verlauf wie bei jedem gewollten
-Neustart; es fehlen nur die ca. 20–30 s des Neustarts, im 5-Minuten-Verlauf ist das nicht zu sehen. Danach meldet es sich
-neu bei EcoFlow an (einmal pro Nacht, unkritisch).
+dann jede Nacht 30 s nach dieser vollen Stunde neu. Vorher sichert es Tageswerte und Verlauf; es fehlen nur die 20–30 s
+des Neustarts.
 
-* **Nötig ist das nicht.** Die Messung mit 0.9.17 (5 h am Stück, stündliche Werte im Protokoll) zeigte freien
-  Arbeitsspeicher ohne Abwärtstrend und einen gleichbleibend großen freien Block; der 30-Tage-Dauerlauf (S1) steht noch aus. Der Neustart ist eine zusätzliche Absicherung gegen unbekannte, sehr langsame
-  Fehler (z. B. in Bibliotheken).
-* Er gibt Arbeitsspeicher frei, den ein solcher Fehler verloren hätte, und setzt die Zerstückelung des Speichers zurück.
-  Ohne solchen Fehler bringt er nichts.
-* Er läuft nicht während eines Updates, einer Simulation, ohne gültige Uhrzeit und nicht in den ersten 5 min nach einem
-  Start (bis 0.9.18 waren es 2 h: Nach einem Update am Abend fiel der Neustart dann aus). Er steht nicht unter „Letzte Störung“; „Letzter Neustart“ zeigt „Täglicher Neustart (geplant)“, im Protokoll
-  steht „Täglicher Neustart (03:00 Uhr eingestellt)“. Fällt er aus, steht dort ab 0.9.19 „Täglicher Neustart übersprungen“ mit Grund. „Starts gesamt“ steigt dadurch um 1 pro Tag.
-* Bei der Fehlersuche (Dauerlauf, Phase 5) besser ausschalten, damit echte Neustarts auffallen.
+* **Nötig ist das nicht:** Über 22 h blieb der freie Arbeitsspeicher im Leerlauf gleich. Der Neustart ist eine
+  zusätzliche Absicherung gegen unbekannte, sehr langsame Fehler.
+* Er läuft nicht während eines Updates oder einer Simulation, nicht ohne gültige Uhrzeit und nicht in den ersten 5 min nach
+  einem Start. Fällt er aus, steht der Grund im Protokoll.
+* „Letzter Neustart“ zeigt „Täglicher Neustart (geplant)“. Er zählt nicht als Störung; „Starts gesamt“ steigt um 1 pro Tag.
+* In den ersten Wochen besser ausgeschaltet lassen, damit echte Neustarts auffallen.
 
 ## Regelmäßige Kontrolle (optional, z. B. halbjährlich)
 
-* Diagnose: „Letzter Neustart“ sollte „Einschalten“, „auf Anforderung“ oder (wenn eingeschaltet) „Täglicher Neustart (geplant)“ sein; „Unterspannung“ → Netzteil/Kabel tauschen.
+* Diagnose: „Letzter Neustart“ sollte „Einschalten“, „Neustart (Software)“ nach einem Update oder (wenn eingeschaltet) „Täglicher Neustart (geplant)“ sein; „Unterspannung“ → Netzteil/Kabel tauschen.
 * Freier Speicher (min) stabil, kein Abwärtstrend.
 * Gelegentlich App-Werte mit dem Display vergleichen.

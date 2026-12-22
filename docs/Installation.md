@@ -1,55 +1,106 @@
-# Installation beim Nutzer (für den Einrichter)
+# Einrichtung und Übergabe
 
-Ziel: unter 10 Minuten. Vorher zu Hause erledigen: Firmware flashen, EcoFlow-Zugang testen (Phase 0).
+Für die Person, die das Gerät einrichtet. Vor Ort dauert es etwa 30 Minuten, davon 10 für die Einrichtung selbst.
 
-## 0. Vorab klären
+## 1. Zu Hause vorbereiten
 
-* **Zustimmung** der Kontoinhaberin/des Kontoinhabers einholen, dass Zugangsdaten auf dem Gerät liegen.
-  Standard ist der **EcoFlow-Login** (E-Mail + Passwort wie in der App) – sofort nutzbar; das Passwort liegt dann
-  verschlüsselt auf dem Gerät (nie im Protokoll oder in der Sicherung).
-  Optional: **Open API** (Access-/Secret-Key), dann liegt das Kontopasswort nicht auf dem Gerät.
-  Schlüssel erzeugen: <https://developer-eu.ecoflow.com> → mit dem EcoFlow-Konto anmelden → Entwickler-Zugang
-  beantragen (Freischaltung kann einige Tage dauern) → Access Key / Secret Key.
-* WLAN-Name und -Passwort (2,4 GHz!), Seriennummer der Stream (**Hauptgerät**, steht in der App unter Geräteinfo).
-* Im Router feste IP für den Shelly vergeben.
+### Kurztest (10 Minuten)
 
-## 1. Einrichtung
+- [ ] Neueste Firmware eingespielt (Diagnose → Gerät → Version), siehe [Flashen.md](Flashen.md)
+- [ ] Stecker ziehen, 10 s warten, einstecken: Das Gerät verbindet sich allein, die Einstellungen sind noch da
+- [ ] Taste kurz: nächste Seite bzw. Display geht an
+- [ ] Taste 5 s halten: Der Hotspot erscheint auf dem Display **und bleibt offen** (schließt nach 15 min, wenn ihn niemand benutzt)
+- [ ] Raum abdunkeln: Display dimmt und geht nach der Wartezeit aus
 
-1. Netzteil einstecken. Das LCD zeigt Hotspot-Name `PV-Monitor-XXXX` und Passwort.
-2. Mit dem Handy verbinden. Die Einrichtungsseite öffnet sich selbst (sonst `http://192.168.4.1`).
-3. WLAN aus der Liste wählen, Passwort eingeben → „Verbinden“. Das LCD zeigt `pvmonitor.local` und die IP.
-4. Webpasswort vergeben (notieren, z. B. in der Kurzanleitung beim Einrichter).
-5. EcoFlow: Zugang wählen, Daten + Seriennummer → „Speichern und testen“. Es müssen echte Werte erscheinen;
-   mit der EcoFlow-App vergleichen.
-6. Shelly: „Im Netz suchen“ oder IP eintragen → „Testen“ → Speichern. Oder überspringen.
-7. Anzeige wählen (werksseitig nur die Seite „Hauptwerte“; Seiten und Reihenfolge frei wählbar) → Fertig.
+### Gerät leeren
 
-## 2. Prüfen am Shelly 3EM (Lastenheft 4.2)
+- [ ] **Werkseinstellungen** (Taste 15 s halten, bis der Countdown abgelaufen ist). Damit sind WLAN, alle Passwörter,
+      Einstellungen und der gesamte Verlauf gelöscht. Ab Version 0.9.24; bei älteren Versionen vorher zusätzlich
+      **Diagnose → Daten löschen → „Alles Aufgezeichnete“**.
 
-* **Misst er am Hausanschluss?** Großen Verbraucher (Wasserkocher) einschalten: Netzbezug muss um ~2 kW steigen.
-  Steigt er nicht, misst der Shelly an einem Unterverteiler → „Netzwert: nur EcoFlow“ wählen.
-* **Stimmt die Richtung?** Bei Sonnenüberschuss muss der Shelly **negativ** (Einspeisung) zeigen.
-  Diagnose → Vergleich: „Netz laut Shelly (roh)“. Falls falsch: Einstellungen → Berechnung → „Shelly-Vorzeichen umkehren“.
-* **Alle drei Phasen**: Der Monitor nutzt die Summe (saldierend wie der Zähler).
+### Vorab klären
 
-## 3. Hausverbrauch festlegen
+- [ ] **Zustimmung** der Kontoinhaberin oder des Kontoinhabers, dass die EcoFlow-Zugangsdaten verschlüsselt auf dem
+      Gerät liegen
+- [ ] EcoFlow-E-Mail und -Passwort (wie in der App) – oder Access-/Secret-Key der Open API
+      (<https://developer-eu.ecoflow.com>, Freischaltung dauert einige Tage)
+- [ ] **Seriennummer** des Speichers (EcoFlow-App → Gerät → Geräteinfo). Bei mehreren Geräten die des **Hauptgeräts**
+- [ ] WLAN-Name und -Passwort (2,4 GHz)
+- [ ] Shelly: IP-Adresse (im Router fest vergeben) und Passwort, falls gesetzt
+- [ ] Mitnehmen: Gerät, Netzteil mit Kabel, ausgedruckte [Kurzanleitung](Kurzanleitung.html) mit eingetragener
+      Telefonnummer, Handy
 
-Diagnose → Vergleich bei ruhiger Last (nichts schaltet gerade):
+## 2. Vor Ort einrichten
 
-* „Haus laut EcoFlow“ ≈ „Haus berechnet (Netz + Stream)“? → Einstellung „Automatisch“ lassen.
-* Weichen sie ab, ist meist der EcoFlow-Wert falsch (z. B. Smart Meter nicht in EcoFlow eingebunden) →
-  „Berechnet: Netz + Stream“.
-* Weitere PV-Anlagen (Balkonkraftwerk) oder Verbraucher an den Stream-Steckdosen verfälschen die Rechnung:
-  Steckdosen ggf. über „Steckdosen der Stream zum Hausverbrauch zählen“ berücksichtigen; eine zweite PV-Anlage
-  ohne Messung kann der Monitor nicht kennen (dann EcoFlow-Wert oder Shelly-Rechnung bewusst wählen).
+1. **Platz wählen:** Steckdose, gutes WLAN, Display auf Augenhöhe, Lichtsensor nicht direkt zu Lampe oder Fenster.
+2. Netzteil einstecken. Das Display zeigt den Hotspot `PV-Monitor-XXXX` und sein Passwort.
+3. Mit dem Handy verbinden. Die Einrichtungsseite öffnet sich selbst (sonst `http://192.168.4.1`).
+4. WLAN wählen, Passwort eingeben → **Verbinden**. Das Display zeigt `pvmonitor.local` und die IP-Adresse.
+5. **Webpasswort** vergeben und beim Einrichter notieren (nicht in der Kurzanleitung).
+6. **EcoFlow:** E-Mail, Passwort, Zustimmungs-Haken, Seriennummer → **Speichern und testen**. Es müssen echte Werte
+   erscheinen.
+7. **Shelly:** „Im Netz suchen“ oder IP eintragen → **Testen** → Speichern. Oder überspringen.
+8. **Anzeige:** Werksseitig zeigt das Display nur die Hauptwerte. Das ist für ältere Nutzer am einfachsten. → Fertig.
 
-## 4. Vorzeichen der Stream (einmalig, Phase 0)
+## 3. Vor Ort prüfen (wichtig)
 
-Die Vorzeichen sind aus Referenzdaten abgeleitet (siehe `docs/Protokoll.md`) und müssen am echten Gerät bestätigt
-werden: Bei Sonne und ladendem Akku muss das LCD „lädt“ zeigen und „Stream ans Hausnetz: liefert …“.
-Falls nicht: Einstellungen → Berechnung → passendes Vorzeichen umkehren, und bitte dem Entwickler melden.
+Die Testanlage hatte **keine PV-Module** und einen Shelly, der nicht am Hausanschluss misst. Deshalb hier einmal genau
+hinsehen. Alles steht unter **Diagnose → Expertenmodus an → Vergleich**.
 
-## 5. Gehäuse und Aufstellung
+| Prüfen | So | Wenn es nicht stimmt |
+|---|---|---|
+| **Sonne** | Display und EcoFlow-App nebeneinander, 1–2 min | bitte melden (mit Protokoll) |
+| **Akku lädt / liefert** | gleiche Richtung wie in der App | Einstellungen → Berechnung → „Akku-Vorzeichen umkehren“ |
+| **Speicher ans Hausnetz** (Übersicht → Weitere Werte) | „liefert“, wenn der Speicher Strom ins Haus gibt | „Speicher-Vorzeichen umkehren“ |
+| **Shelly misst am Hausanschluss** | Wasserkocher an: Netzbezug steigt um ca. 2 kW | „Netzwert: nur EcoFlow“ wählen |
+| **Richtung des Shelly** | bei Überschuss steht „Einspeisung“, der Rohwert ist negativ | „Shelly-Vorzeichen umkehren“ |
+| **Haus** | „Haus laut EcoFlow“ und „Haus berechnet“ bei ruhiger Last etwa gleich (± 30 W) | „Hausverbrauch: berechnet“ wählen, wenn der EcoFlow-Wert falsch ist |
 
-Lichtsensor nicht direkt in eine Lampe zeigen lassen; Display gut lesbar auf Augenhöhe. Kabel mit Zugentlastung.
-Kurzanleitung (`docs/Kurzanleitung.html`, ausdrucken) neben das Gerät legen und Telefonnummer eintragen.
+Hinweise:
+
+- Der Monitor rechnet mit der Summe aller drei Phasen, wie der Stromzähler.
+- Verbraucher an den Steckdosen des Speichers: Haken „Steckdosen zum Hausverbrauch zählen“ setzen.
+- Eine zweite PV-Anlage ohne Messung kann der Monitor nicht kennen. Dann ist „Haus laut EcoFlow“ meist besser.
+- Faustregel: Haus ≈ Netzbezug + Lieferung des Speichers (bei Einspeisung: Lieferung − Einspeisung).
+
+Danach:
+
+- [ ] **Helligkeit** am Platz einstellen: Einstellungen → Helligkeit. Raum so dunkel machen, wie das Display ausgehen
+      soll → „Jetzt-Wert übernehmen“ bei „Aus, wenn dunkler als“; dann das Licht, bei dem es angehen soll → dasselbe bei
+      „Wieder an, wenn heller als“. Der zweite Messbereich für Dunkelheit misst sich beim ersten Dämmerlicht ein; am
+      nächsten Abend also noch einmal prüfen.
+- [ ] **WLAN-Stärke** (Diagnose → Gerät) besser als −75 dBm, sonst anderer Platz ([Hilfe](Wartungsanleitung.md#schwaches-wlan-signalstärke))
+- [ ] **Sicherung** herunterladen (Diagnose → Einstellungen sichern) und beim Einrichter ablegen
+- [ ] Am Handy des Nutzers `http://pvmonitor.local` als Lesezeichen, auf Wunsch „Angemeldet bleiben“
+
+## 4. Seiten und Status-LED (nach Wunsch)
+
+**Einstellungen → Anzeige → Seiten und Reihenfolge.** Nummer 1 ist die Startseite. Seiten hinzufügen, am Griff ziehen
+oder mit ✕ entfernen. Empfehlung für ältere Nutzer: Hauptwerte als Startseite, dazu nur „Tipp bei viel Sonne“, und
+„Automatisch weiterblättern“ auf 0. Der Tipp erscheint dann bei Überschuss von selbst.
+
+Für schlechte Augen: „Groß: …“-Seiten zeigen je einen Wert in großen Ziffern, z. B. „Akkustand mit Balken“.
+
+**Status-LED im Taster** (Einstellungen → Weiße Status-LED): am einfachsten eine Vorlage wählen. Standard: leuchtet bei viel
+Sonne, blitzt bei einer Meldung. Andere Bedeutung bitte in die Kurzanleitung schreiben.
+
+## 5. Übergabe (5 Minuten)
+
+Mit der Kurzanleitung in der Hand, nur das Nötigste:
+
+1. „**Sonne**: so viel machen die Module gerade. **Haus**: so viel verbrauchen Sie gerade.“
+2. „**Akku**: wie voll der Speicher ist, und ob er lädt oder liefert.“
+3. „**Netzbezug**: Sie kaufen Strom. **Einspeisung**: Sie geben Strom ab.“
+4. „Eine **Sanduhr** heißt: der Wert ist etwas älter. **--** heißt: gerade kein Wert.“
+5. „Steht eine **Meldung** da, zuerst den Router prüfen. Das Gerät versucht es selbst weiter.“
+6. „Taste **kurz** drücken, nicht lange halten. Im Dunkeln geht das Display aus, das ist richtig.“
+
+Zum Schluss den Nutzer selbst ablesen lassen, ob die Sonne liefert und ob Strom gekauft wird.
+
+## 6. Danach beobachten
+
+- Nach 1–2 Tagen nachfragen: Helligkeit angenehm? Kommt der Tipp zu oft?
+- **Fernhilfe:** Das Gerät ist nur im Heimnetz erreichbar (keine Portfreigabe). Protokoll herunterladen und schicken
+  lassen, es enthält keine Passwörter: [Wartungsanleitung](Wartungsanleitung.md#fernhilfe--was-man-sich-schicken-lässt).
+- Kommt ein viertes PV-Modul dazu, ist nichts einzustellen; der Eingang erscheint von selbst.
+- Vor einer Weitergabe des Geräts: Werkseinstellungen (Abschnitt 1).

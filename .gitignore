@@ -1,16 +1,9 @@
 .pio/
 .vscode/
-test/native/build/
-test/native/vendor/
-test/lwip/build/
-src/generated/
-__pycache__/
-*.pyc
-tools/phase0/captures/
-tools/phase0/.env
-*.local.json
-tools/phase0/.client_id
-
-# Python-Umgebung (Vorbereitung_PC, Schritt 4) – nie einchecken
 .venv/
 venv/
+__pycache__/
+*.pyc
+src/generated/
+test/native/build/
+test/native/vendor/

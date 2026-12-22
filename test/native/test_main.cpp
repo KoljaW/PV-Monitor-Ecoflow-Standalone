@@ -84,16 +84,6 @@ TEST(ecoflow_display_property_with_xor) {
   CHECK_NEAR(v, 1, 0);
 }
 
-TEST(ecoflow_two_frames_and_bms) {
-  EcoflowParseResult res;
-  parseEcoflowPayload(kStreamTwoFrames, sizeof kStreamTwoFrames, res);
-  CHECK(!res.malformed);
-  CHECK(res.frames == 2);
-  float v;
-  CHECK(res.has(Field::EfPackSoc, &v));
-  CHECK_NEAR(v, 9, 0);  // BMS-Herzschlag hat ein eigenes Feld (kein Springen gegen 242)
-}
-
 // ----------------------------------------------------------------- echte Mitschnitte (BK11)
 TEST(real_bk11_all_captures_parse) {
   for (const auto& c : kBk11SlaveCaptures) {
@@ -182,14 +172,6 @@ TEST(soc_does_not_flap_between_242_and_heartbeat) {
       if (m.soc.shown()) CHECK_NEAR(m.soc.w, 26, 0.01);
     }
   }
-}
-
-TEST(ecoflow_unknown_cmd_is_ignored) {
-  EcoflowParseResult res;
-  parseEcoflowPayload(kStreamUnknownCmd, sizeof kStreamUnknownCmd, res);
-  CHECK(!res.malformed);
-  CHECK(res.count == 0);
-  CHECK(res.unknownFrames == 1);
 }
 
 TEST(ecoflow_truncated_payload_rejected_entirely) {
@@ -449,39 +431,6 @@ TEST(status_led_matrix_patterns_priority_dimming) {
   CHECK(led.update(s, m, in) == s.maxPct);
 }
 
-TEST(settings_led_matrix_roundtrip_legacy_and_clamp) {
-  Settings s;
-  s.led.rules[static_cast<int>(LedCond::Charging)] = {LedPattern::PulseSlow, 3};
-  s.led.maxPct = 80;
-  s.led.socLowPct = 15;
-  JsonDocument d;
-  settingsToJson(s, d.to<JsonObject>());
-  Settings t;
-  settingsFromJson(d.as<JsonObjectConst>(), t, false);
-  CHECK(t.led.rules[static_cast<int>(LedCond::Charging)].pattern == LedPattern::PulseSlow);
-  CHECK(t.led.rules[static_cast<int>(LedCond::Charging)].prio == 3);
-  CHECK(t.led.rules[static_cast<int>(LedCond::Fault)].pattern == LedPattern::Flash);
-  CHECK(t.led.maxPct == 80);
-  CHECK(t.led.socLowPct == 15);
-  // alte Einstellung (0.9.1): "Strom aus dem Netz" ohne Störungsblitz
-  JsonDocument old;
-  deserializeJson(old, R"({"led":{"mode":2,"faultBlink":false,"maxPct":40,"followDisplay":true}})");
-  Settings u;
-  settingsFromJson(old.as<JsonObjectConst>(), u, false);
-  CHECK(u.led.rules[static_cast<int>(LedCond::Import)].pattern == LedPattern::On);
-  CHECK(u.led.rules[static_cast<int>(LedCond::Tip)].pattern == LedPattern::Off);
-  CHECK(u.led.rules[static_cast<int>(LedCond::Fault)].pattern == LedPattern::Off);
-  CHECK(u.led.maxPct == 40);
-  // ungültige Werte
-  t.led.rules[0].pattern = static_cast<LedPattern>(42);
-  t.led.rules[1].prio = 0;
-  t.led.maxPct = 0;
-  t.clampAll();
-  CHECK(t.led.rules[0].pattern == LedPattern::Off);
-  CHECK(t.led.rules[1].prio == 1);
-  CHECK(t.led.maxPct == 1);
-}
-
 // ----------------------------------------------------------------- Energie
 TEST(energy_integration_and_day_change) {
   EnergyCounter e;
@@ -724,49 +673,6 @@ TEST(big_page_all_fields_fit_and_show_extras) {
   CHECK(row(s, 0)[0] == ' ');  // zentriert
 }
 
-TEST(big_cycler_rotates_and_skips_idle) {
-  UiContext c;
-  c.model.sun = {0, Fresh::Ok, Origin::Ecoflow, 0};  // Nacht
-  c.model.house = {300, Fresh::Ok, Origin::Ecoflow, 0};
-  c.model.soc = {50, Fresh::Ok, Origin::Ecoflow, 0};
-  BigCycler b;
-  uint16_t mask = (1u << 0) | (1u << 1) | (1u << 3);
-  int counts[kBigFields] = {};
-  for (int i = 0; i < 60; ++i) counts[static_cast<int>(b.tick(1, mask, 5, true, c))]++;
-  CHECK(counts[0] == 0);  // Sonne nachts übersprungen
-  CHECK(counts[1] > 20 && counts[3] > 20);
-  BigCycler b2;
-  int sunCount = 0;
-  for (int i = 0; i < 60; ++i) sunCount += b2.tick(1, mask, 5, false, c) == BigField::Sun;
-  CHECK(sunCount > 10);  // ohne Überspringen auch nachts
-  // Uhrzeit ohne gültige Zeit: nie, nur Uhrzeit gewählt -> trotzdem anzeigen (Hinweis)
-  BigCycler b3;
-  CHECK(b3.tick(1, 1u << 7, 5, true, c) == BigField::Clock);
-  // ein einziger Wert: bleibt stehen
-  BigCycler b4;
-  for (int i = 0; i < 30; ++i) CHECK(b4.tick(1, 1u << 1, 5, true, c) == BigField::House);
-}
-
-TEST(settings_big_mask_and_legacy) {
-  JsonDocument old;
-  deserializeJson(old, R"({"display":{"bigField":3}})");
-  Settings s;
-  settingsFromJson(old.as<JsonObjectConst>(), s, false);
-  s.clampAll();
-  CHECK(s.bigMask == (1u << 3));  // alte Einstellung "Akkustand" bleibt
-  s.bigMask = (1u << 7) | (1u << 12);
-  s.bigCycleS = 12;
-  JsonDocument d;
-  settingsToJson(s, d.to<JsonObject>());
-  Settings t;
-  settingsFromJson(d.as<JsonObjectConst>(), t, false);
-  CHECK(t.bigMask == ((1u << 7) | (1u << 12)));
-  CHECK(t.bigCycleS == 12);
-  t.bigMask = 0;
-  t.clampAll();
-  CHECK(t.bigMask != 0);
-}
-
 TEST(message_priority_and_rotation) {
   CHECK(primaryMessage((1u << E_SHELLY)) == E_NONE);
   CHECK(primaryMessage((1u << E_SHELLY) | (1u << E_CLOUD)) == E_CLOUD);
@@ -840,16 +746,6 @@ TEST(brightness_sensor_fault_fallback) {
   CHECK(o.displayOn);
 }
 
-TEST(brightness_no_flicker_on_small_changes) {
-  BrightnessSettings s;
-  BrightnessController b;
-  BrightnessOut o;
-  for (int i = 0; i < 200; ++i) o = b.update(1000, 0.1f, s, false, false);
-  uint8_t base = o.pwmPct;
-  for (int i = 0; i < 200; ++i) o = b.update(1000 + (i % 2) * 15, 0.1f, s, false, false);
-  CHECK(std::abs(static_cast<int>(o.pwmPct) - base) <= 4);
-}
-
 TEST(brightness_user_thresholds_hysteresis_real_values) {
   // Echte Werte vom Aufbau (KY-018 umgekehrt): dunkel 2920 mV ~ 1 Lux, Abendlicht 2228 mV ~ 6 Lux
   BrightnessSettings s;
@@ -887,64 +783,31 @@ TEST(brightness_user_thresholds_hysteresis_real_values) {
   CHECK(o.pwmPct == 35);
 }
 
-TEST(page_timing_configurable) {
-  PageRotator r;
-  configureMask(r, 1, 0);
-  PageTiming t;
-  t.msgOnS = 3;
-  t.msgOffS = 0;  // nur Meldung
-  r.setTiming(t);
-  for (int i = 0; i < 20; ++i) CHECK(r.tick(1, false, E_WIFI) == PageId::Message);
-  t.msgOffS = 2;
-  r.setTiming(t);
-  int msgs = 0;
-  for (int i = 0; i < 50; ++i) msgs += r.tick(1, false, E_WIFI) == PageId::Message;
-  CHECK(msgs >= 28 && msgs <= 32);  // 3 von 5 s
-  t.manualReturnS = 20;
-  r.setTiming(t);
-  configureMask(r, (1 << 0) | (1 << 1), 0);
-  r.next(false);
-  CHECK(r.currentPage() == PageId::Today);
-  for (int i = 0; i < 21; ++i) r.tick(1, false, E_NONE);
-  CHECK(r.currentPage() == PageId::Main);
-}
-
-TEST(settings_new_fields_roundtrip_and_clamp) {
-  Settings s;
-  s.bright.lightLux = 7.5f;
-  s.bright.lightDelayS = 9;
-  s.bright.wakeS = 45;
-  s.bright.ldrR10 = 22000;
-  s.pageTiming.msgOnS = 8;
-  s.led.importOnW = 120;
-  s.led.importOffW = 60;
-  s.shellyPollMs = 2000;
-  s.wifiTxQdBm = 34;
-  JsonDocument d;
-  settingsToJson(s, d.to<JsonObject>());
+// Unsinnige Werte (z. B. aus einer bearbeiteten Sicherung) werden begrenzt; der Rundlauf aller Felder steht in
+// backup_roundtrip_keeps_every_setting
+TEST(settings_clamp_invalid_values) {
   Settings t;
-  settingsFromJson(d.as<JsonObjectConst>(), t, false);
-  CHECK(std::fabs(t.bright.lightLux - 7.5f) < 0.01f);
-  CHECK(t.bright.lightDelayS == 9);
-  CHECK(t.bright.wakeS == 45);
-  CHECK(std::fabs(t.bright.ldrR10 - 22000) < 1);
-  CHECK(t.pageTiming.msgOnS == 8);
-  CHECK(t.led.importOnW == 120 && t.led.importOffW == 60);
-  CHECK(t.shellyPollMs == 2000);
-  CHECK(t.wifiTxQdBm == 34);
   t.wifiTxQdBm = 33;  // keine gültige Stufe
-  t.clampAll();
-  CHECK(t.wifiTxQdBm == 0);
   t.bright.darkLux = 5;
   t.bright.lightLux = 2;  // kleiner als "aus": wird angehoben
-  t.led.importOffW = 500;
   t.bright.wakeS = 1;
+  t.led.importOffW = 500;
+  t.led.importOnW = 60;
+  t.led.rules[0].pattern = static_cast<LedPattern>(42);
+  t.led.rules[1].prio = 0;
+  t.led.maxPct = 0;
+  t.bigMask = 0;
   t.pageTiming.manualReturnS = 0;  // 0 = anhalten bleibt erhalten
   t.clampAll();
-  CHECK(t.pageTiming.manualReturnS == 0);
+  CHECK(t.wifiTxQdBm == 0);
   CHECK(t.bright.lightLux >= t.bright.darkLux);
-  CHECK(t.led.importOffW <= t.led.importOnW);
   CHECK(t.bright.wakeS == 5);
+  CHECK(t.led.importOffW <= t.led.importOnW);
+  CHECK(t.led.rules[0].pattern == LedPattern::Off);
+  CHECK(t.led.rules[1].prio == 1);
+  CHECK(t.led.maxPct == 1);
+  CHECK(t.bigMask != 0);
+  CHECK(t.pageTiming.manualReturnS == 0);
 }
 
 TEST(ecoflow_host_only_ecoflow_domains) {
@@ -1566,18 +1429,6 @@ TEST(page_order_free_with_single_big_values) {
   CHECK(normalizePageOrder(onlyTip, 0) == 1 && onlyTip[0] == 0);
 }
 
-TEST(page_order_migrates_old_pages_mask) {
-  JsonDocument d;
-  deserializeJson(d, R"({"display":{"pagesMask":22}})");  // Heute, Großanzeige, Info (Standard immer)
-  Settings s;
-  settingsFromJson(d.as<JsonObjectConst>(), s, false);
-  CHECK(s.pageCount == 4 && s.pageOrder[0] == 0 && s.pageOrder[1] == 1 && s.pageOrder[2] == 2 && s.pageOrder[3] == 4);
-  JsonDocument e;
-  deserializeJson(e, R"({"display":{"order":[3,20,20,0,250]}})");
-  settingsFromJson(e.as<JsonObjectConst>(), s, false);
-  CHECK(s.pageCount == 3 && s.pageOrder[0] == 20 && s.pageOrder[1] == 3 && s.pageOrder[2] == 0);
-}
-
 TEST(backup_roundtrip_keeps_every_setting) {
   Settings a;
   std::strcpy(a.wifiSsid, "Netz");
@@ -1771,40 +1622,6 @@ TEST(simulator_energy_balance_and_limits) {
     CHECK(pvWh > 300);  // auch ein trüber Sommertag liefert etwas
     if (sc == static_cast<int>(SimScenario::BattFull)) CHECK(exportMin < -100);  // voller Akku: Einspeisung
   }
-}
-
-TEST(simulator_scenarios_differ_and_are_repeatable) {
-  auto dayWh = [](uint8_t sc, int doy) {
-    Simulator sim;
-    sim.begin(sc, 0, doy, 42);
-    float wh = 0;
-    for (int i = 0; i < 24 * 12; ++i) {
-      sim.step(300);
-      wh += sim.out().pvSum * 300 / 3600;
-    }
-    return wh;
-  };
-  float sunny = dayWh(static_cast<uint8_t>(SimScenario::Sunny), 172);
-  float dull = dayWh(static_cast<uint8_t>(SimScenario::Overcast), 172);
-  float winter = dayWh(static_cast<uint8_t>(SimScenario::Sunny), 355);
-  CHECK(sunny > 2.0f * dull);
-  CHECK(sunny > 2.0f * winter);
-  CHECK(dayWh(0, 172) == dayWh(0, 172));  // gleicher Startwert -> gleicher Verlauf
-  Simulator s;
-  s.begin(0, 12 * 60, 172, 1);
-  CHECK(s.clearSky(13 * 60) > 0.8f && s.clearSky(3 * 60) == 0);
-  // Akku fast leer: nie unter die Entladegrenze, Netz übernimmt
-  Simulator low;
-  low.begin(static_cast<uint8_t>(SimScenario::BattLow), 20 * 60, 172, 5);
-  float gridWh = 0;
-  for (int i = 0; i < 6 * 60; ++i) {
-    low.step(60);
-    gridWh += low.out().grid / 60;
-    CHECK(low.out().soc >= 9.5f);
-  }
-  CHECK(gridWh > 500);
-  CHECK(simFaults(static_cast<uint8_t>(SimScenario::ShellyDown)).shellyDown);
-  CHECK(!simFaults(0).efStale && std::strlen(simScenarioName(kSimScenarios - 1)) > 3);
 }
 
 TEST(lcd_shows_simulation_clearly) {

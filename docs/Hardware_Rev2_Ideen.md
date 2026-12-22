@@ -9,9 +9,9 @@ späteren Neubau besser oder zusätzlich machen würde. Alles hier ist Informati
 
 ## 1. Wo der jetzige ESP32-C3 Super Mini an seine Grenze kommt
 
-| Ressource | Stand 0.9.5 | Bewertung |
+| Ressource | Stand | Bewertung |
 |---|---|---|
-| Firmware-Platz (1,81 MB je Platz) | ca. 86 % | **Engpass.** Bis zur Warngrenze bei 90 % bleiben etwa 78 KB. |
+| Firmware-Platz (1,81 MB je Platz) | ca. 87 % | **Engpass.** Bis zur Warngrenze bei 90 % bleiben knapp 50 KB. |
 | Arbeitsspeicher (ca. 320 KB, kein PSRAM) | ausreichend | TLS zu EcoFlow braucht ~40 KB am Stück; große Zusatzbibliotheken werden eng |
 | Rechenleistung (1 Kern, 160 MHz) | wenig ausgelastet | viel Luft |
 | Datenarchiv (256 KB) | reicht für 10 Jahre Tages-/Monatswerte | keine langen Kurvenarchive möglich |
@@ -136,7 +136,7 @@ Wie der jetzige Taster (siehe unten, Abschnitt 8): **beleuchteter Taster**, z. B
 **Problem der jetzigen Lösung:** Der KY-018 ist ein Spannungsteiler aus Fotowiderstand (LDR) und 10 kΩ. Der
 Messeingang des ESP32-C3 misst bei voller Abschwächung nur bis etwa 2,5 V genau und ist bei etwa 2,9 V am Ende. Im
 Dunkeln wird der LDR sehr hochohmig, und die Spannung steigt Richtung 3,3 V. Bei Abendlicht (ca. 1 Lux) ist der
-Eingang deshalb schon am Anschlag. Die Firmware gleicht das ab 0.9.5 mit dem eingebauten Pull-Widerstand des Chips
+Eingang deshalb schon am Anschlag. Die Firmware gleicht das mit dem eingebauten Pull-Widerstand des Chips
 aus („Dunkelbereich erweitern“). Ein LDR bleibt aber ungenau, temperaturabhängig und von Exemplar zu Exemplar
 verschieden.
 

@@ -1,8 +1,8 @@
 # EcoFlow-Protokoll: was bekannt ist und woher
 
-**Wichtig:** Nichts hier wurde bisher an einer echten Stream Ultra gemessen. Alles stammt aus den unten
-genannten Quellen und ist dort übereinstimmend dokumentiert. Phase 0 (`tools/phase0/ecoflow_probe.py`)
-bestätigt oder korrigiert es.
+Anmeldung, Verbindung, Rahmen und Akkustand sind an zwei echten Stream Ultra bestätigt (Mitschnitte unten, seither laufender
+Betrieb). Diese Anlage hat **keine PV-Module**. Die Vorzeichen bei Sonne, Laden und Liefern stammen aus den genannten
+Quellen und werden am Einsatzort geprüft ([Installation.md](Installation.md), Abschnitt 3).
 
 ## Quellen (Lizenz geprüft)
 
@@ -80,13 +80,11 @@ Eine Nachricht kann mehrere Header enthalten; jeder Header nur eine Teilmenge de
 **Herleitung der Vorzeichen** aus dem ioBroker-Beispiel: PV 142 W, Haus 111 W, `gridConnectionPower` +108 W,
 `powGetBpCms` +30,7 W, `cmsChgDsgState` 2: Die Sonne deckt das Haus (108 W über die Stream) und der Rest
 (≈ 31 W) lädt den Akku → + = lädt, + = Stream liefert. Die HA-Kommentare (PV 2051 W, `gridConnectionPower` −967 W,
-`powGetBpCms` +1915 W) passen dazu (Stream lädt zusätzlich aus dem Netz). **In Phase 0 bestätigen.**
-Für den Fall einer Abweichung kann jedes Vorzeichen im Webinterface umgekehrt werden.
+`powGetBpCms` +1915 W) passen dazu (Stream lädt zusätzlich aus dem Netz). Für den Fall einer Abweichung kann jedes Vorzeichen im Webinterface umgekehrt werden.
 
 ## Echte Mitschnitte (Dezember 2026)
 
-Erster eigener Mitschnitt mit `ecoflow_probe.py app --capture` (anonymisiert, liegt unter
-`test/native/fixtures/captures_bk11/`, als PC-Test eingebunden). Gerät: **Stream Ultra (BK11)**, im EcoFlow-System
+Erster eigener Mitschnitt (anonymisiert, als PC-Test eingebunden: `test/native/fixtures/real_bk11.h`). Gerät: **Stream Ultra (BK11)**, im EcoFlow-System
 mit einem zweiten Gerät verbunden, nur am Netz, **ohne PV**, Akku ca. 26 %, keine Last.
 
 | Beobachtung | Bedeutung |
@@ -103,7 +101,7 @@ mit einem zweiten Gerät verbunden, nur am Netz, **ohne PV**, Akku ca. 26 %, kei
 | 248 = 1920 | vermutlich Kapazität in Wh (Stream Ultra 1,92 kWh) – nicht genutzt |
 | 380/442/998/1000 ≈ 2,7 V bei Strom 0 | PV-Eingänge offen (keine Module) |
 
-**Zweiter Mitschnitt – Hauptgerät desselben Verbunds** (`test/native/fixtures/captures_bk11_main/`):
+**Zweiter Mitschnitt – Hauptgerät desselben Verbunds:**
 
 | Beobachtung | Bedeutung |
 |---|---|
@@ -129,7 +127,7 @@ Abgleich mit unserer Feldtabelle:
 | 517 | Bei einer Stream Ultra X: `70 + 996 + 997` = 517 | powGetPvSum = Sonne gesamt | **bestätigt** für Ultra X |
 | 361 / 70 / 996 / 997 | PV-String 1 / 2 / 3 / 4 (Zuordnung 3↔4 dort ausdrücklich unbestätigt) | powGetPv … Pv4 | bestätigt, 3/4 offen |
 | 990 | 1 = Hauptgerät, 2 = Nebengerät | distributedDeviceStatus | **bestätigt** |
-| 515 | „Summierter Bezug der Stream aus dem Netz“ (≈ Akku-Ladung + Hausanteil aus dem Netz) | powGetSysGrid, Saldo + Bezug / − Einspeisung | **abweichend** – nur als Ersatz ohne Shelly genutzt; **in Phase 0 genau prüfen** |
+| 515 | „Summierter Bezug der Stream aus dem Netz“ (≈ Akku-Ladung + Hausanteil aus dem Netz) | powGetSysGrid, Saldo + Bezug / − Einspeisung | **abweichend** – nur als Ersatz ohne Shelly genutzt; am Einsatzort vergleichen |
 | 1003 / 1004 | Haus aus Akku / Haus aus Netz | nicht genutzt | – |
 | 32/50 | BMS-Heartbeat: 25 = SoC genau, 26/27 = Lade-/Entladeleistung | Feld 6 = SoC | passt zur BMS-Struktur anderer EcoFlow-Geräte in tolwi (`soc = 6`, `f32ShowSoc = 25`) |
 | Nebengeräte | senden 0.0 in den Systemfeldern 515–518, 992, 1003, 1004 | E12 bei Nebengerät | passend |
@@ -149,7 +147,7 @@ Abgleich mit unserer Feldtabelle:
   `total_returned`) und `total_power` (Summe, + = Bezug), Basic-Auth.
 * Gen2+ dreiphasig (Pro 3EM, 3EM-63): `GET /rpc/EM.GetStatus?id=0` → `a_/b_/c_act_power` …, `total_act_power`;
   Zähler `GET /rpc/EMData.GetStatus?id=0` → `total_act`, `total_act_ret`. Digest-Auth SHA-256, Benutzer `admin`.
-* Gen2+ Einzelkanäle (Pro EM, EM Gen3, Pro 3EM einphasig, ab 0.9.7): `GET /rpc/Shelly.GetStatus` → `em1:N`,
+* Gen2+ Einzelkanäle (Pro EM, EM Gen3, Pro 3EM einphasig): `GET /rpc/Shelly.GetStatus` → `em1:N`,
   `em1data:N`.
 * Erkennung: `GET /shelly` (immer ohne Anmeldung): mit `gen` → Gen2+, mit `type` → Gen1.
 * Ausführlich mit Quellen und Vergleich zu Home Assistant/ioBroker: [Shelly.md](Shelly.md).

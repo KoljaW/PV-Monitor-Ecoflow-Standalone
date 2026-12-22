@@ -1,91 +1,76 @@
-# Firmware bauen und flashen
+# Firmware einspielen und veröffentlichen
 
-## Voraussetzungen
+Es gibt eine Firmware für alle Geräte. Der normale Weg ist das Update über das Webinterface, ganz ohne Kabel.
 
-* [PlatformIO](https://platformio.org/) (VS Code-Erweiterung oder `pip install platformio`)
-* USB-C-Datenkabel
+## Update über das Webinterface
 
-Die Plattform (pioarduino, Arduino-Core 3.3.x) und alle Bibliotheken sind in `platformio.ini`
-auf feste Versionen gesetzt und werden beim ersten Build von GitHub geladen.
+1. Datei holen: auf der Projektseite unter **Releases** die Datei `pv-monitor-….bin`. Für einen Zwischenstand: Reiter
+   **Actions** → oberster grüner Lauf → ganz unten **Artifacts → firmware** → ZIP entpacken → `firmware.bin`
+   (angemeldet, 30 Tage verfügbar).
+2. Webinterface → **Diagnose → Update → Datei auswählen** → **Update starten**. Etwa 30 s warten, nicht ausstecken.
+3. Seite neu laden. Unter **Diagnose → Gerät** steht die neue Version, in der ersten Minute mit dem Zusatz „auf Probe“.
 
-## Einmal per USB nötig: Version 0.9.4 (neue Speicheraufteilung)
+Einstellungen, Zugangsdaten und Verlauf bleiben erhalten. Das Gerät hat zwei Firmware-Plätze: Erst nach 60 s stabilem
+Lauf gilt die neue Version als gut. Stürzt sie vorher ab, startet der Bootloader wieder die alte.
 
-Ab 0.9.4 gibt es einen Datenbereich für das Archiv (Verlauf: Tage, Monate, Jahre, Tageskurven). Die geänderte
-Speicheraufteilung kann **nur per USB** aufgespielt werden, nicht über das Webinterface.
+| Meldung | Lösung |
+|---|---|
+| „Datei ungültig …“ | Falsche Datei, es muss die Firmware `.bin` sein (nicht das ZIP) |
+| Upload bricht ab | WLAN schwach: näher an den Router gehen und noch einmal. Die alte Version läuft weiter |
+| „Zu wenig freier Speicher …“ | Gerät neu starten, noch einmal versuchen |
 
-1. **Vorher sichern:** Webinterface → Diagnose → „Sicherung herunterladen“. Die Einstellungen sollten zwar erhalten
-   bleiben, weil der Einstellungsbereich an derselben Stelle liegt. Die Sicherung ist trotzdem Pflicht.
-2. Gerät per USB anschließen, `pio run -e esp32c3 -t upload`.
-3. Nach dem Start: Diagnose → „Datenarchiv“ muss „bereit“ zeigen. Fehlen Einstellungen: Sicherung wiederherstellen
-   und die Zugangsdaten neu eingeben.
+## Per USB (neues Gerät oder wenn nichts mehr geht)
 
-Wer 0.9.4 nur über das Webinterface einspielt, hat ein normal laufendes Gerät, nur das Archiv bleibt aus.
-Diagnose zeigt dann „aus – Datenbereich fehlt (einmal per USB flashen)“. Die Tageswerte der letzten 31 Tage gibt es
-weiterhin. Ab 0.9.4 schreibt der USB-Upload außerdem die Startauswahl an die richtige Stelle. Vorher landete sie im
-Einstellungsbereich, siehe [Datenhaltung.md](Datenhaltung.md).
+1. [Visual Studio Code](https://code.visualstudio.com) installieren, darin die Erweiterung **PlatformIO IDE**.
+2. Projekt holen: grüner Knopf **Code → Download ZIP** entpacken (oder mit GitHub Desktop klonen) und den Ordner in
+   VS Code öffnen. Beim ersten Mal lädt PlatformIO die Werkzeuge (einige Minuten).
+3. Gerät mit einem USB-C-**Datenkabel** anschließen.
+4. PlatformIO-Symbol (Ameisenkopf) → **esp32c3 → General → Upload**. Oder im Terminal:
 
-## Erstes Flashen (per USB)
+   ```bash
+   pio run -t upload
+   ```
 
-```bash
-pio run -e esp32c3 -t upload
-```
+Wird das Gerät nicht erkannt: BOOT-Taste halten, kurz RESET drücken, BOOT loslassen, noch einmal hochladen. Mitlesen, was
+das Gerät tut: `pio device monitor`.
 
-Zum Ausprobieren ohne EcoFlow-Konto (Phase 1, nur Hardware):
-
-```bash
-pio run -e esp32c3_demo -t upload
-```
-
-Serielle Ausgabe (Protokoll live):
-
-```bash
-pio device monitor
-```
-
-Wird der ESP nicht erkannt: BOOT-Taste halten, kurz RESET drücken, BOOT loslassen, erneut hochladen.
-
-Test des automatischen Rückfalls (Phase 2): `pio run -e esp32c3_absturztest` bauen (**nur bauen**) und die Datei
-`.pio/build/esp32c3_absturztest/firmware.bin` **ausschließlich über das Webinterface** einspielen. Sie stürzt 10 s nach
-dem Start ab; das Gerät muss von selbst zur vorherigen Version zurückkehren. **Nie per USB aufspielen** – dann gibt es
-keine alte Version, zu der es zurückkehren könnte (Abhilfe: normale Firmware per USB aufspielen).
-
-Ausführliche Schritt-für-Schritt-Anleitungen: [anleitung/README.md](anleitung/README.md).
-
-## Updates über das Webinterface
-
-1. Bauen: `pio run -e esp32c3` → Datei `.pio/build/esp32c3/firmware.bin`
-2. Webinterface → Diagnose → Update → Datei wählen → „Update starten“.
-3. Das Gerät startet neu. Die neue Firmware läuft zunächst „auf Probe“ und wird nach 60 s
-   stabilem Lauf bestätigt. Stürzt sie vorher ab oder hängt, startet der Bootloader automatisch
-   wieder die alte Version (zwei Firmware-Plätze `app0`/`app1`).
-
-## Version erhöhen
-
-`src/version.h` → `PV_FW_VERSION` anpassen, bauen, Datei weitergeben.
-
-## Tests am PC
-
-```bash
-./test/native/run_tests.sh             # C++-Kernlogik (g++, mit Address-/UB-Sanitizer)
-python3 tools/phase0/test_probe.py     # Python-Decoder
-```
+Einstellungen und Verlauf bleiben auch beim USB-Upload erhalten. Sicherheitshalber vorher **Diagnose → Einstellungen
+sichern** und **Archiv sichern**.
 
 ## Speicheraufteilung (partitions.csv)
 
 | Bereich | Adresse | Größe | Zweck |
 |---|---|---|---|
-| nvs | 0x9000 | 64 KB | Einstellungen, Tageswerte (groß gewählt: Flash-Schonung durch Wear-Leveling) |
-| otadata | 0x19000 | 8 KB | welcher Firmware-Platz aktiv ist (`boot_app0` wird hierhin geschrieben) |
-| app0 / app1 | 0x20000 / 0x1F0000 | je 1,81 MB | zwei Firmware-Plätze für Update mit Rückfall |
-| log | 0x3C0000 | 256 KB | Datenarchiv (LittleFS) |
+| nvs | 0x9000 | 64 KB | Einstellungen, heutige Tageswerte |
+| otadata | 0x19000 | 8 KB | welcher Firmware-Platz startet |
+| app0 / app1 | 0x20000 / 0x1F0000 | je 1,81 MB | zwei Firmware-Plätze |
+| log | 0x3C0000 | 256 KB | Datenarchiv |
 
-Die Firmware darf höchstens 90 % eines Platzes belegen (`python3 tools/check_size.py`, prüft auch die CI).
-Begründung und Lebensdauer-Rechnung: [Datenhaltung.md](Datenhaltung.md).
+Eine geänderte Aufteilung kommt **nur per USB** aufs Gerät. Zeigt die Diagnose „Datenbereich fehlt“, einmal per USB
+aufspielen. Begründung und Lebensdauer: [Datenhaltung.md](Datenhaltung.md).
 
-## Optional: echte Flash-Verschlüsselung
+## Neue Version veröffentlichen
 
-Zugangsdaten liegen AES-256-GCM-verschlüsselt im NVS; der Schlüssel liegt aber ebenfalls im Flash.
-Das schützt vor zufälligem Mitlesen, **nicht** vor jemandem, der den Chip gezielt ausliest.
-Vollen Schutz bietet die Flash-Verschlüsselung des ESP32-C3 (eFuses, **nicht umkehrbar**,
-danach nur noch verschlüsselte Updates). Für ein Gerät im Familienkreis ist das in der Regel
-nicht nötig; vor Weitergabe an Dritte: Werkseinstellungen (Taste 15 s).
+1. `src/version.h` und `CHANGELOG.md` anpassen (Überschrift `## 1.2.3 – Datum`).
+2. Prüfen:
+
+   ```bash
+   ./test/native/run_tests.sh
+   pio run
+   python3 tools/check_size.py
+   ```
+
+3. Auf `main` pushen und den grünen Lauf unter **Actions** abwarten.
+4. Tag setzen. GitHub baut die Firmware noch einmal und legt die Veröffentlichung mit Datei und Text aus dem
+   Änderungsverlauf selbst an:
+
+   ```bash
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+## Optional: Flash-Verschlüsselung
+
+Zugangsdaten liegen verschlüsselt im Gerät, der Schlüssel aber im selben Flash. Das schützt vor zufälligem Mitlesen,
+nicht vor jemandem, der den Chip gezielt ausliest. Vollen Schutz böte die Flash-Verschlüsselung des ESP32-C3. Sie ist
+**nicht umkehrbar** und für ein Gerät im Familienkreis nicht vorgesehen. Vor einer Weitergabe: Werkseinstellungen.

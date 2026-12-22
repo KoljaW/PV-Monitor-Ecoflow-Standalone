@@ -1,6 +1,6 @@
 # Simulation („freies Spiel“)
 
-Ab Version 0.9.6 ersetzt die **Simulation** den früheren Demo-Modus. Sie spielt mit erfundenen, sich ständig
+Die **Simulation** spielt mit erfundenen, sich ständig
 bewegenden Werten einen Tag durch. So lassen sich alle Funktionen ausprobieren, ohne echte Anlage: Anzeige,
 Seiten, Großanzeige, Tipp, Status-LED, Fehlermeldungen, Tageswerte, Tageskurve und Webinterface.
 
@@ -68,18 +68,17 @@ neu. Die Selbstabschaltung zählt ab der letzten Änderung.
    Die echten Tageswerte laufen weiter und bekommen den Vermerk „Lücke“, weil für die Zeit der Simulation echte Werte
    fehlen. Die echte Tageskurve hat für diese Zeit keine Abschnitte.
 5. **Ein abgeschlossener echter Tag** (Mitternacht während der Simulation) wird trotzdem ins Archiv geschrieben.
-6. **Nach einem Neustart ist die Simulation immer aus** – sie wird nie gespeichert. Ausnahme: Die **Demo-Firmware**
-   (`esp32c3_demo`) startet sie bei jedem Einschalten (ohne Selbstabschaltung), damit Phase 1 ohne Konto Werte zeigt.
+6. **Nach einem Neustart ist die Simulation immer aus** – sie wird nie gespeichert.
 7. Die Simulation sendet **nichts** an EcoFlow oder den Shelly.
 
 ## Verlauf während der Simulation
 
 Die Simulation zeichnet eine **eigene Tageskurve** auf (nur im Arbeitsspeicher, ca. 3 KB, nur solange sie läuft). Unter
-**Verlauf → Heute** sehen Sie während der Simulation diese Kurve mit dem Hinweis „Simulierte Kurve“ (ab 0.9.13) und können
+**Verlauf → Heute** sehen Sie während der Simulation diese Kurve mit dem Hinweis „Simulierte Kurve“ und können
 sie auch als CSV laden (Dateiname endet auf `-simuliert`). Beim Beenden wird sie verworfen, und „Heute“ zeigt wieder die
 echte Aufzeichnung (mit einer Lücke für die Zeit der Simulation). Frühere Tage, Monate und Jahre bleiben immer echt.
 
-## Was die Simulation an Speicher kostet (gemessen 0.9.13)
+## Was die Simulation an Speicher kostet
 
 | Speicher | Kosten | Bemerkung |
 |---|---|---|
@@ -88,22 +87,20 @@ echte Aufzeichnung (mit einer Lücke für die Zeit der Simulation). Frühere Tag
 | Arbeitsspeicher, Simulation läuft | ca. 4 KB Stapel der Aufgabe `sim` + ca. 3 KB Kurve | wird beim Beenden zurückgegeben |
 | Rechenzeit | ein kurzer Rechenschritt je Sekunde | nur solange sie läuft |
 
-Eine eigene Firmware ohne Simulation würde nur ca. 8 KB Programmspeicher sparen und im Normalbetrieb keinen
-Arbeitsspeicher. Das lohnt den Aufwand (zweite Firmware, zweite Prüfung) nicht – die Simulation bleibt drin.
+Eine zweite Firmware ohne Simulation würde nur diese 8 KB sparen. Das lohnt nicht, es bleibt bei einer Firmware.
 
 ## Technik
 
 | Teil | Datei |
 |---|---|
-| Rechenmodell (am PC getestet) | `lib/pvcore/src/simulator.h/.cpp`, Tests `simulator_*` und `lcd_shows_simulation_clearly` |
+| Rechenmodell (am PC getestet) | `lib/pvcore/src/simulator.h/.cpp`, Tests `simulator_energy_balance_and_limits` und `lcd_shows_simulation_clearly` |
 | Quelle in der Firmware (ersetzt EcoFlow und Shelly) | `src/sim_source.cpp` (`simStart`, `simStop`) |
 | Zustand (nur Arbeitsspeicher) | `SimState` in `src/app_state.h` |
 | Tageswerte/Kurve getrennt | `src/main.cpp` (`simEnergy`, `simRec`) |
 | Webadresse | `POST /api/sim` `{on, scenario, speed, startMin, autoOffMin}`; Zustand in `/api/status` → `sim` |
 
-Die Simulation läuft ab 0.9.9 in ihrer **eigenen Aufgabe `sim`** (4 KB Stapel, nur solange sie läuft). Bis 0.9.8 lief sie in
-der EcoFlow-Aufgabe; hing diese gerade in einem Verbindungsaufbau (bis ca. 40 s) oder war der abgesicherte Modus an,
-startete die Simulation nicht oder erst spät. Jetzt geht sie immer. Solange sie läuft, ruhen die echten Quellen, und
+Die Simulation läuft in ihrer **eigenen Aufgabe `sim`** (4 KB Stapel, nur solange sie läuft). Deshalb geht sie immer, auch wenn
+EcoFlow gerade in einem Verbindungsaufbau hängt oder der abgesicherte Modus an ist. Solange sie läuft, ruhen die echten Quellen, und
 was eine echte Quelle noch zu Ende bringt, wird verworfen (`efSetState`/`efApplyUpdates` mit `fromSim`, `setShelly`).
 Sie schreibt in denselben Datenspeicher wie echte Quellen. Berechnung, Anzeige, LED und Webinterface merken davon nichts – darum testet die Simulation die
 echten Wege.

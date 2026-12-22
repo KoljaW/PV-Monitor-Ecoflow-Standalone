@@ -3,7 +3,7 @@
 
 Regel (docs/Datenhaltung.md, CLAUDE.md): ab 90 % Warnung, ab 95 % Fehler.
 Ohne Reserve kann ein späteres Update nicht mehr eingespielt werden.
-Aufruf: python tools/check_size.py [Umgebung ...]   (Standard: alle gebauten)
+Aufruf nach dem Bauen: python tools/check_size.py
 """
 import csv
 import os
@@ -24,17 +24,11 @@ def app_size():
 
 def main():
     limit = app_size()
-    build = os.path.join(ROOT, ".pio", "build")
-    envs = sys.argv[1:] or sorted(d for d in os.listdir(build) if os.path.isfile(os.path.join(build, d, "firmware.bin")))
-    worst = 0
-    for env in envs:
-        p = os.path.join(build, env, "firmware.bin")
-        n = os.path.getsize(p)
-        r = n / limit
-        tag = "FEHLER" if r >= FAIL else "WARNUNG" if r >= WARN else "ok"
-        print(f"{env:22s} {n/1024:8.1f} KB von {limit/1024:.0f} KB = {r*100:5.1f} %  {tag}")
-        worst = max(worst, r)
-    if worst >= FAIL:
+    n = os.path.getsize(os.path.join(ROOT, ".pio", "build", "esp32c3", "firmware.bin"))
+    r = n / limit
+    tag = "FEHLER" if r >= FAIL else "WARNUNG" if r >= WARN else "ok"
+    print(f"Firmware {n/1024:.1f} KB von {limit/1024:.0f} KB = {r*100:.1f} %  {tag}")
+    if r >= FAIL:
         sys.exit("Firmware zu groß für den Firmware-Platz (Grenze 95 %)")
 
 

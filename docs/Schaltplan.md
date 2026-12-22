@@ -1,14 +1,12 @@
 # Schaltplan
 
-> Stand: geschrieben, **noch nicht aufgebaut und nicht gemessen**. Bitte beim ersten
-> Aufbau die mit ⚠ markierten Punkte mit dem Multimeter prüfen.
+> So ist das Gerät aufgebaut und in Betrieb. Bei einem Nachbau die mit ⚠ markierten Punkte mit dem Multimeter prüfen.
 
 ## Schaltplan als Zeichnung
 
 ![Schaltplan](Schaltplan.svg)
 
-Zum Ausdrucken: [Schaltplan.pdf](Schaltplan.pdf) (eine Seite, quer) · Bild: [Schaltplan.png](Schaltplan.png).
-Erzeugt mit `python tools/schaltplan/make_schaltplan.py` (danach PNG/PDF neu erzeugen, siehe Skript-Kopf).
+Zum Ausdrucken: [Schaltplan.pdf](Schaltplan.pdf) (eine Seite, quer).
 
 Die Textfassung unten enthält dieselben Verbindungen.
 

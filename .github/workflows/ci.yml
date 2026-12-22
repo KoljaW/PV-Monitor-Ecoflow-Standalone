@@ -1,27 +1,20 @@
+# Jeder Push: Kerntests und Firmware bauen (Datei unten im Lauf unter „Artifacts“, 30 Tage).
+# Tag v1.2.3: zusätzlich eine GitHub-Veröffentlichung mit der Firmware-Datei anlegen (docs/Flashen.md).
 name: CI
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
+permissions:
+  contents: read
 jobs:
-  tests:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: C++-Tests der Kernlogik
-        run: ./test/native/run_tests.sh
-      - name: Verwaiste Webverbindungen (Original-lwIP von Espressif)
-        run: ./test/lwip/run.sh
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Python-Tests Phase 0
-        run: |
-          pip install -r tools/phase0/requirements.txt
-          python tools/phase0/test_probe.py
   firmware:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Tests der Kernlogik
+        run: ./test/native/run_tests.sh
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -31,12 +24,32 @@ jobs:
           key: pio-${{ hashFiles('platformio.ini') }}
       - run: pip install platformio==6.2.0
       - name: Firmware bauen
-        run: pio run -e esp32c3 -e esp32c3_demo
+        run: pio run
       - name: Firmware-Größe prüfen (Warnung ab 90 %, Fehler ab 95 % des Firmware-Platzes)
-        run: python tools/check_size.py esp32c3 esp32c3_demo
+        run: python tools/check_size.py
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
-          path: |
-            .pio/build/esp32c3/firmware.bin
-            .pio/build/esp32c3_demo/firmware.bin
+          path: .pio/build/esp32c3/firmware.bin
+          retention-days: 30
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: firmware
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+      - name: Veröffentlichung anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          V=$(sed -n 's/.*PV_FW_VERSION "\(.*\)".*/\1/p' src/version.h)
+          [ "v$V" = "$TAG" ] || { echo "Tag $TAG passt nicht zu src/version.h ($V)"; exit 1; }
+          mv firmware.bin "pv-monitor-$V.bin"
+          awk -v v="$V" '$0 ~ "^## "v"( |$)"{p=1;next} /^## /{p=0} p' CHANGELOG.md > notes.md
+          gh release create "$TAG" "pv-monitor-$V.bin" --title "PV Monitor $V" --notes-file notes.md

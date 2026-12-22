@@ -1,6 +1,6 @@
 # Shelly-Anbindung
 
-Stand: 0.9.7 (Dezember 2026). Der Shelly ist **optional**. Er liefert den Netzwert (Bezug/Einspeisung am
+Der Shelly ist **optional**. Er liefert den Netzwert (Bezug/Einspeisung am
 Hausanschluss) direkt im Heimnetz, schneller als die EcoFlow-Cloud. Das Gerät **liest nur** (HTTP GET). Am Shelly wird
 nie etwas eingestellt, geschaltet oder geändert.
 
@@ -50,7 +50,7 @@ der 1. Generation schließt MQTT außerdem die Shelly-Cloud aus. Beides widerspr
 am Fremdgerät ändern“ – und am Einsatzort hängt der Shelly an EcoFlow. Darum bleibt es beim Abfragen per HTTP, aber
 schonend und mit harten Zeitlimits.
 
-**Und CoIoT nur mithören (ohne etwas am Shelly einzustellen)?** Geprüft (0.9.17), bewusst nicht umgesetzt: Gesendet
+**Und CoIoT nur mithören (ohne etwas am Shelly einzustellen)?** Geprüft, bewusst nicht umgesetzt: Gesendet
 wird dabei per UDP-Multicast; der kommt im WLAN je nach Router unzuverlässig an (Multicast wird oft gedrosselt oder
 verworfen), und ob und wie oft der Shelly ohne eingetragenes Ziel sendet, hängt von seinen Einstellungen ab – das
 dürfen wir nicht ändern. Dazu käme ein zweiter Empfangsweg (CoAP-Parser) bei schon knappem Firmware-Platz. Die
@@ -62,7 +62,8 @@ etwas schnellere Reaktion bei Laständerungen – für eine Anzeige ohne Steueru
 Der Webserver der 1. Generation ist schwach; unter Last bricht er Antworten auch mal ab. Was das Gerät dagegen tut:
 
 1. **Höchstens alle 2 s** (Gen1) bzw. 1 s (Gen2+), Standard 3 s. Jede Anfrage mit „Connection: close“.
-2. **Eine Wiederholung** nach 0,3 s, wenn die Verbindung abbricht (Diagnose zeigt „Wiederholungen“).
+2. **Eine Wiederholung** nach 0,3 s, wenn die Verbindung abbricht (Diagnose zeigt „Wiederholungen“). Erst nach 3 Fehlschlägen
+   in Folge oder 20 s ohne Wert erscheint E05.
 3. **Adresse einmal auflösen** und merken – kein DNS/mDNS bei jeder Abfrage. Nach 5 Fehlschlägen neu auflösen, nach
    10 Fehlschlägen Generation und Messart neu erkennen.
 4. **Steigende Pausen** nach 3 Fehlschlägen (3 s bis 60 s, mit Zufall), danach sofort wieder normal.

@@ -1,9 +1,9 @@
 # PV Monitor – EcoFlow Stream Ultra auf einem 4×20-LCD
 
 Kleines, eigenständiges Anzeigegerät (ESP32-C3 + 2004-LCD) für eine **EcoFlow Stream Ultra** – ohne
-Smart-Home-Zentrale, ohne eigenen Server. Einstecken und ablesen; optional Dashboard im Browser
-(`http://pvmonitor.local`). Daten kommen **über die EcoFlow-Cloud** (kein Bluetooth) und optional
-lokal von einem **Shelly 3EM** am Hausanschluss. Das Gerät **liest nur** – es schaltet und verstellt nichts.
+Smart-Home-Zentrale, ohne eigenen Server. Einstecken und ablesen; mehr Werte und Verläufe im Browser
+(`http://pvmonitor.local`). Die Daten kommen **über die EcoFlow-Cloud** (kein Bluetooth) und optional
+lokal von einem **Shelly-Energiemesser** am Hausanschluss. Das Gerät **liest nur** – es schaltet und verstellt nichts.
 
 ```
 Sonne:         642 W
@@ -12,82 +12,65 @@ Akku:   87 %    lädt
 Netzbezug:       0 W
 ```
 
-## Stand
+## Was es kann
 
-| Teil | Stand |
-|---|---|
-| Kernlogik (Protobuf-Decoder, Berechnung, Anzeige, Helligkeit, Taster, Überwachung) | geschrieben, **75 PC-Tests grün**, davon 4 mit echten Mitschnitten (Haupt- und Nebengerät) (mit Address-/UB-Sanitizer, Fuzzing) |
-| Firmware ESP32-C3 | **kompiliert** (`esp32c3`, `esp32c3_demo`, `esp32c3_absturztest`), **noch nicht auf Hardware getestet** |
-| Webinterface | im Browser gegen eine Attrappe geprüft, noch nicht am Gerät |
-| EcoFlow-Protokoll | aus HA-Integrationen + ioBroker; **EcoFlow-Login und Dekodierung am echten Gerät bestätigt** (Mitschnitte 2× Stream Ultra, Haupt- und Nebengerät, ohne PV); Vorzeichen unter Last noch offen |
+- **Display:** Hauptwerte, Tageswerte, große Ziffern, Tipp bei viel Sonne; Seiten und Reihenfolge frei wählbar.
+  Helligkeit nach Raumlicht, nachts aus. Beleuchteter Taster als Status-Anzeige.
+- **Webinterface** (fürs Handy gebaut): Übersicht mit Live-Bild des Displays, Verlauf über Tage, Monate und Jahre mit
+  CSV-Export, Einstellungen, Diagnose, Update, Sicherung. Einfach für Laien, mit Schalter für Experten.
+- **Selbstständig:** verbindet sich nach Störungen von selbst neu, erklärt Fehler in Alltagssprache, zwei
+  Firmware-Plätze mit Rückfall, auf 10 Jahre Dauerbetrieb ausgelegt.
+- **Datenschutz:** Zugangsdaten nur verschlüsselt im Gerät, nie in Protokollen oder Sicherungen. TLS mit Prüfung. Keine
+  Portfreigabe.
 
-Details und Abweichungen vom Lastenheft: [docs/Umsetzung_und_Abweichungen.md](docs/Umsetzung_und_Abweichungen.md)
+**EcoFlow-Zugang:** Standard ist der Login wie in der EcoFlow-App (sofort nutzbar, inoffiziell). Optional geht die
+offizielle Open API mit Schlüssel aus dem EcoFlow-Entwicklerportal.
 
-## Schritt-für-Schritt-Anleitungen (hier anfangen)
+**Stand der Erprobung:** Hardware, EcoFlow- und Shelly-Anbindung laufen auf dem echten Gerät. Was noch nicht am Gerät
+bestätigt ist (vor allem Werte mit angeschlossenen PV-Modulen), steht offen in
+[Lastenheft, Abschnitt 12](docs/Lastenheft.md#12-abnahme).
 
-Für jede Phase gibt es eine ausführliche Anleitung mit allen Klicks, erwarteten Ausgaben und Lösungen:
-**[docs/anleitung/README.md](docs/anleitung/README.md)** – Vorbereitung am PC, Phase 0 bis 6, Protokollvorlage.
+## Firmware
 
-## Wichtigste Entscheidung: zwei EcoFlow-Zugänge, beide über die Cloud (kein Bluetooth)
-
-1. **EcoFlow-Login (Standard):** E-Mail/Passwort wie in der EcoFlow-App → MQTT über TLS → Protobuf.
-   Sofort nutzbar, kein Antrag nötig. Inoffiziell (wie die App selbst), kann sich bei EcoFlow ändern.
-2. **Offizielle Open API (optional):** Access-/Secret-Key aus dem EcoFlow-Entwicklerportal. Kein Kontopasswort
-   auf dem Gerät, offizielle Schnittstelle, JSON über HTTPS, Freischaltung dauert einige Tage.
-
-Bluetooth (BLE) wird bewusst **nicht** unterstützt.
-
-Beide stecken hinter derselben austauschbaren Schnittstelle (`src/ecoflow_source.h`), dazu eine **Simulation** zum Ausprobieren ohne echte Anlage ([docs/Simulation.md](docs/Simulation.md)).
-
-## Schnellstart
+Es gibt **eine** Firmware. Fertige Datei: unter **Releases**, für den neuesten Stand im jüngsten grünen Lauf unter
+**Actions** (Artifacts → `firmware`). Einspielen: Webinterface → Diagnose → Update.
+Selbst bauen (PlatformIO):
 
 ```bash
-./test/native/run_tests.sh                 # Tests am PC
-./test/lwip/run.sh                         # Webverbindungen gegen das Original-lwIP (lädt es beim ersten Mal)
-pio run -e esp32c3_demo -t upload          # Hardware mit Simulation testen (Phase 1)
-pio run -e esp32c3 -t upload               # normale Firmware
+pio run                        # Ergebnis: .pio/build/esp32c3/firmware.bin
+./test/native/run_tests.sh     # Tests der Kernlogik am PC
 ```
 
-Phase 0 (EcoFlow am PC prüfen):
-
-```bash
-pip install -r tools/phase0/requirements.txt
-python tools/phase0/ecoflow_probe.py openapi --sn BK11Z... --shelly 192.168.178.50
-python tools/phase0/ecoflow_probe.py app --sn BK11Z... --email ich@example.org --capture tools/phase0/captures
-```
+Erstes Aufspielen per USB und alles Weitere: [docs/Flashen.md](docs/Flashen.md).
 
 ## Dokumentation
 
-| Dokument | Inhalt |
-|---|---|
-| [docs/anleitung/](docs/anleitung/README.md) | **Schritt-für-Schritt-Anleitungen je Phase** und Protokollvorlage |
-| [docs/Lastenheft.md](docs/Lastenheft.md) | Anforderungen (fortgeschrieben) |
-| [docs/Schaltplan.md](docs/Schaltplan.md) | Verdrahtung, Pegelwandler, Dimmschaltung |
-| [docs/Stueckliste.md](docs/Stueckliste.md) | Bauteile |
-| [docs/Flashen.md](docs/Flashen.md) | Bauen, Flashen, Update, Tests |
-| [docs/Installation.md](docs/Installation.md) | Einrichtung beim Nutzer, Shelly-Prüfung, Vorzeichen |
-| [docs/Kurzanleitung.html](docs/Kurzanleitung.html) | eine Seite in großer Schrift für die Nutzer (ausdrucken) |
-| [docs/Wartungsanleitung.md](docs/Wartungsanleitung.md) | Fehlercodes E01–E14, Fernhilfe, Selbstheilung |
-| [docs/Protokoll.md](docs/Protokoll.md) | EcoFlow-/Shelly-Protokoll, Quellen, Herleitung der Vorzeichen |
-| [docs/Shelly.md](docs/Shelly.md) | Shelly-Anbindung: Geräte, Werte, Robustheit, Zusammenspiel mit EcoFlow |
-| [docs/Architektur.md](docs/Architektur.md) | Aufbau der Software |
-| [docs/Datenhaltung.md](docs/Datenhaltung.md) | Speicheraufteilung, Datenarchiv, Flash-Lebensdauer (> 10 Jahre) |
-| [docs/Sicherheit.md](docs/Sicherheit.md) | Sicherheit, Datenschutz, Restrisiken, Prüfliste |
-| [docs/Hardware_Rev2_Ideen.md](docs/Hardware_Rev2_Ideen.md) | nur Information: bessere Lichtsensoren u. a. für einen späteren Neubau |
-| [CLAUDE.md](CLAUDE.md) | verbindliche Projektregeln für die Weiterentwicklung |
+| Für wen | Dokument | Inhalt |
+|---|---|---|
+| Nutzer | [Kurzanleitung.html](docs/Kurzanleitung.html) | eine Seite in großer Schrift zum Ausdrucken |
+| Einrichter | [Installation.md](docs/Installation.md) | Einrichtung, Prüfung vor Ort, Übergabe |
+| | [Wartungsanleitung.md](docs/Wartungsanleitung.md) | Fehlercodes E01–E14, Fernhilfe, Selbstheilung |
+| | [Flashen.md](docs/Flashen.md) | Update, Aufspielen per USB, neue Version veröffentlichen |
+| Nachbau | [Schaltplan.md](docs/Schaltplan.md), [Stueckliste.md](docs/Stueckliste.md) | Verdrahtung und Bauteile |
+| Entwicklung | [Lastenheft.md](docs/Lastenheft.md) | Anforderungen mit Stand |
+| | [Architektur.md](docs/Architektur.md) | Aufbau der Software, wichtige Entscheidungen |
+| | [Protokoll.md](docs/Protokoll.md), [Shelly.md](docs/Shelly.md) | EcoFlow- und Shelly-Schnittstelle |
+| | [Datenhaltung.md](docs/Datenhaltung.md) | Speicheraufteilung, Archiv, Flash-Lebensdauer |
+| | [Sicherheit.md](docs/Sicherheit.md) | Schutz, Datenschutz, Restrisiken, Prüfliste |
+| | [Simulation.md](docs/Simulation.md) | Ausprobieren ohne echte Anlage |
+| | [Hardware_Rev2_Ideen.md](docs/Hardware_Rev2_Ideen.md) | Ideen für einen späteren Neubau |
+| | [CHANGELOG.md](CHANGELOG.md), [CLAUDE.md](CLAUDE.md) | Änderungsverlauf, Projektregeln |
 
 ## Aufbau
 
 ```
 lib/pvcore/        plattformunabhängige Logik (am PC getestet)
-src/               ESP32-spezifisch: Aufgaben, WLAN, Web, EcoFlow, Shelly, LCD, Speicher
-web/index.html     Webinterface (wird beim Build gzip-komprimiert eingebettet)
-test/native/       PC-Tests
-test/lwip/         Versuch: abgebrochene Webverbindungen mit dem Netzwerkcode von Espressif
-tools/phase0/      Python-Skript für Phase 0
-tools/dauerlauf_monitor.py   Aufzeichnung für den 30-Tage-Dauerlauf (Phase 5)
-tools/fixtures/    Erzeugung der Testnachricht
+src/               ESP32: Aufgaben, WLAN, Web, EcoFlow, Shelly, LCD, Speicher
+web/index.html     Webinterface (wird beim Bauen komprimiert eingebettet)
+test/native/       Tests der Kernlogik, mit echten anonymisierten Mitschnitten
+tools/             Webseite einbetten, Firmware-Größe prüfen
 docs/              Dokumentation
 ```
 
-Lizenz: MIT (siehe `LICENSE`), fremde Quellen siehe `NOTICE.md`.
+Lizenz: MIT (siehe [LICENSE](LICENSE)), fremde Quellen siehe [NOTICE.md](NOTICE.md). EcoFlow und Shelly sind Marken ihrer
+Inhaber; das Projekt steht in keiner Verbindung zu ihnen.

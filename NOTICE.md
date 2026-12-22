@@ -21,6 +21,6 @@ Feldnummern, Feldnamen und Abläufe des EcoFlow-Zugangs wurden aus folgenden Pro
 
 Die Testnachricht `test/native/fixtures/stream_fixture.h` enthält Zahlenwerte aus
 `ioBroker.ecoflow-mqtt/test/data2/stream_ultra.json` (MIT, Copyright (c) 2023-2026 foxthefox),
-neu in Protobuf verpackt durch `tools/fixtures/make_stream_fixture.py`.
+neu in Protobuf verpackt. `real_bk11.h` enthält eigene, anonymisierte Mitschnitte.
 
 EcoFlow, Stream und Shelly sind Marken ihrer jeweiligen Inhaber. Dieses Projekt steht in keiner Verbindung zu ihnen.
