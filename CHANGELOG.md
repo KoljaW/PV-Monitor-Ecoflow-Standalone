@@ -2,6 +2,19 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 0.9.25 – 23.12.2026
+
+- Startbild für 10 Sekunden: Name, Version, „by KoljaW“ und ein Ladebalken (eine Sonne lädt einen Akku). Ein Tastendruck
+  überspringt es.
+- Großansichten zeigen genau einen Wert, nie Watt und kWh gemischt. Neu: „Akku als Bild“, „Akku geladen heute“, „Akku
+  geliefert heute“. „Großanzeige im Wechsel“ entfällt; die gewählten Werte werden beim Update zu einzelnen Seiten.
+- Taster zweimal kurz drücken: Info-Seite für 30 Sekunden (einstellbar: Tageswerte, Startseite oder nichts).
+- QR-Zettel zum Ausdrucken: Handy verbindet sich ohne Tippen mit dem Einrichtungs-Hotspot. Dafür bleibt das
+  Hotspot-Passwort jetzt fest (je Gerät zufällig).
+- Verlauf gezielt löschen: einen Tag oder einen Zeitraum, Monats- und Jahressummen werden neu berechnet.
+- Nach einem Neustart in der Nacht bleibt das Display dunkel.
+- Energiefluss-Grafik ohne das Wort „Speicher“.
+
 ## 0.9.24 – 22.12.2026
 
 - Werkseinstellungen löschen jetzt auch den gesamten Verlauf und die Fernhilfe-Aufzeichnung. Bisher blieben sie im Gerät.

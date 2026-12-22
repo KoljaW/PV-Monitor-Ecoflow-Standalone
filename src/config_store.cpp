@@ -19,6 +19,7 @@ namespace {
 constexpr const char* kNsCfg = "pvcfg";
 constexpr const char* kNsKey = "pvkey";
 constexpr const char* kNsData = "pvdata";
+constexpr const char* kNsHotspot = "pvap";  // bleibt bei Werkseinstellungen erhalten (QR-Zettel)
 uint8_t g_key[32];
 bool g_keyOk = false;
 pv::WriteBudget g_budget(30, 200);  // automatische NVS-Schreibvorgänge: normal ca. 4 pro Stunde, ~100 pro Tag
@@ -234,6 +235,27 @@ bool loadHistory(pv::DayHistory& h) {
   p.end();
   if (!ok) h = pv::DayHistory();
   return ok;
+}
+
+void clearToday() {
+  Preferences p;
+  p.begin(kNsData, false);
+  p.remove("today");
+  p.end();
+}
+
+void hotspotPassword(char out[9]) {
+  Preferences p;
+  p.begin(kNsHotspot, false);
+  bool ok = p.isKey("pw") && p.getString("pw", out, 9) == 9 && strlen(out) == 8;
+  if (!ok) {
+    // gut lesbare Zeichen (keine 0/O/1/l/I)
+    static const char chars[] = "abcdefghjkmnpqrstuvwxyz23456789";
+    for (int i = 0; i < 8; ++i) out[i] = chars[esp_random() % (sizeof chars - 1)];
+    out[8] = 0;
+    p.putString("pw", out);
+  }
+  p.end();
 }
 
 void clearEnergy() {

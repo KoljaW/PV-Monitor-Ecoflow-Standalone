@@ -115,6 +115,9 @@ static void validateFirmware() {
 // Fehlstartzähler im RTC-Speicher (übersteht Abstürze/Watchdog, nicht Stromausfall)
 RTC_NOINIT_ATTR static uint32_t rtcMagic;
 RTC_NOINIT_ATTR static uint32_t rtcBootFails;
+RTC_NOINIT_ATTR static uint32_t rtcDark;        // kDarkMagic: Display war vor dem Neustart aus (Nacht)
+constexpr uint32_t kDarkMagic = 0x4441524B;     // "DARK"
+static bool g_startDark = false;
 RTC_NOINIT_ATTR static uint32_t rtcPlanned;     // kPlannedMagic: der letzte Neustart war der tägliche
 constexpr uint32_t kPlannedMagic = 0x504C4E44;  // "PLND"
 RTC_NOINIT_ATTR static uint32_t rtcSafeRounds;  // wie oft der abgesicherte Modus schon kam (für die Wartezeit)
@@ -399,10 +402,21 @@ static void logTask(void*) {
 
     // --- Daten löschen (Webinterface): Archivdateien entfernen, laufende Kurve neu beginnen
     uint8_t del;
+    uint32_t delFrom, delTo;
     {
       StateLock l;
-      del = g.reqDataDelete & (kDelCurves | kDelDays);
-      g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete & ~(kDelCurves | kDelDays));
+      del = g.reqDataDelete & (kDelCurves | kDelDays | kDelRange);
+      g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete & ~(kDelCurves | kDelDays | kDelRange));
+      delFrom = g.delFrom;
+      delTo = g.delTo;
+    }
+    if (del & kDelRange) {
+      dlog::wipeRange(delFrom, delTo);
+      if (rec.date() >= delFrom && rec.date() <= delTo && rec.date()) {  // heute: laufende Kurve neu beginnen
+        rec.begin(rec.date());
+        flushed = -1;
+        if (!wasSim) publishCurve(rec, false);
+      }
     }
     if (del & kDelCurves) {
       dlog::wipeCurves();
@@ -492,6 +506,17 @@ static void logTask(void*) {
   }
 }
 
+// Display-Spiegel fürs Webinterface
+static void mirrorLcd(const pv::LcdScreen& screen, pv::PageId page, pv::LcdRom rom) {
+  StateLock l;
+  for (int r = 0; r < pv::kRows; ++r)
+    for (int x = 0; x < pv::kCols; ++x) g.lcdCells[r][x] = screen.code(r, x);
+  g.lcdGlyphCount = static_cast<uint8_t>(screen.glyphCount());
+  for (int i = 0; i < screen.glyphCount(); ++i) memcpy(g.lcdGlyphs[i], screen.glyphPattern(i), 8);
+  g.lcdRom = static_cast<uint8_t>(rom);
+  g.lcdPage = static_cast<uint8_t>(page);
+}
+
 static void uiTask(void*) {
   esp_task_wdt_add(nullptr);
   pv::Button button;
@@ -504,7 +529,6 @@ static void uiTask(void*) {
   pv::SurplusTip tip;
   pv::PageRotator rotator;
   pv::StatusLed statusLed;
-  pv::BigCycler bigCycler;
   pv::BrightnessOut lastBo;  // für die LED, die öfter als die Helligkeit aktualisiert wird
   pv::LcdScreen screen;
   pv::DayTotals restored;
@@ -520,6 +544,16 @@ static void uiTask(void*) {
   uint8_t lastCount = 0;  // 0 = noch nie eingestellt
   uint16_t lastRot = 0;
   bool displayWasOn = true;
+  // Startbild: läuft neben dem normalen Start her (WLAN, EcoFlow und Shelly verbinden sich derweil)
+  constexpr uint32_t kBootShowMs = 10000;
+  const uint64_t bootFrom = nowMs();
+  bool booting = !g_startDark && !g.safeMode;
+  uint64_t lastBootDraw = 0;
+  if (g_startDark) bright.startDark();
+  else if (booting) wakeUntil = bootFrom + kBootShowMs;  // auch im dunklen Raum sichtbar
+  bool darkAtPress = false;
+  uint64_t overlayUntil = 0;  // Doppelklick: diese Seite eine Zeit lang zeigen
+  pv::PageId overlay = pv::PageId::Info;
 
   for (;;) {
     esp_task_wdt_reset();
@@ -542,18 +576,33 @@ static void uiTask(void*) {
     rotator.setTiming(cfg.pageTiming);  // Zeiten können sich jederzeit ändern
 
     // --- Taster
+    button.setDoubleMs(cfg.buttonDouble ? 350 : 0);
     pv::ButtonEvent ev = button.update(buttonRaw(now), now);
-    bool displayOn;
-    {
+    if (button.justPressed()) {
+      // Sofort hell, nicht erst nach dem Zeitfenster für den Doppelklick
       StateLock l;
-      displayOn = g.displayOn && g.pwmPct > 0;
+      darkAtPress = !(g.displayOn && g.pwmPct > 0);
+      wakeUntil = now + cfg.bright.wakeS * 1000UL;
     }
     switch (ev) {
       case pv::ButtonEvent::Short:
-        // dunkel/aus: nur aufwecken; hell: nächste Seite
-        if (displayOn) rotator.next(g.tipActive);
-        wakeUntil = now + cfg.bright.wakeS * 1000UL;
+        // Startbild oder Doppelklick-Seite: beenden; dunkel/aus: nur aufwecken; hell: nächste Seite
+        if (booting) booting = false;
+        else if (now < overlayUntil) overlayUntil = 0;
+        else if (!darkAtPress) rotator.next(g.tipActive);
         setupShowUntil = 0;
+        break;
+      case pv::ButtonEvent::Double:
+        booting = false;
+        setupShowUntil = 0;
+        if (cfg.buttonDouble == 3) {
+          overlayUntil = 0;
+          rotator.home();
+        } else {
+          overlay = cfg.buttonDouble == 2 ? pv::PageId::Today : pv::PageId::Info;
+          overlayUntil = now + 30000;
+          if (wakeUntil < overlayUntil) wakeUntil = overlayUntil;
+        }
         break;
       case pv::ButtonEvent::HoldStarted:
         holding = true;
@@ -573,6 +622,17 @@ static void uiTask(void*) {
       default: break;
     }
     if (holding && !button.holding()) holding = false;
+    if (holding || factoryPending) booting = false;
+
+    // --- Startbild: 10 s, Balken alle 100 ms (nur geänderte Zeichen gehen zum LCD)
+    if (booting && now - lastBootDraw >= 100) {
+      lastBootDraw = now;
+      float p = static_cast<float>(now - bootFrom) / (kBootShowMs - 500);  // die letzte halbe Sekunde steht er voll
+      pv::renderBoot(PV_FW_VERSION, p, screen);
+      if (lcd.present()) lcd.show(screen);
+      mirrorLcd(screen, pv::PageId::Boot, cfg.lcdRom);
+      if (now - bootFrom >= kBootShowMs) booting = false;
+    }
 
     // --- Blättern aus dem Webinterface (Pfeile am Display-Spiegel)
     int8_t webCmd = g.webPageCmd;
@@ -610,6 +670,7 @@ static void uiTask(void*) {
       if (bo.displayOn != displayWasOn) {
         lcd.displayOn(bo.displayOn);
         displayWasOn = bo.displayOn;
+        rtcDark = bo.displayOn ? 0 : kDarkMagic;
       }
       lastBo = bo;
       StateLock l;
@@ -657,7 +718,8 @@ static void uiTask(void*) {
       float dt = (now - lastCompute) / 1000.0f;
       lastCompute = now;
       pv::UiContext ctx;
-      bool apActive, setupMode, safe, staConnected, sim, delRecent;
+      bool apActive, setupMode, safe, staConnected, sim, delRecent, delRecentRange;
+      uint32_t delFrom, delTo;
       float simMin;
       bool simTimeout;
       {
@@ -669,7 +731,10 @@ static void uiTask(void*) {
         StateLock l;
         sim = g.sim.active;
         delRecent = g.reqDataDelete & kDelRecent;
-        g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete & ~kDelRecent);
+        delRecentRange = g.reqDataDelete & kDelRecentRange;
+        delFrom = g.delFrom;
+        delTo = g.delTo;
+        g.reqDataDelete = static_cast<uint8_t>(g.reqDataDelete & ~(kDelRecent | kDelRecentRange));
       }
       // Flash-Zugriffe außerhalb der Sperre
       if (sim && !wasSim) {
@@ -686,6 +751,15 @@ static void uiTask(void*) {
         StateLock l;
         g.history = pv::DayHistory();
         LOGI("energy", "Daten löschen: heutige Tageswerte und 31-Tage-Liste gelöscht");
+      }
+      if (delRecentRange) {  // Zeitraum löschen: dieselben Tage aus der 31-Tage-Liste, ggf. auch heute
+        if (energy.today().date >= delFrom && energy.today().date <= delTo) {
+          energy = pv::EnergyCounter();
+          energy.markGap();
+          store::clearToday();
+        }
+        StateLock l;
+        if (g.history.removeRange(delFrom, delTo)) store::saveHistory(g.history);
       }
       {
         StateLock l;
@@ -747,13 +821,12 @@ static void uiTask(void*) {
         ctx.year = tmv.tm_year + 1900;
       }
       ctx.showBattPower = cfg.showBattPower;
-      ctx.bigField = bigCycler.tick(dt, cfg.bigMask, cfg.bigCycleS, cfg.bigSkipIdle, ctx);
       {
         // einzelne Großwerte ohne Aussage (z. B. Sonne nachts) beim Blättern überspringen
         uint32_t idle = 0;
         if (cfg.bigSkipIdle)
           for (int f = 0; f < pv::kBigFields; ++f)
-            if (!pv::bigFieldUseful(static_cast<pv::BigField>(f), ctx, true)) idle |= 1u << (pv::kSlotBig0 + f);
+            if (!pv::bigFieldUseful(static_cast<pv::BigField>(f), ctx)) idle |= 1u << (pv::kSlotBig0 + f);
         rotator.setIdle(idle);
       }
       ctx.shellyConfigured = cfg.shellyEnabled;
@@ -765,29 +838,26 @@ static void uiTask(void*) {
       pv::PageId page = rotator.tick(dt, ctx.tipActive, msg);
       if (page == pv::PageId::Big && pv::slotBig(rotator.current()) >= 0)
         ctx.bigField = static_cast<pv::BigField>(pv::slotBig(rotator.current()));  // Seite mit genau einem Großwert
+      if (now < overlayUntil) page = overlay;  // Doppelklick: auch während einer Meldung (Info zeigt die Fehlercodes)
       if (safe) page = pv::PageId::SafeMode;
       else if (setupMode && (now < setupShowUntil || (!sim && (!cfg.wifiSsid[0] || apActive)) ||
                              (sim && !cfg.wifiSsid[0] && now < 60000)))
         // Simulation ohne eingerichtetes WLAN: Hotspot-Daten nur in der ersten Minute (oder nach 5 s Halten),
         // danach simulierte Werte
         page = pv::PageId::Setup;
-      else if (apActive && page != pv::PageId::Message && msg == pv::E_WIFI)
+      else if (apActive && page != pv::PageId::Message && msg == pv::E_WIFI && now >= overlayUntil)
         page = pv::PageId::Setup;  // nach Routertausch: Hotspot-Daten zeigen
       if (holding) page = pv::PageId::HoldCountdown;
       if (factoryPending) page = pv::PageId::FactoryReset;
-      pv::renderPage(page, ctx, screen);
-      {
-        // Display-Spiegel fürs Webinterface
-        StateLock l;
-        for (int r = 0; r < pv::kRows; ++r)
-          for (int x = 0; x < pv::kCols; ++x) g.lcdCells[r][x] = screen.code(r, x);
-        g.lcdGlyphCount = static_cast<uint8_t>(screen.glyphCount());
-        for (int i = 0; i < screen.glyphCount(); ++i) memcpy(g.lcdGlyphs[i], screen.glyphPattern(i), 8);
-        g.lcdRom = static_cast<uint8_t>(cfg.lcdRom);
-        g.lcdSlot = rotator.current();
-        g.lcdPos = static_cast<int8_t>(rotator.position());
-        g.lcdPage = static_cast<uint8_t>(page);
-        g.lcdBig = static_cast<uint8_t>(ctx.bigField);
+      if (!booting) {
+        pv::renderPage(page, ctx, screen);
+        {
+          StateLock l;
+          g.lcdSlot = rotator.current();
+          g.lcdPos = static_cast<int8_t>(rotator.position());
+          g.lcdBig = static_cast<uint8_t>(ctx.bigField);
+        }
+        mirrorLcd(screen, page, cfg.lcdRom);
       }
       if (!lcd.present()) {
         // Kein LCD gefunden: alle 10 s erneut suchen (z. B. erst später angesteckt), selten melden
@@ -801,7 +871,7 @@ static void uiTask(void*) {
             LOGW("lcd", "Kein LCD gefunden (SDA GPIO6 / SCL GPIO7, Pegelwandler, 5 V am LCD prüfen)");
           }
         }
-      } else if (!lcd.show(screen)) {
+      } else if (!booting && !lcd.show(screen)) {
         static uint32_t errs = 0;
         if ((errs++ % 60) == 0) LOGW("lcd", "I2C-Fehler beim Schreiben (Verkabelung/Pegelwandler prüfen)");
       }
@@ -954,7 +1024,10 @@ void setup() {
     rtcMagic = kRtcMagic;
     rtcBootFails = 0;
     rtcSafeRounds = 0;
+    rtcDark = 0;
   }
+  // Neustart im Dunkeln (z. B. der tägliche um 3 Uhr): Display bleibt aus und leuchtet nicht minutenlang ins Zimmer
+  g_startDark = rtcDark == kDarkMagic;
   bool crashed = rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT;
   if (crashed) rtcBootFails++;
   diag::bootCheck(crashed);  // Absturzbericht aus den Spuren der Aufgaben
@@ -969,9 +1042,9 @@ void setup() {
   pinMode(pins::kButton, INPUT_PULLUP);
   pinMode(pins::kBootButton, INPUT_PULLUP);
   ledcAttach(pins::kBacklightPwm, kPwmFreq, kPwmBits);
-  backlightSet(40);
+  backlightSet(g_startDark ? 0 : 40);
   ledcAttach(pins::kStatusLed, kPwmFreq, kPwmBits);
-  statusLedSet(30);  // Lebenszeichen beim Start; die Anzeige-Aufgabe übernimmt nach ca. 1 s
+  statusLedSet(g_startDark ? 0 : 30);  // Lebenszeichen beim Start; die Anzeige-Aufgabe übernimmt nach ca. 1 s
   analogSetPinAttenuation(pins::kLdrAdc, ADC_11db);
   Wire.begin(pins::kI2cSda, pins::kI2cScl, 100000);
   Wire.setTimeOut(50);
@@ -992,9 +1065,7 @@ void setup() {
   lcd.begin(Wire, s.lcdAddr);
   {
     pv::LcdScreen sc(s.lcdRom);
-    pv::UiContext c;
-    strncpy(c.version, PV_FW_VERSION, sizeof c.version - 1);
-    pv::renderPage(pv::PageId::Boot, c, sc);
+    pv::renderBoot(PV_FW_VERSION, 0, sc);
     lcd.show(sc);
   }
 

@@ -1,5 +1,7 @@
 #include "pages.h"
 
+#include "datalog.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -183,8 +185,6 @@ void bigHalfRows(LcdScreen& s, const BigGlyphs& g, int col, const uint8_t rows[8
   }
 }
 
-const uint8_t kGlyphBarEmpty[8] = {0x1F, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1F};
-
 // Breite (Spalten, ohne Abstand nach dem letzten Zeichen) von "123", "1,2", "14:32"
 int bigWidth(const char* txt) {
   int w = 0;
@@ -222,19 +222,22 @@ int bigNumber(LcdScreen& s, const BigGlyphs& g, const char* txt, int col = 0) {
 
 const char* bigFieldName(BigField f) {
   switch (f) {
-    case BigField::Sun: return "Sonne jetzt";
-    case BigField::House: return "Haus jetzt";
-    case BigField::Grid: return "Netz (Bezug/Einspeisung)";
-    case BigField::Soc: return "Akkustand";
-    case BigField::BattPower: return "Akku-Leistung";
-    case BigField::Stream: return "Speicher ans Haus";
-    case BigField::Surplus: return "Überschuss";
+    case BigField::Sun: return "Sonne jetzt (W)";
+    case BigField::House: return "Haus jetzt (W)";
+    case BigField::Grid: return "Netz jetzt (W)";
+    case BigField::Soc: return "Akkustand (%)";
+    case BigField::BattPower: return "Akku-Leistung jetzt (W)";
+    case BigField::Stream: return "Speicher ans Haus jetzt (W)";
+    case BigField::Surplus: return "Überschuss jetzt (W)";
     case BigField::Clock: return "Uhrzeit";
     case BigField::SunToday: return "Sonne heute (kWh)";
     case BigField::HouseToday: return "Verbrauch heute (kWh)";
-    case BigField::ImportToday: return "Bezug heute (kWh)";
+    case BigField::ImportToday: return "Netzbezug heute (kWh)";
     case BigField::ExportToday: return "Einspeisung heute (kWh)";
     case BigField::Autarky: return "Autarkie heute (%)";
+    case BigField::BattIcon: return "Akku als Bild";
+    case BigField::ChargedToday: return "Akku geladen heute (kWh)";
+    case BigField::DeliveredToday: return "Akku geliefert heute (kWh)";
     default: return "?";
   }
 }
@@ -248,56 +251,26 @@ static float surplusW(const UiContext& c) {
 
 static bool todayValid(const UiContext& c) { return c.timeValid && c.today.date != 0; }
 
-bool bigFieldUseful(BigField f, const UiContext& c, bool skipIdle) {
+bool bigFieldUseful(BigField f, const UiContext& c) {
   const Model& m = c.model;
   switch (f) {
     case BigField::Clock: return c.timeValid;
     case BigField::SunToday:
     case BigField::HouseToday:
     case BigField::ImportToday:
-    case BigField::ExportToday: return todayValid(c);
+    case BigField::ExportToday:
+    case BigField::ChargedToday:
+    case BigField::DeliveredToday: return todayValid(c);
     case BigField::Autarky: return todayValid(c) && c.today.houseWh > 50;
-    default: break;
-  }
-  if (!skipIdle) return true;
-  switch (f) {
     case BigField::Sun: return m.sun.shown() && m.sun.w >= 20;  // nachts überspringen
     case BigField::Grid: return m.grid.shown();
-    case BigField::Soc: return m.soc.shown();
+    case BigField::Soc:
+    case BigField::BattIcon: return m.soc.shown();
     case BigField::BattPower: return m.battPower.shown() && m.battDir != BattDir::Idle;
     case BigField::Stream: return m.stream.shown() && std::fabs(m.stream.w) >= 20;
     case BigField::Surplus: return surplusW(c) >= 20;
     default: return true;
   }
-}
-
-BigField BigCycler::tick(float dtS, uint16_t mask, uint16_t cycleS, bool skipIdle, const UiContext& c) {
-  if (mask == 0) mask = 1;
-  t_ += dtS;
-  auto inMask = [&](int i) { return i >= 0 && i < kBigFields && ((mask >> i) & 1u); };
-  bool curOk = inMask(idx_) && bigFieldUseful(static_cast<BigField>(idx_), c, skipIdle);
-  if (!curOk || (cycleS > 0 && t_ >= cycleS)) {
-    int start = idx_ < 0 ? kBigFields - 1 : idx_;
-    int found = -1;
-    for (int k = 1; k <= kBigFields; ++k) {
-      int i = (start + k) % kBigFields;
-      if (inMask(i) && bigFieldUseful(static_cast<BigField>(i), c, skipIdle)) {
-        found = i;
-        break;
-      }
-    }
-    if (found < 0) {  // nichts "Sinnvolles": ersten gewählten Wert trotzdem zeigen
-      for (int i = 0; i < kBigFields; ++i)
-        if (inMask(i)) {
-          found = i;
-          break;
-        }
-    }
-    if (found != idx_ || !curOk) t_ = 0;
-    if (cycleS > 0 && t_ >= cycleS) t_ = 0;
-    idx_ = found;
-  }
-  return static_cast<BigField>(idx_ < 0 ? 0 : idx_);
 }
 
 namespace {
@@ -327,26 +300,59 @@ static void bigEnergy(float wh, char* num, size_t cap) {
   }
 }
 
-static const char* battWord(BattDir d) {
-  return d == BattDir::Charging ? "lädt" : d == BattDir::Discharging ? "liefert" : "ruht";
+// Akku als Bild über das ganze Display: Körper Spalte 0–17 (90 Schritte), Wand 18, Pol 19
+void renderBattIcon(const Quantity& soc, LcdScreen& s) {
+  int v = static_cast<int>(std::lround(soc.w));
+  v = v < 0 ? 0 : v > 100 ? 100 : v;
+  int px = static_cast<int>(std::lround(v * 90 / 100.0f));
+  if (px < 2) px = 2;  // linke Wand bleibt immer sichtbar
+  uint8_t top[8] = {0x1F}, bot[8] = {0, 0, 0, 0, 0, 0, 0, 0x1F};
+  int full = s.glyph(kFull), gTop = s.glyph(top), gBot = s.glyph(bot);
+  int part = px % 5, solid = px / 5;
+  int gPart[3] = {full, full, full};
+  if (part) {
+    uint8_t mask = static_cast<uint8_t>(0x1F << (5 - part) & 0x1F), m[8];
+    std::memset(m, mask, 8);
+    gPart[1] = s.glyph(m);
+    m[0] = 0x1F;
+    gPart[0] = s.glyph(m);
+    m[0] = mask;
+    m[7] = 0x1F;
+    gPart[2] = s.glyph(m);
+  }
+  for (int r = 0; r < kRows; ++r) {
+    int where = r == 0 ? 0 : r == kRows - 1 ? 2 : 1;
+    int empty = where == 0 ? gTop : where == 2 ? gBot : ' ';
+    for (int x = 0; x < 18; ++x)
+      s.putCode(r, x, static_cast<uint8_t>(x < solid ? full : x == solid && part ? gPart[where] : empty));
+    s.putCode(r, 18, static_cast<uint8_t>(full));
+    s.putCode(r, 19, static_cast<uint8_t>(where == 1 ? full : ' '));
+  }
+  if (soc.fresh == Fresh::Old) {
+    int hg = s.glyph(kGlyphHourglass);
+    if (hg >= 0) s.putCode(1, 9, static_cast<uint8_t>(hg));
+  }
 }
 
+// Großansicht: genau EIN Wert je Seite. Rechts steht nur, was die Zahl ist (bis zu drei Zeilen) und die Einheit –
+// keine zweite Zahl, nie Watt und kWh gemischt.
 void renderBig(const UiContext& c, LcdScreen& s) {
-  BigGlyphs g{s.glyph(kUpper), s.glyph(kLower), s.glyph(kFull)};
   const Model& m = c.model;
+  if (c.bigField == BigField::BattIcon && m.soc.shown()) return renderBattIcon(m.soc, s);
+  BigGlyphs g{s.glyph(kUpper), s.glyph(kLower), s.glyph(kFull)};
   char num[12] = "--";
-  const char* label = "";
-  const char* unit = "";
-  char x1[24] = "", x2[24] = "";
-  int bar = -1;  // 0..100: Balken in Zeile 3 des Infobereichs
+  const char *t0 = "", *t1 = "", *t2 = "", *unit = "";
   const Quantity* q = nullptr;
-  auto power = [&](const Quantity& qq) {
+  auto power = [&](const Quantity& qq, const char* a, const char* b) {
     q = &qq;
+    t0 = a;
+    t1 = b;
     if (qq.shown()) bigPower(qq.w, num, sizeof num, unit);
   };
-  auto energy = [&](float wh, const char* lb) {
-    label = lb;
-    std::snprintf(x1, sizeof x1, "heute");
+  auto energy = [&](float wh, const char* a, const char* b = "heute", const char* d = "") {
+    t0 = a;
+    t1 = b;
+    t2 = d;
     unit = "kWh";
     if (todayValid(c)) bigEnergy(wh, num, sizeof num);
   };
@@ -363,91 +369,50 @@ void renderBig(const UiContext& c, LcdScreen& s) {
       }
       return;
     }
-    case BigField::Sun:
-      label = "Sonne";
-      power(m.sun);
-      if (todayValid(c)) {
-        std::snprintf(x1, sizeof x1, "heute");
-        formatEnergy(c.today.sunWh, x2, sizeof x2);
-      }
+    case BigField::Sun: power(m.sun, "Sonne", "jetzt"); break;
+    case BigField::House: power(m.house, "Haus", "jetzt"); break;
+    case BigField::Grid:
+      // eine Zahl mit einer Richtung: Der Titel sagt, was gerade gilt
+      if (!m.grid.shown()) power(m.grid, "Netz", "");
+      else if (m.grid.w < -0.5f) power(m.grid, "Ein-", "speisung");
+      else power(m.grid, "Netz-", "bezug");
       break;
-    case BigField::House:
-      label = "Haus";
-      power(m.house);
-      if (todayValid(c)) {
-        std::snprintf(x1, sizeof x1, "heute");
-        formatEnergy(c.today.houseWh, x2, sizeof x2);
-      }
-      break;
-    case BigField::Grid: {
-      bool exp = m.grid.shown() && m.grid.w < -0.5f;
-      label = exp ? "Einsp." : "Bezug";
-      power(m.grid);
-      if (todayValid(c)) {
-        std::snprintf(x1, sizeof x1, "heute");
-        formatEnergy(exp ? c.today.exportWh : c.today.importWh, x2, sizeof x2);
-      }
-      break;
-    }
     case BigField::Soc:
-      label = "Akku";
+    case BigField::BattIcon:  // Bild ohne Wert: „--“ wie beim Akkustand
+      t0 = "Akku";
       q = &m.soc;
       if (m.soc.shown()) {
         int v = static_cast<int>(std::lround(m.soc.w));
-        if (v > 100) v = 100;
-        if (v < 0) v = 0;
-        std::snprintf(num, sizeof num, "%d", v);
+        std::snprintf(num, sizeof num, "%d", v < 0 ? 0 : v > 100 ? 100 : v);
         unit = "%";
-        bar = v;
-        if (m.battDir != BattDir::Idle) std::snprintf(x1, sizeof x1, "%s", battWord(m.battDir));
       }
       break;
     case BigField::BattPower:
-      label = "Akku";
-      power(m.battPower);
-      if (m.battPower.shown()) std::snprintf(x1, sizeof x1, "%s", battWord(m.battDir));
-      if (m.soc.shown()) std::snprintf(x2, sizeof x2, "%d %%", static_cast<int>(std::lround(m.soc.w)));
+      power(m.battPower, "Akku", m.battDir == BattDir::Charging ? "lädt" : m.battDir == BattDir::Discharging ? "liefert" : "ruht");
       break;
-    case BigField::Stream:
-      label = "Speicher";
-      power(m.stream);
-      std::snprintf(x1, sizeof x1, "ans Haus");
+    case BigField::Stream: power(m.stream, "Speicher", m.stream.shown() && m.stream.w < 0 ? "nimmt" : "ans Haus"); break;
+    case BigField::Surplus:
+      t0 = "Über-";
+      t1 = "schuss";
+      if (m.grid.shown() || (m.sun.shown() && m.house.shown())) bigPower(surplusW(c), num, sizeof num, unit);
       break;
-    case BigField::Surplus: {
-      label = "Übersch.";
-      bool any = m.grid.shown() || (m.sun.shown() && m.house.shown());
-      if (any) bigPower(surplusW(c), num, sizeof num, unit);
-      if (c.tipActive) {
-        std::snprintf(x1, sizeof x1, "Jetzt");
-        std::snprintf(x2, sizeof x2, "waschen!");
-      }
-      break;
-    }
     case BigField::SunToday: energy(c.today.sunWh, "Sonne"); break;
     case BigField::HouseToday: energy(c.today.houseWh, "Haus"); break;
-    case BigField::ImportToday: energy(c.today.importWh, "Bezug"); break;
-    case BigField::ExportToday: energy(c.today.exportWh, "Einsp."); break;
+    case BigField::ImportToday: energy(c.today.importWh, "Netz-", "bezug", "heute"); break;
+    case BigField::ExportToday: energy(c.today.exportWh, "Einge-", "speist", "heute"); break;
+    case BigField::ChargedToday: energy(c.today.battInWh, "In den", "Akku", "heute"); break;
+    case BigField::DeliveredToday: energy(c.today.battOutWh, "Aus", "Akku", "heute"); break;
     case BigField::Autarky:
-      label = "Autarkie";
-      std::snprintf(x1, sizeof x1, "heute");
+      t0 = "Autarkie";
+      t1 = "heute";
       unit = "%";
-      if (todayValid(c) && c.today.houseWh > 50) {
-        float a = 1.0f - c.today.importWh / c.today.houseWh;
-        int v = static_cast<int>(std::lround((a < 0 ? 0 : a > 1 ? 1 : a) * 100));
-        std::snprintf(num, sizeof num, "%d", v);
-        bar = v;
-      }
+      if (todayValid(c) && c.today.houseWh > 50) std::snprintf(num, sizeof num, "%d", autarkyPct(c.today.houseWh, c.today.importWh));
       break;
     default: break;
   }
-  if (q && !q->shown()) {
-    std::snprintf(num, sizeof num, "--");
-    unit = "";
-    x1[0] = x2[0] = 0;
-    bar = -1;
-  }
+  if (q && !q->shown()) t1 = "";  // Richtung ohne Wert wäre geraten
 
-  // Zahl rechtsbündig vor dem Infobereich (8 Spalten, bei breiten Zahlen schmaler)
+  // Zahl rechtsbündig vor dem Textfeld (8 Spalten, bei breiten Zahlen 6)
   int w = bigWidth(num);
   int infoW = kCols - w - 1;
   if (infoW > 8) infoW = 8;
@@ -457,18 +422,10 @@ void renderBig(const UiContext& c, LcdScreen& s) {
   if (numCol < 0) numCol = 0;
   bigNumber(s, g, num, numCol);
   if (infoW <= 0) return;
-  s.field(0, infoCol, infoW, label, Align::Right);
-  s.field(1, infoCol, infoW, x1, Align::Right);
-  if (bar >= 0) {
-    int full = s.glyph(kFull), empty = s.glyph(kGlyphBarEmpty);
-    int n = static_cast<int>(std::lround(bar * infoW / 100.0f));
-    if (bar > 0 && n == 0) n = 1;
-    for (int i = 0; i < infoW; ++i)
-      s.putCode(2, infoCol + i, static_cast<uint8_t>(i < n ? full : (empty >= 0 ? empty : '-')));
-  } else {
-    s.field(2, infoCol, infoW, x2, Align::Right);
-  }
-  s.field(3, infoCol, infoW, unit, Align::Right);
+  s.field(0, infoCol, infoW, t0, Align::Right);
+  s.field(1, infoCol, infoW, t1, Align::Right);
+  s.field(2, infoCol, infoW, t2, Align::Right);
+  s.field(3, infoCol, infoW, num[0] == '-' ? "" : unit, Align::Right);
   if (q && q->fresh == Fresh::Old) {
     int hg = s.glyph(kGlyphHourglass);
     if (hg >= 0) s.putCode(3, infoCol, static_cast<uint8_t>(hg));
@@ -575,6 +532,38 @@ void renderHold(const UiContext& c, LcdScreen& s) {
 
 }  // namespace
 
+void renderBoot(const char* version, float progress, LcdScreen& s) {
+  // Sonne (zwei Bilder, funkelt) lädt den Balken, rechts der Akku
+  static const uint8_t sunA[8] = {0x04, 0x15, 0x0E, 0x1F, 0x0E, 0x15, 0x04, 0x00};
+  static const uint8_t sunB[8] = {0x00, 0x0A, 0x1F, 0x0E, 0x1F, 0x0A, 0x00, 0x00};
+  static const uint8_t batt[8] = {0x0E, 0x1F, 0x11, 0x11, 0x11, 0x11, 0x1F, 0x00};
+  constexpr int kBar = 16, kBarCol = 2;
+  s.clear();
+  uint8_t code[6];  // 1..5 gefüllte Spalten
+  for (int i = 1; i <= 5; ++i) {
+    uint8_t p[8];
+    std::memset(p, 0x1F << (5 - i) & 0x1F, 8);
+    code[i] = static_cast<uint8_t>(s.glyph(p));
+  }
+  uint8_t a = static_cast<uint8_t>(s.glyph(sunA)), b = static_cast<uint8_t>(s.glyph(sunB));
+  uint8_t bt = static_cast<uint8_t>(s.glyph(batt));
+  char line[24];
+  s.field(0, 0, kCols, "PV-Monitor", Align::Center);
+  std::snprintf(line, sizeof line, "Version %.12s", version);
+  s.field(1, 0, kCols, line, Align::Center);
+  s.field(2, 0, kCols, "by KoljaW", Align::Center);
+  float pr = progress < 0 ? 0 : progress > 1 ? 1 : progress;
+  int px = static_cast<int>(std::lround(pr * kBar * 5));
+  s.putCode(3, 0, px / 4 % 2 ? b : a);
+  s.putCode(3, 1, '[');
+  for (int i = 0; i < kBar; ++i) {
+    int f = px - i * 5;
+    s.putCode(3, kBarCol + i, f <= 0 ? ' ' : code[f > 5 ? 5 : f]);
+  }
+  s.putCode(3, kBarCol + kBar, ']');
+  s.putCode(3, 19, bt);
+}
+
 void renderPage(PageId id, const UiContext& c, LcdScreen& s) {
   s.clear();
   switch (id) {
@@ -601,11 +590,7 @@ void renderPage(PageId id, const UiContext& c, LcdScreen& s) {
       s.field(1, 0, 20, "werden geladen.", Align::Center);
       s.field(2, 0, 20, "Bitte warten ...", Align::Center);
       break;
-    case PageId::Boot:
-      s.field(0, 0, 20, "PV Monitor", Align::Center);
-      s.field(1, 0, 20, c.version, Align::Center);
-      s.field(2, 0, 20, "startet ...", Align::Center);
-      break;
+    case PageId::Boot: renderBoot(c.version, 0, s); break;
     case PageId::SafeMode:
       s.field(0, 0, 20, "Abgesicherter Modus", Align::Center);
       s.field(1, 0, 20, "Webseite öffnen:", Align::Center);
@@ -705,6 +690,13 @@ void PageRotator::resume() {
   if (!manualHoldS_) return;
   manualHoldS_ = 0;
   if (preview_ || rotS_ == 0) cur_ = order_[0];
+  preview_ = false;
+  t_ = 0;
+}
+
+void PageRotator::home() {
+  cur_ = order_[0];
+  manualHoldS_ = 0;
   preview_ = false;
   t_ = 0;
 }

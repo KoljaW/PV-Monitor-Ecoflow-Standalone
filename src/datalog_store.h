@@ -62,6 +62,8 @@ class Importer {
 // Aufgezeichnete Daten löschen (Webinterface „Daten löschen“). Löschen braucht keine Schreibbremse:
 // LittleFS gibt nur Blöcke frei. Liefert die Zahl gelöschter Dateien.
 int wipeCurves();  // alle Tageskurven /c/*
+// Zeitraum löschen (JJJJMMTT, einschließlich): Kurven, Tageswerte; Monatssummen werden aus dem Rest neu gebildet
+int wipeRange(uint32_t from, uint32_t to);
 int wipeDays();    // Tageswerte /d/* und Monatssummen /m.bin
 
 // Ausführliches Protokoll (Fernhilfe): Datei /trace.txt, nur auf Knopfdruck und zeitlich begrenzt.

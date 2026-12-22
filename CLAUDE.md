@@ -70,7 +70,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Zeitstempel anderer Aufgaben nie direkt abziehen (`now - g.x`), sondern `ageMs(now, x)` (`timeutil.h`) und bei
   64-Bit-Lebenszeichen `readStamp()`: „now“ kann älter sein als der fremde Stempel (falsche Hänger bis 0.9.15).
 - Nie die Größe einer im Anhängemodus („a“) geöffneten LittleFS-Datei nehmen; Größe über eine Lese-Öffnung.
-- Werkseinstellungen löschen alles, auch Archiv und Aufzeichnung (ab 0.9.24). Neue Datenspeicher dort mit löschen.
+- Werkseinstellungen löschen alles, auch Archiv und Aufzeichnung; nur das zufällige Hotspot-Passwort bleibt (QR-Zettel). Neue Datenspeicher dort mit löschen.
 - Jeder gewollte Neustart sichert vorher Tageswerte und Kurve (`saveEnergy`, `flushCurve`). Der tägliche Neustart
   (ab 0.9.18) trägt keine „Letzte Störung“ ein, sondern setzt den RTC-Merker für „Täglicher Neustart (geplant)“.
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
@@ -96,16 +96,19 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   bekommen eine Sprungleiste (`.jump`, bleibt oben stehen). Vor dem Commit mit Playwright bei 390 px ansehen.
 - Titelleiste: Verbindungs-Lämpchen `#live` (grün/gelb/grau/rot) zeigt, ob live Werte kommen. Display-Spiegel immer
   in voller Helligkeit (nicht die echte Beleuchtung). Sprungleisten nur per Skript scrollen, nie die Adresse ändern.
-- LCD-Seitenfolge (ab 0.9.13): `display.order` mit Platz-Codes aus `pages.h` (0–4 Seiten, 16+BigField einzelne
+- LCD-Seitenfolge (ab 0.9.13): `display.order` mit Platz-Codes aus `pages.h` (0, 1, 3, 4 Seiten, 16+BigField einzelne
   Großwerte), erste = Startseite, `normalizePageOrder` bereinigt. Neue LCD-Seite: Code, Name in `PGN` (`index.html`),
   Vorschau-Katalog. Nummern nur im Webinterface, nie auf dem LCD.
+- **Großansichten zeigen genau einen Wert** (Test `big_views_show_exactly_one_value`), keine Zusatzzahl, kein Wechsel innerhalb
+  einer Seite. Neue Ansicht: `BigField`, `bigFieldName`, `BIGF` (`index.html`); höchstens 16.
+- Startbild und Animationen: eigene LCD-Zeichen während der Animation nie ändern (sonst flackert das LCD).
 - Sichtbare Texte allgemein halten: „Speicher“ statt „Stream“, „Akku“ für den Ladestand. Produktnamen nur, wo sie
   zum Einrichten nötig sind. Interne Namen (`invertStream`, `E_STREAM_OFFLINE`) bleiben, damit Sicherungen passen.
 - Diagramme rechnen im Browser (Zoom, Wertanzeige); dafür keine zusätzlichen Anfragen ans Gerät.
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Zugang und Seriennummer, Shelly suchen, Adresse und Passwort, Seiten, Blättern (auch Pause nach Handbetrieb) und
-    Großanzeige, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
+    Großansichten, Doppelklick, Tipp, Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest- und Höchsthelligkeit,
     LED-Vorlage, -Helligkeit und Nachtlicht, Webpasswort, Sicherung, Archivsicherung, Daten löschen, Update, Neustart,
     Werkseinstellungen, täglicher Neustart, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
   - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Feinzeiten der Anzeige,

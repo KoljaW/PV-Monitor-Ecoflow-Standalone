@@ -101,11 +101,7 @@ void Settings::clampAll() {
   if (static_cast<uint8_t>(efMode) > 2) efMode = EcoflowMode::Off;
   if (static_cast<uint8_t>(calc.gridSource) > 2) calc.gridSource = GridSource::Auto;
   if (static_cast<uint8_t>(calc.houseMode) > 2) calc.houseMode = HouseMode::Auto;
-  if (static_cast<uint8_t>(bigField) >= kBigFields) bigField = BigField::Sun;
-  bigMask &= static_cast<uint16_t>((1u << kBigFields) - 1);
-  if (!bigMask) bigMask = static_cast<uint16_t>(1u << static_cast<int>(bigField));
-  clampv<uint16_t>(bigCycleS, 0, 600);
-  if (bigCycleS > 0 && bigCycleS < 3) bigCycleS = 3;
+  if (buttonDouble > 3) buttonDouble = 1;
   if (static_cast<uint8_t>(lcdRom) > 1) lcdRom = LcdRom::A00;
   if (lcdColor > 4) lcdColor = 0;
   // Hostname: nur a-z, 0-9 und '-' (mDNS)
@@ -170,10 +166,8 @@ void settingsToJson(const Settings& s, JsonObject o) {
   for (int i = 0; i < s.pageCount && i < kPageSlots; ++i) po.add(s.pageOrder[i]);
   d["rotateS"] = s.rotateS;
   d["showBattPower"] = s.showBattPower;
-  d["bigField"] = static_cast<int>(s.bigField);
-  d["bigMask"] = s.bigMask;
-  d["bigCycleS"] = s.bigCycleS;
   d["bigSkipIdle"] = s.bigSkipIdle;
+  d["buttonDouble"] = s.buttonDouble;
   d["tipThresholdW"] = s.tipThresholdW;
   d["tipMinMinutes"] = s.tipMinMinutes;
   d["msgOnS"] = s.pageTiming.msgOnS;
@@ -274,6 +268,26 @@ void setEnum(JsonVariantConst v, E& dst) {
 }
 }  // namespace
 
+// Bis 0.9.24 gab es „Großanzeige im Wechsel“ (Platz 2) mit einer Auswahl von Werten. An ihre Stelle treten die einzelnen
+// Großansichten, damit jede Seite genau einen Wert zeigt.
+static void expandOldBigPage(Settings& s, int mask) {
+  uint8_t out[kPageSlots];
+  int n = 0;
+  auto add = [&](uint8_t c) {
+    for (int i = 0; i < n; ++i)
+      if (out[i] == c) return;
+    if (n < kPageSlots) out[n++] = c;
+  };
+  for (int i = 0; i < s.pageCount && i < kPageSlots; ++i) {
+    if (s.pageOrder[i] != kSlotBigCycleOld) add(s.pageOrder[i]);
+    else
+      for (int f = 0; f < 13; ++f)
+        if (mask & (1 << f)) add(static_cast<uint8_t>(kSlotBig0 + f));
+  }
+  std::memcpy(s.pageOrder, out, sizeof out);
+  s.pageCount = static_cast<uint8_t>(n);
+}
+
 bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
   bool credChanged = false;
   JsonObjectConst w = o["wifi"];
@@ -350,11 +364,9 @@ bool settingsFromJson(JsonObjectConst o, Settings& s, bool allowSecrets) {
     }
     setNum(d["rotateS"], s.rotateS);
     setBool(d["showBattPower"], s.showBattPower);
-    setEnum(d["bigField"], s.bigField);
-    if (d["bigMask"].is<int>()) setNum(d["bigMask"], s.bigMask);
-    else if (d["bigField"].is<int>()) s.bigMask = static_cast<uint16_t>(1u << (d["bigField"].as<int>() & 15));  // alte Einstellung
-    setNum(d["bigCycleS"], s.bigCycleS);
+    if (d["bigMask"].is<int>()) expandOldBigPage(s, d["bigMask"].as<int>());
     setBool(d["bigSkipIdle"], s.bigSkipIdle);
+    setNum(d["buttonDouble"], s.buttonDouble);
     setNum(d["tipThresholdW"], s.tipThresholdW);
     setNum(d["tipMinMinutes"], s.tipMinMinutes);
     setNum(d["msgOnS"], s.pageTiming.msgOnS);

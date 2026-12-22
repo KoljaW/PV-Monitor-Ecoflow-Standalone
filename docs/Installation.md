@@ -8,9 +8,15 @@ Für die Person, die das Gerät einrichtet. Vor Ort dauert es etwa 30 Minuten, d
 
 - [ ] Neueste Firmware eingespielt (Diagnose → Gerät → Version), siehe [Flashen.md](Flashen.md)
 - [ ] Stecker ziehen, 10 s warten, einstecken: Das Gerät verbindet sich allein, die Einstellungen sind noch da
-- [ ] Taste kurz: nächste Seite bzw. Display geht an
+- [ ] Startbild mit Ladebalken erscheint etwa 10 s
+- [ ] Taste kurz: nächste Seite bzw. Display geht an; zweimal kurz: Info-Seite
 - [ ] Taste 5 s halten: Der Hotspot erscheint auf dem Display **und bleibt offen** (schließt nach 15 min, wenn ihn niemand benutzt)
 - [ ] Raum abdunkeln: Display dimmt und geht nach der Wartezeit aus
+
+### QR-Zettel drucken
+
+- [ ] **Diagnose → QR-Zettel für die Einrichtung** → anzeigen → **Drucken**, einmal mit dem Handy ausprobieren und zum Gerät
+      legen. Er gilt auch nach den Werkseinstellungen und später bei einem Routertausch.
 
 ### Gerät leeren
 
@@ -34,7 +40,7 @@ Für die Person, die das Gerät einrichtet. Vor Ort dauert es etwa 30 Minuten, d
 
 1. **Platz wählen:** Steckdose, gutes WLAN, Display auf Augenhöhe, Lichtsensor nicht direkt zu Lampe oder Fenster.
 2. Netzteil einstecken. Das Display zeigt den Hotspot `PV-Monitor-XXXX` und sein Passwort.
-3. Mit dem Handy verbinden. Die Einrichtungsseite öffnet sich selbst (sonst `http://192.168.4.1`).
+3. Mit dem Handy verbinden: QR-Zettel scannen oder WLAN-Name und Passwort vom Display eingeben. Die Einrichtungsseite öffnet sich selbst (sonst `http://192.168.4.1`).
 4. WLAN wählen, Passwort eingeben → **Verbinden**. Das Display zeigt `pvmonitor.local` und die IP-Adresse.
 5. **Webpasswort** vergeben und beim Einrichter notieren (nicht in der Kurzanleitung).
 6. **EcoFlow:** E-Mail, Passwort, Zustimmungs-Haken, Seriennummer → **Speichern und testen**. Es müssen echte Werte
@@ -79,7 +85,8 @@ Danach:
 oder mit ✕ entfernen. Empfehlung für ältere Nutzer: Hauptwerte als Startseite, dazu nur „Tipp bei viel Sonne“, und
 „Automatisch weiterblättern“ auf 0. Der Tipp erscheint dann bei Überschuss von selbst.
 
-Für schlechte Augen: „Groß: …“-Seiten zeigen je einen Wert in großen Ziffern, z. B. „Akkustand mit Balken“.
+Für schlechte Augen: „Groß: …“-Seiten zeigen je genau einen Wert über das ganze Display, z. B. „Akkustand (%)“ oder
+„Akku als Bild“.
 
 **Status-LED im Taster** (Einstellungen → Weiße Status-LED): am einfachsten eine Vorlage wählen. Standard: leuchtet bei viel
 Sonne, blitzt bei einer Meldung. Andere Bedeutung bitte in die Kurzanleitung schreiben.
@@ -100,7 +107,7 @@ Zum Schluss den Nutzer selbst ablesen lassen, ob die Sonne liefert und ob Strom 
 ## 6. Danach beobachten
 
 - Nach 1–2 Tagen nachfragen: Helligkeit angenehm? Kommt der Tipp zu oft?
-- **Fernhilfe:** Das Gerät ist nur im Heimnetz erreichbar (keine Portfreigabe). Protokoll herunterladen und schicken
+- **Fernhilfe:** Am Telefon die Taste zweimal kurz drücken und die Info-Seite vorlesen lassen. Das Gerät ist nur im Heimnetz erreichbar (keine Portfreigabe). Protokoll herunterladen und schicken
   lassen, es enthält keine Passwörter: [Wartungsanleitung](Wartungsanleitung.md#fernhilfe--was-man-sich-schicken-lässt).
 - Kommt ein viertes PV-Modul dazu, ist nichts einzustellen; der Eingang erscheint von selbst.
 - Vor einer Weitergabe des Geräts: Werkseinstellungen (Abschnitt 1).

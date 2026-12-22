@@ -27,8 +27,10 @@ enum class PageId : uint8_t {
 
 enum class BigField : uint8_t {
   Sun = 0, House = 1, Grid = 2, Soc = 3, BattPower = 4, Stream = 5, Surplus = 6, Clock = 7,
-  SunToday = 8, HouseToday = 9, ImportToday = 10, ExportToday = 11, Autarky = 12, Count
+  SunToday = 8, HouseToday = 9, ImportToday = 10, ExportToday = 11, Autarky = 12,
+  BattIcon = 13, ChargedToday = 14, DeliveredToday = 15, Count
 };
+static_assert(static_cast<int>(BigField::Count) <= 16, "Platz-Codes 16..31: PageRotator::setIdle hat 32 Bit");
 constexpr int kBigFields = static_cast<int>(BigField::Count);
 const char* bigFieldName(BigField f);
 
@@ -89,25 +91,20 @@ void renderPage(PageId id, const UiContext& ctx, LcdScreen& out);
 // Gibt E_NONE zurück, wenn keine Vollbildmeldung nötig ist.
 ErrorCode primaryMessage(uint32_t errorMask);
 
-// Großanzeige: ist der Wert gerade sinnvoll? (skipIdle: z. B. Sonne nachts überspringen)
-bool bigFieldUseful(BigField f, const UiContext& c, bool skipIdle);
+// Großansicht: hat der Wert gerade etwas zu sagen? (z. B. Sonne nachts: nein, beim Blättern überspringen)
+bool bigFieldUseful(BigField f, const UiContext& c);
 
-// Wechselt auf der Großanzeige durch die gewählten Werte (Bit je BigField).
-class BigCycler {
- public:
-  BigField tick(float dtS, uint16_t mask, uint16_t cycleS, bool skipIdle, const UiContext& c);
-
- private:
-  int idx_ = -1;
-  float t_ = 0;
-};
+// Startbild (die ersten Sekunden nach dem Einschalten): Name, Version, Ladebalken. progress 0..1. Benutzt immer
+// dieselben eigenen Zeichen, damit das LCD während der Animation nichts neu laden muss (kein Flackern).
+void renderBoot(const char* version, float progress, LcdScreen& out);
 
 // Seitenfolge ---------------------------------------------------------------
-// Eine Seite in der Folge ist ein „Platz-Code“: 0–4 = PageId Main … Info (2 = Großanzeige im Wechsel),
-// 16 + BigField = Großanzeige mit genau einem Wert. Die erste Seite der Folge ist die Startseite.
+// Eine Seite in der Folge ist ein „Platz-Code“: 0, 1, 3, 4 = PageId Main, Today, Tip, Info; 16 + BigField = Großansicht
+// mit genau einem Wert. (2 war bis 0.9.24 „Großanzeige im Wechsel“; settingsFromJson ersetzt sie durch die Einzelseiten.) Die erste Seite der Folge ist die Startseite.
 constexpr uint8_t kSlotBig0 = 16;
-constexpr int kPageSlots = 5 + kBigFields;  // jede Seite höchstens einmal
-inline bool slotValid(uint8_t c) { return c < 5 || (c >= kSlotBig0 && c < kSlotBig0 + kBigFields); }
+constexpr uint8_t kSlotBigCycleOld = 2;
+constexpr int kPageSlots = 4 + kBigFields;  // jede Seite höchstens einmal
+inline bool slotValid(uint8_t c) { return (c < 5 && c != kSlotBigCycleOld) || (c >= kSlotBig0 && c < kSlotBig0 + kBigFields); }
 inline PageId slotPage(uint8_t c) { return c >= kSlotBig0 ? PageId::Big : static_cast<PageId>(c); }
 inline int slotBig(uint8_t c) { return c >= kSlotBig0 ? c - kSlotBig0 : -1; }
 constexpr uint8_t kSlotTip = static_cast<uint8_t>(PageId::Tip);
@@ -137,6 +134,7 @@ class PageRotator {
   int position() const { return indexOf(cur_); }  // 0-basiert, -1 = Vorschau (nicht in der Folge)
   // Automatik nach manuellem Blättern wieder aufnehmen (Knopf „Weiter“ im Webinterface)
   void resume();
+  void home();  // sofort zur Startseite, Automatik läuft weiter
   // Pause nach manuellem Blättern: -1 = keine, -2 = angehalten bis resume(), sonst Restsekunden
   int holdLeftS() const;
 

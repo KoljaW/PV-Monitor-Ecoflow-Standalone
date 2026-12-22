@@ -2,7 +2,7 @@
 
 Die **Simulation** spielt mit erfundenen, sich ständig
 bewegenden Werten einen Tag durch. So lassen sich alle Funktionen ausprobieren, ohne echte Anlage: Anzeige,
-Seiten, Großanzeige, Tipp, Status-LED, Fehlermeldungen, Tageswerte, Tageskurve und Webinterface.
+Seiten, Großansichten, Tipp, Status-LED, Fehlermeldungen, Tageswerte, Tageskurve und Webinterface.
 
 > **Kurz:** Diagnose → Expertenmodus an → Karte „Simulation (freies Spiel)“ → „Simulation starten“.
 > Beenden über den lila Hinweis oben im Webinterface („Beenden“) oder in derselben Karte.

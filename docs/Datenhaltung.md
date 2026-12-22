@@ -195,6 +195,11 @@ NVS markiert Einträge als ungültig); es läuft darum ohne Schreibbremse, aber 
 
 Einstellungen, WLAN, Passwörter und Zähler bleiben. Werkseinstellungen löschen zusätzlich alles andere.
 
+**Tag oder Zeitraum:** `dlog::wipeRange` entfernt die Kurven, schreibt die betroffenen Jahresdateien ohne diese Tage neu
+(Datensatz für Datensatz, dann umbenennen: auch bei Stromausfall ganz oder gar nicht) und bildet die Monatssummen aus den
+verbliebenen Tagen neu. Die Aufgabe `ui` entfernt dieselben Tage aus der 31-Tage-Liste und setzt heute zurück, wenn er
+dabei ist.
+
 ## Erkannter und behobener Fehler (Dezember 2026)
 
 PlatformIO schreibt beim USB-Flashen die Startauswahl `boot_app0.bin` standardmäßig an **0xE000**. In unserer

@@ -24,6 +24,10 @@ bool loadToday(pv::DayTotals& t);
 void saveToday(const pv::DayTotals& t);
 bool loadHistory(pv::DayHistory& h);
 void saveHistory(const pv::DayHistory& h);
+void clearToday();   // nur die heutigen Tageswerte
+// Festes, je Gerät zufälliges Passwort des Einrichtungs-Hotspots (8 Zeichen), wird beim ersten Mal erzeugt. Fest, damit
+// der gedruckte QR-Zettel gültig bleibt – auch nach Werkseinstellungen (es ist kein Geheimnis des Nutzers).
+void hotspotPassword(char out[9]);
 void clearEnergy();  // „Daten löschen“: heutige Tageswerte und 31-Tage-Liste entfernen
 
 // Schreibbremse für automatische Schreibvorgänge (Tageswerte, Verlauf, Zähler):

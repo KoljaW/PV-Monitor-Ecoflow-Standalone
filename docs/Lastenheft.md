@@ -109,9 +109,11 @@ Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder
 | Seite | Inhalt | Prio |
 |---|---|---|
 | Heute | Sonnenertrag, Verbrauch, Bezug, Einspeisung in kWh | SOLL |
-| Großanzeige | Ein Wert in großen Ziffern aus Sonderzeichen; 13 Werte wählbar, einzeln als Seite oder im Wechsel | SOLL |
+| Großansichten | **Genau ein Wert** je Seite über das ganze Display, daneben nur Bezeichnung und Einheit; nie zwei Werte oder Watt und kWh gemischt. 16 Ansichten wählbar, darunter der Akku als Bild | SOLL |
 | Tipp | Bei längerem Überschuss „Viel Sonne: jetzt waschen lohnt“, Schwelle einstellbar | SOLL |
 | Info | Uhrzeit, IP-Adresse, WLAN-Stärke, Version, Fehlercode | MUSS |
+
+**Startbild (MUSS):** Nach dem Einschalten 10 Sekunden lang Name, Version, „by KoljaW“ und ein Ladebalken. Das Gerät verbindet sich währenddessen schon; ein Tastendruck überspringt das Bild. Nach einem Neustart im Dunkeln (z. B. dem täglichen in der Nacht) bleibt das Display aus.
 
 ### 5.3 Darstellung
 
@@ -147,6 +149,7 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 | Tastendruck | Wirkung |
 |---|---|
 | Kurz | Anzeige für 30 Sekunden aufwecken; wenn hell, nächste Seite |
+| Zweimal kurz | Info-Seite für 30 Sekunden (Adresse, WLAN-Stärke, Version, Fehlercodes) – für Hilfe am Telefon. Einstellbar: Tageswerte, Startseite oder nichts |
 | 5 Sekunden | IP-Adresse zeigen und Einrichtungs-Hotspot öffnen |
 | 15 Sekunden | Werkseinstellungen, mit sichtbarem Countdown; Loslassen bricht ab |
 
@@ -162,12 +165,14 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 6. Shelly suchen + Verbinden oder überspringen.
 7. Anzeige wählen. Fertig.
 
+**QR-Zettel (SOLL):** Das Webinterface druckt einen Zettel mit QR-Code, über den sich ein Handy ohne Tippen mit dem Einrichtungs-Hotspot verbindet. Name und Passwort des Hotspots sind dafür je Gerät fest. Auf dem LCD selbst ist kein QR-Code möglich: Es kann nur 8 frei gezeichnete Zeichen zugleich zeigen, ein WLAN-Code braucht mindestens 24.
+
 ### 7.2 Seiten
 
 - Übersicht mit Livewerten und Status jeder Verbindung.
 - Einstellungen: WLAN, EcoFlow, Shelly, Anzeige, Helligkeit.
 - Diagnose, Update, Sichern und Wiederherstellen der Einstellungen (ohne Passwörter) und des Datenarchivs.
-- **Daten löschen** (MUSS): aufgezeichnete echte Werte gezielt löschen – Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit 31-Tage-Liste, oder alles. Einstellungen bleiben. Mit deutlicher Bestätigung (Wort „LÖSCHEN“ eintippen).
+- **Daten löschen** (MUSS): aufgezeichnete echte Werte gezielt löschen – Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit 31-Tage-Liste, einen Tag oder Zeitraum, oder alles. Einstellungen bleiben. Mit deutlicher Bestätigung (Wort „LÖSCHEN“ eintippen).
 - **Simulation** (SOLL, Expertenmodus): dynamische, glaubhafte Werte zum Ausprobieren ohne echte Anlage, für alles, was EcoFlow und Shelly liefern (Sonne je Eingang mit Wolken und Jahreszeit, Haushaltsgeräte, Akku, Einspeisegrenze, Netz, Steckdosen, WLAN), Szenarien inklusive Störungen, Zeitraffer. Solange sie läuft, werden echte Werte nicht genommen (MUSS) und nichts Simuliertes dauerhaft gespeichert (MUSS); beim Beenden sind die simulierten Aufzeichnungen weg. Sie ist im Webinterface und auf dem LCD klar erkennbar (MUSS), beendet sich selbst nach einstellbarer Zeit und ist nach jedem Neustart aus. Einzelheiten: [Simulation.md](Simulation.md).
 - **Übersicht** (erste Seite) ist immer eine schöne, moderne Übersicht ohne Fachbegriffe (MUSS).
   - Der Display-Spiegel zeigt das LCD live, immer in voller Helligkeit und in wählbarer Farbe passend zum Display. Mit Pfeilen oder Wischen blättert man die Seite am Gerät weiter; das ist abschaltbar (SOLL).

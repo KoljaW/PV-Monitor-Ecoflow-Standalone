@@ -69,6 +69,16 @@ void DayHistory::push(const DayTotals& d) {
   if (count < kDays) count++;
 }
 
+bool DayHistory::removeRange(uint32_t from, uint32_t to) {
+  int n = 0;
+  for (int i = 0; i < count; ++i)
+    if (days[i].date < from || days[i].date > to) days[n++] = days[i];
+  if (n == count) return false;
+  for (int i = n; i < count; ++i) days[i] = DayTotals();
+  count = static_cast<uint16_t>(n);
+  return true;
+}
+
 DayTotals DayHistory::sum(int lastN) const {
   DayTotals s;
   for (int i = 0; i < lastN && i < count; ++i) {

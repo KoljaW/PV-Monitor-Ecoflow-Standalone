@@ -139,6 +139,8 @@ header{flex-wrap:wrap}
 #simbar{flex-basis:100%;display:flex;align-items:center;gap:10px;justify-content:space-between;background:#6b3fa0;border-radius:10px;padding:6px 10px;font-size:14px}
 #safecard{border:2px solid var(--err)}#safecard h2{color:var(--err)}#safecard ol{margin:6px 0 10px;padding-left:22px}#safecard li{margin:4px 0}
 .crash{font-size:13px;background:color-mix(in srgb,var(--err) 8%,var(--card));border-radius:8px;padding:8px 10px;overflow-wrap:anywhere}
+#qrc svg{display:block;width:min(260px,70vw);background:#fff;border-radius:8px;margin:10px 0}#qrc ol{padding-left:22px;line-height:1.5}
+@media print{body.pqr>*:not(main),body.pqr main>*:not(#v-diag),body.pqr #v-diag>*:not(#d-qr),body.pqr #d-qr>*:not(#qrc){display:none!important}body.pqr,body.pqr #d-qr,body.pqr #qrc *{background:#fff;color:#000;box-shadow:none;border:0}body.pqr #qrc{font-size:15pt}body.pqr #qrc svg{width:75mm}}
 #simbar.hidden{display:none}#simbar button{background:#fff;color:#6b3fa0;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;flex:none}
 .simst{font-size:14px;margin:8px 0}
 .shv td,.shv th{padding:6px 4px;font-size:14px;text-align:right}.shv td:first-child{text-align:left}
@@ -184,15 +186,13 @@ header{flex-wrap:wrap}
 .poadd{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
 .poadd button{font:inherit;font-size:14px;padding:5px 11px;border-radius:999px;border:1px dashed var(--acc);background:transparent;color:var(--acc);cursor:pointer}
 .poadd button::before{content:"+ ";font-weight:700}
-.bigsel{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.bigsel .chk{margin:6px 0;font-size:15px}
 /* Handy: Navigation als Leiste unten (mit dem Daumen erreichbar, alles sichtbar) */
 @media (max-width:600px){nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:4;justify-content:space-around;gap:0;overflow:visible;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 14px rgba(0,0,0,.08)}
 nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;font-size:11.5px;border-radius:12px}
 nav button svg{width:23px;height:23px;margin:0}
 nav button.on{background:color-mix(in srgb,var(--acc) 13%,var(--card));color:var(--acc)}
 main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inset-bottom))}}
-@media (max-width:520px){.grid2,.bigsel{grid-template-columns:1fr}.tile .v{font-size:27px}main{padding:14px 10px 80px}.card{padding:15px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}.tile .v{font-size:27px}main{padding:14px 10px 80px}.card{padding:15px}
 .lcdnav{gap:4px}.lcdnav button{flex-basis:38px;height:60px;font-size:26px}.lcd{padding:7px}header{padding:10px 14px}header h1{font-size:18px}}
 </style>
 </head>
@@ -261,7 +261,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
       <li><b>Normal neu starten.</b> War die Ursache vorübergehend (z. B. ein Server- oder Netzfehler), läuft das Gerät danach
         normal. Stürzt es wieder ab, kommt nach drei Abstürzen erneut dieser Modus.</li>
       <li>Stecker ziehen und wieder einstecken wirkt genauso wie „Normal neu starten“.</li>
-      <li>Hilft das nicht: eine neuere Firmware einspielen (Einstellungen → Update).</li></ol>
+      <li>Hilft das nicht: eine neuere Firmware einspielen (Diagnose → Update).</li></ol>
     <button class="b" id="safeexit">Normal neu starten</button><button class="b sec" onclick="location.href='/api/log'">Protokoll herunterladen</button><div id="safem"></div></div>
   <div class="big">
     <div class="tile" id="t-sun"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span>Sonne</span></div><div class="v">–</div><div class="s"></div></div>
@@ -277,7 +277,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
       <path id="f-house" class="fl" stroke="var(--house)" d="M196 115 H270"/>
       <path id="f-grid" class="fl" stroke="var(--grid)" d="M90 115 H270"/>
       <g class="node"><circle cx="180" cy="34" r="30" stroke="var(--sun)"/><text x="180" y="39" id="n-sun">–</text><text class="lbl" x="218" y="30" style="text-anchor:start">Sonne</text></g>
-      <g class="node"><circle cx="180" cy="115" r="14" stroke="var(--acc)" style="fill:var(--acc)"/><text class="lbl" x="198" y="140" style="text-anchor:start">Speicher</text></g>
+      <g class="node"><circle cx="180" cy="115" r="14" stroke="var(--acc)" style="fill:var(--acc)"/></g>
       <g class="node"><circle cx="180" cy="206" r="30" stroke="var(--batt)"/><text x="180" y="211" id="n-batt">–</text><text class="lbl" x="218" y="211" style="text-anchor:start" id="n-battl">Akku</text></g>
       <g class="node"><circle cx="300" cy="115" r="30" stroke="var(--house)"/><text x="300" y="120" id="n-house">–</text><text class="lbl" x="300" y="164">Haus</text></g>
       <g class="node"><circle cx="60" cy="115" r="30" stroke="var(--grid)"/><text x="60" y="120" id="n-grid">–</text><text class="lbl" x="60" y="164" id="n-gridl">Netz</text></g>
@@ -465,7 +465,10 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
       <option value="curves">Tageskurven (Verlauf über den Tag)</option>
       <option value="days">Tageswerte, Monate und Jahre im Archiv</option>
       <option value="recent">Heutige Werte und Liste der letzten 31 Tage</option>
+      <option value="range">Einen Tag oder Zeitraum …</option>
       <option value="all">Alles Aufgezeichnete</option></select>
+    <div id="delr" class="hidden"><div class="grid2"><div><label for="dela">von</label><input id="dela" type="date"></div><div><label for="delz">bis (einschließlich)</label><input id="delz" type="date"></div></div>
+    <p class="hint">Löscht Tageskurven und Tageswerte dieser Tage, auch heute, wenn er dabei ist. Monats- und Jahressummen werden neu berechnet. Nützlich, wenn an einem Tag etwas falsch eingestellt war.</p></div>
     <button class="b dang" id="delb">Löschen …</button><div id="delm"></div></div>
   <div class="card x" id="d-sim"><h2>Simulation (freies Spiel) <span class="xtag">Experte</span></h2>
     <p class="hint">Spielt einen ganzen Tag mit erfundenen, sich bewegenden Werten durch – Sonne mit Wolken, Haushaltsgeräte, Akku, Einspeisung, Störungen. So lassen sich Anzeige, LED, Tipp, Seiten und Verlauf ohne echte Anlage ausprobieren.
@@ -478,6 +481,12 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <p class="hint">Zeitraffer: Der simulierte Tag läuft schneller, die Tageswerte (kWh) zählen nach simulierter Zeit. Die Uhr des Geräts bleibt echt; die simulierte Uhrzeit steht auf der Infoseite des Displays.</p>
     <div class="simst" id="simst"></div>
     <button class="b" id="simon">Simulation starten</button><button class="b sec" id="simoff">Beenden</button><div id="simm"></div></div>
+  <div class="card" id="d-qr"><h2>QR-Zettel für die Einrichtung</h2>
+    <p class="hint">Zum Ausdrucken und Aufbewahren: Mit dem Code verbindet sich ein Handy ohne Tippen mit dem Einrichtungs-Hotspot, zum Beispiel beim ersten Einrichten oder wenn es einen neuen Router gibt. Name und Passwort des Hotspots bleiben immer gleich, auch nach Werkseinstellungen.</p>
+    <div id="qrc" class="hidden"><h3>PV-Monitor: WLAN einrichten</h3><div id="qrs"></div>
+      <ol><li>Knopf am Gerät <b>5 Sekunden</b> halten, dann loslassen. (Beim allerersten Einschalten nicht nötig.)</li><li>Diesen Code mit der Handy-Kamera scannen und <b>Verbinden</b> antippen.</li><li>Die Einrichtungsseite öffnet sich selbst. Wenn nicht: im Browser <b>http://192.168.4.1</b> öffnen.</li><li>Das eigene WLAN auswählen und sein Passwort eingeben. Fertig.</li></ol>
+      <p id="qrt"></p></div>
+    <button class="b" id="qrb">QR-Zettel anzeigen</button><button class="b sec hidden" id="qrp">Drucken</button><div id="qrm"></div></div>
   <div class="card"><h2>Update</h2>
     <p class="hint">Datei <code>firmware.bin</code> wählen. Startet die neue Version nicht sauber, kehrt das Gerät automatisch zur alten zurück.</p>
     <input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
@@ -595,7 +604,7 @@ function shFormBind(p){const s=CFG.shelly;$('#'+p+'poll').value=s.pollMs/1000;$(
 function shFormRead(p){const m=[0,1,2].reduce((a,i)=>a|($('#'+p+'m'+i).checked?1<<i:0),0);return {enabled:$('#'+p+'en').checked,host:$('#'+p+'host').value.trim(),user:$('#'+p+'user').value.trim()||'admin',password:$('#'+p+'pw').value,pollMs:Math.round(+$('#'+p+'poll').value*1000)||3000,gen:+$('#'+p+'gen').value,kind:+$('#'+p+'kind').value,mask:m||7}}
 const LEDP=['aus','an','schwach','Blinken langsam','Blinken schnell','Blitz','Doppel-blitz','Pulsieren langsam','Pulsieren schnell','Herz-schlag'];
 const LEDC=['Störung (Meldung auf dem Display)','Kein WLAN','EcoFlow-Verbindung gestört','Werte veraltet','Einrichtungs-Hotspot offen','Viel Sonne (Tipp)','Einspeisung','Strombezug aus dem Netz','Sonne liefert','Akku lädt','Akku liefert','Akku fast leer','Akku voll','Hoher Verbrauch','Immer (Grundzustand)'];
-const BIGF=['Sonne jetzt','Haus jetzt','Netz (Bezug/Einspeisung)','Akkustand mit Balken','Akku-Leistung','Speicher ans Haus','Überschuss','Uhrzeit','Sonne heute (kWh)','Verbrauch heute (kWh)','Bezug heute (kWh)','Einspeisung heute (kWh)','Autarkie heute (%)'];
+const BIGF=['Sonne jetzt (W)','Haus jetzt (W)','Netz jetzt (W)','Akkustand (%)','Akku-Leistung jetzt (W)','Speicher ans Haus jetzt (W)','Überschuss jetzt (W)','Uhrzeit','Sonne heute (kWh)','Verbrauch heute (kWh)','Netzbezug heute (kWh)','Einspeisung heute (kWh)','Autarkie heute (%)','Akku als Bild','Akku geladen heute (kWh)','Akku geliefert heute (kWh)'];
 function ledMxHtml(rules){return '<tr><th>Bedingung</th>'+LEDP.map((n,i)=>`<th><span class="led p${i}" data-lt="${i}" title="Auf der LED testen"></span>${n.replace('-','-<br>').replace(' ','<br>')}</th>`).join('')+'<th>Vor-<br>rang</th></tr>'+
   LEDC.map((c,r)=>`<tr id="lr${r}"><td><span class="dot"></span>${c}</td>`+LEDP.map((n,i)=>`<td><input type="radio" name="lp${r}" value="${i}" ${rules[r][0]==i?'checked':''} aria-label="${c}: ${n}"></td>`).join('')+`<td><input type="number" id="lpr${r}" min="1" max="99" value="${rules[r][1]}"></td></tr>`).join('')}
 // Vorlagen für die Status-LED (Zeile -> [Muster, Vorrang]); alle anderen Bedingungen aus
@@ -608,10 +617,10 @@ const LEDPRE=[['Nur Störungen melden',{0:[5,1],1:[6,2],2:[6,3],3:[6,4]}],
 function ledPreApply(i){const pre=LEDPRE[i][1];LEDC.forEach((c,r)=>{const v=pre[r]||[0,r+1];const x=document.querySelector(`input[name=lp${r}][value="${v[0]}"]`);if(x)x.checked=true;$('#lpr'+r).value=v[1]})}
 function ledPreMatch(rules){return LEDPRE.findIndex(([n,pre])=>rules.every((x,r)=>(pre[r]?pre[r][0]:0)==x[0]))}
 function ledMxRead(){return LEDC.map((c,r)=>{const x=document.querySelector(`input[name=lp${r}]:checked`);return [x?+x.value:0,+$('#lpr'+r).value||r+1]})}
-// Seiten des Displays: Platz-Code wie in der Firmware (pages.h): 0–4 Seiten, 16+n = Großanzeige mit einem Wert
-const PGN={0:['Hauptwerte','Sonne, Haus, Akku, Netz'],1:['Heute','Tageswerte in kWh'],2:['Großanzeige im Wechsel','die unten gewählten Werte nacheinander'],3:['Tipp bei viel Sonne','erscheint nur bei Überschuss'],4:['Info','Uhrzeit, IP-Adresse, Störungen']};
-BIGF.forEach((n,i)=>PGN[16+i]=['Groß: '+n,'ein Wert in großen Ziffern']);
-const PGALL=[0,1,2,3,4,...BIGF.map((n,i)=>16+i)];
+// Seiten des Displays: Platz-Code wie in der Firmware (pages.h): 0, 1, 3, 4 Seiten, 16+n = Großansicht mit genau einem Wert
+const PGN={0:['Hauptwerte','Sonne, Haus, Akku, Netz'],1:['Heute','Tageswerte in kWh'],3:['Tipp bei viel Sonne','erscheint nur bei Überschuss'],4:['Info','Uhrzeit, IP-Adresse, Störungen']};
+BIGF.forEach((n,i)=>PGN[16+i]=['Groß: '+n,i==13?'Füllstand über das ganze Display':'eine große Zahl, sonst nichts']);
+const PGALL=[0,1,3,4,...BIGF.map((n,i)=>16+i)];
 const pgName=c=>PGN[c]?PGN[c][0]:'Seite '+c;
 const PO={};  // Seitenfolge je Formular
 function poRender(p){const o=PO[p],ul=$('#'+p+'po');if(!ul)return;
@@ -619,8 +628,7 @@ function poRender(p){const o=PO[p],ul=$('#'+p+'po');if(!ul)return;
     `<button type="button" class="ib" data-m="-1" aria-label="${esc(pgName(c))} nach oben" ${i==0?'disabled':''}>↑</button><button type="button" class="ib" data-m="1" aria-label="${esc(pgName(c))} nach unten" ${i==o.length-1?'disabled':''}>↓</button><button type="button" class="ib" data-m="x" aria-label="${esc(pgName(c))} entfernen" ${o.length<2?'disabled':''}>✕</button></li>`).join('');
   const add=PGALL.filter(c=>!o.includes(c)),a1=add.filter(c=>c<16),a2=add.filter(c=>c>=16);
   $('#'+p+'poa').innerHTML=(a1.length?'<div class="hint" style="margin:6px 0 0">Seiten</div><div class="poadd">'+a1.map(c=>`<button type="button" data-c="${c}">${esc(pgName(c))}</button>`).join('')+'</div>':'')+
-    (a2.length?'<div class="hint" style="margin:6px 0 0">Großanzeige mit einem Wert</div><div class="poadd">'+a2.map(c=>`<button type="button" data-c="${c}">${esc(BIGF[c-16])}</button>`).join('')+'</div>':'');
-  $('#'+p+'bigc').classList.toggle('hidden',!o.includes(2))}
+    (a2.length?'<div class="hint" style="margin:6px 0 0">Großansichten (je genau ein Wert)</div><div class="poadd">'+a2.map(c=>`<button type="button" data-c="${c}">${esc(BIGF[c-16])}</button>`).join('')+'</div>':'');}
 function poBind(p){const ul=$('#'+p+'po');
   ul.onclick=e=>{const b=e.target.closest('.ib');if(!b)return;const o=PO[p],i=[...ul.children].indexOf(b.closest('li')),m=b.dataset.m;
     if(m==='x'){if(o.length>1)o.splice(i,1)}else{const j=i+ +m;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]]}
@@ -645,12 +653,11 @@ function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
   <p class="hint">0 = nicht automatisch blättern, das Display bleibt auf der Startseite (Nummer 1).</p>
   <label for="${p}mret">Nach dem Blättern von Hand (Taster oder Webinterface)</label><select id="${p}mret"><option value="30">nach 30 Sekunden automatisch weiter</option><option value="60">nach 1 Minute automatisch weiter</option><option value="120">nach 2 Minuten automatisch weiter</option><option value="300">nach 5 Minuten automatisch weiter</option><option value="900">nach 15 Minuten automatisch weiter</option><option value="0">auf der Seite bleiben (anhalten)</option></select>
   <p class="hint">„Anhalten“: Die gewählte Seite bleibt stehen, bis Sie in der Übersicht unter dem Display-Bild „Weiter blättern“ tippen. Kurz auf den Taster drücken blättert weiter von Hand.</p>
-  <h3>Großanzeige</h3><p class="hint">Ein Wert in großen Ziffern, rechts daneben Zusatzinfos (z. B. „heute 12,3 kWh“, „lädt“ oder ein Akkubalken). Jeden Wert können Sie oben als eigene Seite aufnehmen („Groß: …“).</p>
-  <label class="chk"><input type="checkbox" id="${p}bsk">Groß-Werte ohne Aussage überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
-  <div id="${p}bigc"><h3>Großanzeige im Wechsel</h3><p class="hint">Eine einzige Seite, die die hier gewählten Werte nacheinander zeigt – praktisch, wenn die Seitenfolge kurz bleiben soll.</p>
-  <div class="bigsel">${BIGF.map((n,i)=>`<label class="chk"><input type="checkbox" id="${p}bf${i}">${n}</label>`).join('')}</div>
-  <label for="${p}bcy">Wert wechseln alle … Sekunden</label><input id="${p}bcy" type="number" min="0" max="600">
-  <p class="hint">0 = immer derselbe (erste gewählte) Wert.</p></div>
+  <h3>Großansichten</h3><p class="hint">Jede Großansicht zeigt genau einen Wert über das ganze Display, z. B. „Groß: Sonne jetzt“. Rechts steht nur, was die Zahl ist und die Einheit. „Akku als Bild“ zeigt den Füllstand ohne Zahl. Oben als Seiten hinzufügen.</p>
+  <label class="chk"><input type="checkbox" id="${p}bsk">Großansichten ohne Aussage überspringen (Sonne nachts, ruhender Akku, kein Überschuss …)</label>
+  <h3>Taster: zweimal kurz drücken</h3>
+  <label for="${p}bdbl">Doppelklick zeigt</label><select id="${p}bdbl"><option value="1">Info-Seite für 30 Sekunden (Adresse, WLAN, Fehlercodes)</option><option value="2">Tageswerte für 30 Sekunden</option><option value="3">zurück zur Startseite</option><option value="0">nichts (einfacher Druck reagiert dann etwas schneller)</option></select>
+  <p class="hint">Die Info-Seite hilft am Telefon: „Bitte zweimal kurz auf den Knopf drücken und vorlesen, was unten steht.“ Einmal kurz drücken beendet sie.</p>
   <h3>Hauptwerte</h3>
   <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Seite „Hauptwerte“ zeigen (wenn Platz ist)</label>
   <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne länger mehr, als im Haus verbraucht wird, zeigt das Display einen Tipp (z. B. „Jetzt Waschmaschine“).</p>
@@ -671,9 +678,9 @@ function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
   <p class="hint">Bei einer Störung wechselt das Display zwischen Meldung und Werten, damit beides lesbar bleibt.</p>
   <label for="${p}talt">Tipp im Wechsel mit der Startseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3"></details>`}
 function dispFormBind(p){const d=CFG.display;PO[p]=(d.order&&d.order.length?d.order:[0]).slice();poRender(p);poBind(p);
-  $('#'+p+'rot').value=d.rotateS;BIGF.forEach((n,i)=>$('#'+p+'bf'+i).checked=!!(d.bigMask&(1<<i)));$('#'+p+'bcy').value=d.bigCycleS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
+  $('#'+p+'rot').value=d.rotateS;$('#'+p+'bdbl').value=d.buttonDouble===undefined?1:d.buttonDouble;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
 function dispFormRead(p){
-  return {order:PO[p].slice(),rotateS:+$('#'+p+'rot').value,bigMask:BIGF.reduce((m,n,i)=>m|($('#'+p+'bf'+i).checked?1<<i:0),0)||1,bigCycleS:+$('#'+p+'bcy').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
+  return {order:PO[p].slice(),rotateS:+$('#'+p+'rot').value,buttonDouble:+$('#'+p+'bdbl').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
 
 // ---------- Ablauf
 function remUi(n){const e=$('#remn');if(e)e.textContent=n?`„Angemeldet bleiben“ ist auf ${n} ${n==1?'Gerät':'Geräten'} aktiv (je 30 Tage ab Anmeldung). „Überall abmelden“ beendet alle Anmeldungen sofort, auch diese hier.`:'„Angemeldet bleiben“ ist auf keinem Gerät aktiv. „Überall abmelden“ beendet trotzdem alle offenen Anmeldungen.'}
@@ -774,7 +781,7 @@ function lcdDraw(L){const c=$('#lcdc');if(!c||!L||!L.rows||L.rows.length<4)retur
 // Name der gerade gezeigten Seite (Nummer wie in Einstellungen → Anzeige)
 const LCDSPEC={5:'Störungsmeldung (im Wechsel mit der Seite)',6:'Einrichtung (Hotspot-Daten)',7:'Taster wird gehalten',8:'Werkseinstellungen',9:'Startbild',10:'Abgesicherter Modus'};
 function lcdLabel(L){if(L.slot===undefined)return '';if(L.page>=5)return LCDSPEC[L.page]||'Sondereinblendung';
-  const n=pgName(L.slot)+(L.slot===2&&BIGF[L.big]?' ('+BIGF[L.big]+')':'');return L.pos>=0?'Seite '+(L.pos+1)+': '+n:'Vorschau: '+n+' (nicht in der Folge)'}
+  if(L.page===4&&L.slot!==4||L.page===1&&L.slot!==1)return pgName(L.page)+' (Doppelklick am Taster)';const n=pgName(L.slot);return L.pos>=0?'Seite '+(L.pos+1)+': '+n:'Vorschau: '+n+' (nicht in der Folge)'}
 async function refresh(){
   if(inflight)return;inflight=true;
   try{ST=await api('/api/status',{timeout:8000});connState(true)}catch(e){connState(false);return}finally{inflight=false}
@@ -988,10 +995,36 @@ $('#safeexit').onclick=async()=>{if(!confirm('Im Normalbetrieb neu starten?'))re
 $('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});msg('#sm','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#sm',e.message)}};
 async function simSet(on){try{const r=await api('/api/sim',{method:'POST',body:on?{on:true,scenario:+$('#sim_sc').value,speed:+$('#sim_sp').value,startMin:+$('#sim_st').value,autoOffMin:+$('#sim_off').value}:{on:false}});msg('#simm',r.message,true);refresh()}catch(e){msg('#simm',e.message)}}
 $('#simon').onclick=()=>simSet(true);$('#simoff').onclick=()=>simSet(false);$('#simoff2').onclick=()=>simSet(false);
-$('#delb').onclick=async()=>{const sel=$('#delw');const what=sel.options[sel.selectedIndex].text;
+// QR-Code Version 3-M (29×29, bis 42 Zeichen; reicht genau für den Hotspot). Verfahren nach ISO/IEC 18004.
+function qr(txt){const N=29,D=44,E=26,by=[...new TextEncoder().encode(txt)];if(by.length>42)throw new Error('Text zu lang für den QR-Code');
+  const bits=[],put=(v,n)=>{while(n--)bits.push(v>>n&1)};put(4,4);put(by.length,8);by.forEach(b=>put(b,8));put(0,4);while(bits.length%8)bits.push(0);
+  const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));for(let i=0;cw.length<D;i++)cw.push(i%2?17:236);
+  const ex=[],lg=[];for(let i=0,v=1;i<255;i++){ex[i]=v;lg[v]=i;v=v<<1^(v>127?285:0)}const mul=(a,b)=>a&&b?ex[(lg[a]+lg[b])%255]:0;
+  let g=[1];for(let i=0;i<E;i++){const h=Array(g.length+1).fill(0);g.forEach((c,k)=>{h[k]^=c;h[k+1]^=mul(c,ex[i])});g=h}
+  const r=cw.concat(Array(E).fill(0));for(let i=0;i<D;i++){const f=r[i];if(f)g.forEach((c,k)=>r[i+k]^=mul(c,f))}
+  const all=cw.concat(r.slice(D)),m=[],fx=[];for(let i=0;i<N;i++){m.push(Array(N).fill(0));fx.push(Array(N).fill(0))}
+  const set=(y,x,v)=>{if(y>=0&&x>=0&&y<N&&x<N){m[y][x]=v?1:0;fx[y][x]=1}};
+  for(const[a,b]of[[3,3],[3,N-4],[N-4,3]])for(let y=-4;y<5;y++)for(let x=-4;x<5;x++){const d=Math.max(Math.abs(y),Math.abs(x));set(a+y,b+x,d!=2&&d!=4)}
+  for(let i=8;i<N-8;i++){set(6,i,i%2==0);set(i,6,i%2==0)}for(let y=-2;y<3;y++)for(let x=-2;x<3;x++)set(22+y,22+x,Math.max(Math.abs(y),Math.abs(x))!=1);
+  const fmt=k=>{let f=k<<10;for(let i=14;i>9;i--)if(f>>i&1)f^=1335<<i-10;f=(k<<10|f)^21522;const b=i=>f>>i&1;
+    for(let i=0;i<6;i++)set(i,8,b(i));set(7,8,b(6));set(8,8,b(7));set(8,7,b(8));for(let i=9;i<15;i++)set(8,14-i,b(i));for(let i=0;i<8;i++)set(8,N-1-i,b(i));for(let i=8;i<15;i++)set(N-15+i,8,b(i));set(N-8,8,1)};fmt(0);
+  let n=0;for(let x=N-1,up=1;x>0;x-=2,up^=1){if(x==6)x--;for(let i=0;i<N;i++){const y=up?N-1-i:i;for(const c of[x,x-1])if(!fx[y][c]){m[y][c]=n<all.length*8?all[n>>3]>>7-n%8&1:0;n++}}}
+  const M=[(y,x)=>(y+x)%2,(y,x)=>y%2,(y,x)=>x%3,(y,x)=>(y+x)%3,(y,x)=>((y>>1)+(x/3|0))%2,(y,x)=>y*x%2+y*x%3,(y,x)=>(y*x%2+y*x%3)%2,(y,x)=>((y+x)%2+y*x%3)%2];
+  const flip=k=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!fx[y][x]&&!M[k](y,x))m[y][x]^=1};
+  const bad=()=>{let p=0,d=0;for(let y=0;y<N;y++)for(const q of[0,1]){let c=0,l=-1;for(let x=0;x<N;x++){const v=q?m[x][y]:m[y][x];if(!q)d+=v;if(v==l){if(++c==5)p+=3;else if(c>5)p++}else{l=v;c=1}}}
+    for(let y=1;y<N;y++)for(let x=1;x<N;x++)if(m[y][x]==m[y-1][x]&&m[y][x]==m[y][x-1]&&m[y][x]==m[y-1][x-1])p+=3;return p+Math.floor(Math.abs(d*20/N/N-10))*10};
+  let best=0,lo=1e9;for(let k=0;k<8;k++){flip(k);fmt(k);const p=bad();if(p<lo){lo=p;best=k}flip(k)}flip(best);fmt(best);return m}
+function qrSvg(m){const n=m.length;let d='';m.forEach((r,y)=>r.forEach((v,x)=>{if(v)d+=`M${x+4} ${y+4}h1v1h-1z`}));return `<svg viewBox="0 0 ${n+8} ${n+8}" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><path fill="#fff" d="M0 0h${n+8}v${n+8}H0z"/><path fill="#000" d="${d}"/></svg>`}
+$('#qrb').onclick=async()=>{try{const h=await api('/api/hotspot');if(!h.ssid)throw new Error('Hotspot-Daten noch nicht bereit – bitte gleich noch einmal');
+  $('#qrs').innerHTML=qrSvg(qr(`WIFI:T:WPA;S:${h.ssid};P:${h.pass};;`));$('#qrt').textContent=`WLAN: ${h.ssid} · Passwort: ${h.pass}`;$('#qrc').classList.remove('hidden');$('#qrp').classList.remove('hidden');$('#qrb').classList.add('hidden')}catch(e){msg('#qrm',e.message)}};
+$('#qrp').onclick=()=>{document.body.classList.add('pqr');addEventListener('afterprint',()=>document.body.classList.remove('pqr'),{once:true});window.print()};
+$('#delw').onchange=()=>{const r=$('#delw').value==='range';$('#delr').classList.toggle('hidden',!r);if(r&&!$('#dela').value){const t=new Date(),d=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');$('#dela').value=$('#delz').value=d}};
+$('#delb').onclick=async()=>{const sel=$('#delw'),body={what:sel.value,confirm:'LOESCHEN'};let what=sel.options[sel.selectedIndex].text;
+  if(sel.value==='range'){const n=v=>+v.replace(/-/g,'');body.from=n($('#dela').value);body.to=n($('#delz').value);if(!body.from||!body.to||body.from>body.to)return msg('#delm','Bitte einen gültigen Zeitraum angeben (von – bis).');
+    what=body.from===body.to?'den '+dfmt(body.from):dfmt(body.from)+' bis '+dfmt(body.to)}
   const t=prompt('Wirklich löschen: „'+what+'“?\nDas lässt sich nicht rückgängig machen.\nZum Bestätigen LÖSCHEN eintippen:');if(t===null)return;
   if(!/^l(ö|oe)schen$/i.test(t.trim())){msg('#delm','Nicht gelöscht – Bestätigung stimmte nicht.');return}
-  try{const r=await api('/api/data/delete',{method:'POST',body:{what:sel.value,confirm:'LOESCHEN'}});msg('#delm',r.message,true)}catch(e){msg('#delm',e.message)}};
+  try{const r=await api('/api/data/delete',{method:'POST',body});msg('#delm',r.message,true)}catch(e){msg('#delm',e.message)}};
 $('#fac').onclick=async()=>{if(!confirm('Wirklich ALLES löschen (WLAN, Passwörter, Einstellungen, Tageswerte, gesamter Verlauf)?'))return;try{await api('/api/factory',{method:'POST',body:{confirm:'RESET'}});msg('#sm','Werkseinstellungen werden geladen. Danach Hotspot PV-Monitor-… verbinden.',true)}catch(e){msg('#sm',e.message)}};
 
 // ---------- Einrichtungsassistent

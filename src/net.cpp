@@ -11,6 +11,7 @@
 #include <lwip/sockets.h>
 
 #include "app_state.h"
+#include "config_store.h"
 #include "control.h"
 #include "diag.h"
 #include "logger.h"
@@ -50,15 +51,14 @@ bool linkUp() { return WiFi.status() == WL_CONNECTED && WiFi.STA.connected() && 
 const IPAddress kApIp(192, 168, 4, 1);
 
 void makeApCredentials() {
-  StateLock l;
-  if (g.apSsid[0]) return;
   uint8_t mac[6];
   WiFi.macAddress(mac);
-  snprintf(g.apSsid, sizeof g.apSsid, "PV-Monitor-%02X%02X", mac[4], mac[5]);
-  // gut lesbare Zeichen (keine 0/O/1/l/I)
-  const char* chars = "abcdefghjkmnpqrstuvwxyz23456789";
-  for (int i = 0; i < 8; ++i) g.apPass[i] = chars[esp_random() % strlen(chars)];
-  g.apPass[8] = 0;
+  char ssid[33], pass[9];
+  snprintf(ssid, sizeof ssid, "PV-Monitor-%02X%02X", mac[4], mac[5]);
+  store::hotspotPassword(pass);
+  StateLock l;
+  strcpy(g.apSsid, ssid);
+  strcpy(g.apPass, pass);
 }
 
 void openAp(const char* why) {
@@ -66,7 +66,6 @@ void openAp(const char* why) {
     apOpenedMs = nowMs();
     return;
   }
-  makeApCredentials();
   char ssid[33], pass[17];
   {
     StateLock l;
@@ -305,6 +304,7 @@ void netTask(void*) {
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // stabilere Verbindung, Webinterface reagiert schneller
+  makeApCredentials();   // MAC-Adresse ist erst mit laufendem WLAN bekannt
   webBegin();
   uint64_t lastNet = 0, lastWeb = 0, lastCare = 0;
   for (;;) {

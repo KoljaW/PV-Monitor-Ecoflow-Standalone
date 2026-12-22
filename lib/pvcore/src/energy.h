@@ -49,6 +49,7 @@ struct DayHistory {
   DayTotals days[kDays];  // days[0] = jüngster abgeschlossener Tag
   void push(const DayTotals& d);
   DayTotals sum(int lastN) const;
+  bool removeRange(uint32_t from, uint32_t to);  // Tage from..to (JJJJMMTT, einschließlich) entfernen; true = geändert
 };
 
 // Tipp "Viel Sonne": Einspeisung (bzw. Überschuss) über Schwelle für eine Mindestdauer.

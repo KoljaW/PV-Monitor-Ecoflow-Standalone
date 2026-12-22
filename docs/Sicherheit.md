@@ -16,7 +16,7 @@ die Passwörter, das Webinterface, Sicherungen oder Verbindungen nach außen bet
 | Zugangsdaten im Gerät | AES-256-GCM verschlüsselt im NVS, gerätespezifischer Zufallsschlüssel | mittel (Schlüssel liegt ebenfalls im Flash, siehe unten) |
 | Protokoll | Geheimnisse werden vor dem Speichern geschwärzt, keine E-Mail | gut |
 | Sicherung | Ohne Passwörter, Schlüssel, E-Mail. WLAN wird beim Einspielen nie geändert | gut |
-| Einrichtungs-Hotspot | WPA2, zufälliges 8-stelliges Passwort, steht nur auf dem Display | gut |
+| Einrichtungs-Hotspot | WPA2, 8-stelliges Passwort, je Gerät zufällig und fest (für den QR-Zettel), auch nach Werkseinstellungen. Zu sehen auf dem Display bei offenem Hotspot, auf dem Zettel und angemeldet unter `/api/hotspot`. Der Hotspot öffnet nur per Taste, ohne WLAN-Einrichtung oder nach 5 min WLAN-Ausfall; das Webpasswort gilt auch dort | gut |
 | Update | Nur angemeldet; Abbild wird geprüft (Größe, Magic, SHA-256); Rückfall auf die alte Version bei Fehlstart | mittel (keine Signatur, siehe unten) |
 | Zugriff von außen | Keiner. Keine Portfreigabe, kein Cloud-Dienst des Projekts | gut |
 | Ausführliches Protokoll | Start/Stopp nur angemeldet (`POST /api/trace`, `guard(true)`), Download wie das kurze Protokoll (`guard(false)`). Jede Zeile läuft durch dieselbe Schwärzung; der Kopf nennt Einstellungen ohne E-Mail, Passwörter, Schlüssel und Seriennummer; Web-Pfade ohne Abfrageteil | gut |

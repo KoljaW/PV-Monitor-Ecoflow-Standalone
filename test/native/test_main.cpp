@@ -468,6 +468,22 @@ TEST(energy_history_sum) {
   CHECK_NEAR(h.sum(7).sunWh, 7000, 0.1);
 }
 
+TEST(energy_history_remove_range) {
+  DayHistory h;
+  for (int d = 1; d <= 10; ++d) {
+    DayTotals t;
+    t.date = 20261200 + d;
+    t.sunWh = 1000;
+    h.push(t);
+  }
+  CHECK(!h.removeRange(20261101, 20261130));
+  CHECK(h.removeRange(20261204, 20261206));
+  CHECK(h.count == 7 && h.days[0].date == 20261210 && h.days[3].date == 20261207 && h.days[4].date == 20261203);
+  CHECK(h.days[7].date == 0);  // Rest geleert
+  CHECK_NEAR(h.sum(30).sunWh, 7000, 0.1);
+  CHECK(h.removeRange(20200101, 21001231) && h.count == 0);
+}
+
 TEST(surplus_tip) {
   SurplusTip t;
   Model m;
@@ -573,6 +589,17 @@ TEST(page_rotator_resumes_after_manual_or_holds) {
   CHECK(r.currentPage() != held);
 }
 
+// „Großanzeige im Wechsel“ (bis 0.9.24) wird beim Laden zu einzelnen Großansichten, an derselben Stelle
+TEST(old_cycling_big_page_becomes_single_views) {
+  JsonDocument d;
+  deserializeJson(d, R"({"display":{"order":[0,2,17,4],"bigMask":11}})");  // 11 = Sonne, Haus, Akkustand
+  Settings s;
+  settingsFromJson(d.as<JsonObjectConst>(), s, false);
+  CHECK(s.pageCount == 5);
+  const uint8_t want[] = {0, 16, 17, 19, 4};
+  for (int i = 0; i < 5; ++i) CHECK(s.pageOrder[i] == want[i]);
+}
+
 TEST(safe_mode_lcd_explains_itself) {
   UiContext c;
   c.message = E_SAFE;
@@ -620,7 +647,8 @@ TEST(big_page_and_info_page) {
   CHECK_STR(row(s, 3).c_str(), "Fehler: E05 E08     ");
 }
 
-TEST(big_page_all_fields_fit_and_show_extras) {
+// Großansichten: genau eine Zahl, nie zwei Werte oder zwei Einheiten auf einer Seite
+TEST(big_views_show_exactly_one_value) {
   UiContext c;
   c.timeValid = true;
   c.hour = 14;
@@ -630,6 +658,8 @@ TEST(big_page_all_fields_fit_and_show_extras) {
   c.today.houseWh = 8000;
   c.today.importWh = 2000;
   c.today.exportWh = 6300;
+  c.today.battInWh = 1500;
+  c.today.battOutWh = 900;
   c.model.sun = {842, Fresh::Ok, Origin::Ecoflow, 0};
   c.model.house = {9999, Fresh::Ok, Origin::Ecoflow, 0};
   c.model.grid = {-310, Fresh::Old, Origin::Shelly, 0};
@@ -643,34 +673,66 @@ TEST(big_page_all_fields_fit_and_show_extras) {
     LcdScreen s;
     renderPage(PageId::Big, c, s);
     CHECK(s.glyphCount() <= 8);
-    bool any = false;
-    for (int r = 0; r < 4; ++r)
-      for (int x = 0; x < 20; ++x) any |= s.code(r, x) != ' ';
-    CHECK(any);
+    std::string all;
+    for (int r = 0; r < 4; ++r) all += row(s, r) + "\n";
+    int units = 0;
+    for (const char* u : {"Watt", "kWh", "%"})
+      for (size_t p = all.find(u); p != std::string::npos; p = all.find(u, p + 1)) ++units;
+    if (all.find("kWh") == std::string::npos && all.find("kW") != std::string::npos) ++units;
+    CHECK(units == (f == static_cast<int>(BigField::Clock) || f == static_cast<int>(BigField::BattIcon) ? 0 : 1));
+    for (char ch = '0'; ch <= '9'; ++ch) CHECK(all.find(ch) == std::string::npos);  // keine zweite Zahl in kleiner Schrift
+    CHECK(std::strlen(bigFieldName(c.bigField)) > 3);
   }
   LcdScreen s;
-  c.bigField = BigField::Sun;
-  renderPage(PageId::Big, c, s);
-  CHECK(row(s, 1).find("heute") != std::string::npos);
-  CHECK(row(s, 2).find("12,3 kWh") != std::string::npos);
   c.bigField = BigField::Grid;
   renderPage(PageId::Big, c, s);
-  CHECK(row(s, 0).find("Einsp.") != std::string::npos);
-  CHECK(row(s, 2).find("6,3 kWh") != std::string::npos);
-  c.bigField = BigField::Soc;
+  CHECK(row(s, 0).find("Ein-") != std::string::npos && row(s, 1).find("speisung") != std::string::npos);
+  c.model.grid.w = 310;
   renderPage(PageId::Big, c, s);
-  CHECK(row(s, 1).find("l") != std::string::npos);  // "lädt"
-  CHECK(row(s, 2).find("#") != std::string::npos);  // Balken aus eigenen Zeichen
-  c.bigField = BigField::Autarky;
+  CHECK(row(s, 0).find("Netz-") != std::string::npos && row(s, 1).find("bezug") != std::string::npos);
+  c.model.grid = {0, Fresh::Missing, Origin::Shelly, 0};
   renderPage(PageId::Big, c, s);
-  CHECK(row(s, 0).find("Autarkie") != std::string::npos);
-  CHECK(row(s, 3).find("%") != std::string::npos);
-  c.bigField = BigField::HouseToday;
+  CHECK(row(s, 3).find("W") == std::string::npos);  // ohne Wert keine Einheit, keine Richtung
+  c.bigField = BigField::ExportToday;  // breiteste Zahl "12,3": Titel muss trotzdem passen
+  c.today.exportWh = 12345;
   renderPage(PageId::Big, c, s);
-  CHECK(row(s, 3).find("kWh") != std::string::npos);
-  c.bigField = BigField::Clock;
-  renderPage(PageId::Big, c, s);
-  CHECK(row(s, 0)[0] == ' ');  // zentriert
+  CHECK(row(s, 0).find("Einge-") != std::string::npos && row(s, 1).find("speist") != std::string::npos &&
+        row(s, 2).find("heute") != std::string::npos);
+  // Akku als Bild: Füllung wächst mit dem Akkustand
+  auto filled = [&](float soc) {
+    c.bigField = BigField::BattIcon;
+    c.model.soc.w = soc;
+    renderPage(PageId::Big, c, s);
+    CHECK(s.glyphCount() <= 8);
+    uint8_t full = s.code(1, 18);
+    int n = 0;
+    while (n < 18 && s.code(1, n) == full) ++n;
+    return n;
+  };
+  CHECK(filled(100) == 18 && filled(50) == 9 && filled(0) == 0);
+  for (int v = 0; v <= 100; ++v) filled(static_cast<float>(v));
+}
+
+// Startbild: Text stimmt, der Balken wächst, die eigenen Zeichen bleiben gleich (sonst flackert das LCD)
+TEST(boot_screen_animates_without_reloading_glyphs) {
+  for (LcdRom rom : {LcdRom::A00, LcdRom::A02}) {
+    LcdScreen s(rom);
+    renderBoot("0.9.25", 0, s);
+    CHECK_STR(row(s, 0).c_str(), "     PV-Monitor     ");
+    CHECK_STR(row(s, 1).c_str(), "   Version 0.9.25   ");
+    CHECK_STR(row(s, 2).c_str(), "     by KoljaW      ");
+    uint32_t id = s.glyphSetId();
+    int last = -1;
+    for (int i = 0; i <= 100; ++i) {
+      renderBoot("0.9.25", i / 100.0f, s);
+      CHECK(s.glyphSetId() == id);
+      int n = 0;
+      for (int x = 2; x < 18; ++x) n += s.code(3, x) != ' ';
+      CHECK(n >= last);
+      last = n;
+    }
+    CHECK(last == 16);
+  }
 }
 
 TEST(message_priority_and_rotation) {
@@ -796,7 +858,7 @@ TEST(settings_clamp_invalid_values) {
   t.led.rules[0].pattern = static_cast<LedPattern>(42);
   t.led.rules[1].prio = 0;
   t.led.maxPct = 0;
-  t.bigMask = 0;
+  t.buttonDouble = 9;
   t.pageTiming.manualReturnS = 0;  // 0 = anhalten bleibt erhalten
   t.clampAll();
   CHECK(t.wifiTxQdBm == 0);
@@ -806,7 +868,7 @@ TEST(settings_clamp_invalid_values) {
   CHECK(t.led.rules[0].pattern == LedPattern::Off);
   CHECK(t.led.rules[1].prio == 1);
   CHECK(t.led.maxPct == 1);
-  CHECK(t.bigMask != 0);
+  CHECK(t.buttonDouble == 1);
   CHECK(t.pageTiming.manualReturnS == 0);
 }
 
@@ -970,6 +1032,47 @@ TEST(button_short_hold_factory) {
     if (e != ButtonEvent::None) after = e;
   }
   CHECK(after == ButtonEvent::None);
+}
+
+TEST(button_double_click) {
+  Button b;
+  b.setDoubleMs(350);
+  uint64_t t = 1000;
+  int shorts = 0, doubles = 0, holds = 0, downs = 0;
+  auto run = [&](bool down, int ms) {
+    for (int i = 0; i < ms; i += 10) {
+      t += 10;
+      ButtonEvent e = b.update(down, t);
+      shorts += e == ButtonEvent::Short;
+      doubles += e == ButtonEvent::Double;
+      holds += e == ButtonEvent::HoldStarted;
+      downs += b.justPressed();
+    }
+  };
+  run(true, 100);
+  run(false, 200);
+  CHECK(shorts == 0 && downs == 1);  // wartet noch auf den zweiten Druck, das Drücken selbst ist sofort bekannt
+  run(false, 300);
+  CHECK(shorts == 1 && doubles == 0);
+  run(true, 100);
+  run(false, 150);
+  run(true, 100);
+  CHECK(doubles == 1);  // schon beim zweiten Drücken
+  run(false, 1000);
+  CHECK(shorts == 1 && doubles == 1);  // Loslassen zählt nicht noch einmal
+  for (int i = 0; i < 2; ++i) {  // zwei langsame Drücke: zweimal kurz
+    run(true, 100);
+    run(false, 600);
+  }
+  CHECK(shorts == 3 && doubles == 1);
+  run(true, 6000);  // lange halten bleibt unverändert
+  CHECK(holds == 1);
+  run(false, 500);
+  CHECK(shorts == 3);
+  b.setDoubleMs(0);  // abgeschaltet: kurzer Druck wirkt sofort beim Loslassen
+  run(true, 100);
+  run(false, 50);
+  CHECK(shorts == 4);
 }
 
 // ----------------------------------------------------------------- Überwachung
@@ -1381,12 +1484,12 @@ TEST(page_rotator_web_step_and_preview) {
   p.step(-1, false, false);
   CHECK(p.currentPage() == PageId::Info);
   // Vorschau ausgeschalteter Seiten: nach der Folge kommen alle übrigen (Großanzeige, einzelne Großwerte …)
-  p.step(+1, false, true);  // Info (letzte der Folge) -> Großanzeige im Wechsel (Tipp ohne Überschuss übersprungen)
-  CHECK(p.currentPage() == PageId::Big && p.current() == 2 && p.position() == -1);
+  p.step(+1, false, true);  // Info (letzte der Folge) -> erste Großansicht (Tipp ohne Überschuss übersprungen)
+  CHECK(p.currentPage() == PageId::Big && p.current() == kSlotBig0 + 0 && p.position() == -1);
   p.tick(1, false, E_NONE);
-  CHECK(p.current() == 2);  // Vorschau bleibt stehen
+  CHECK(p.current() == kSlotBig0 + 0);  // Vorschau bleibt stehen
   p.step(+1, false, true);
-  CHECK(p.current() == kSlotBig0 + 0 && p.currentPage() == PageId::Big);  // Sonne groß
+  CHECK(p.current() == kSlotBig0 + 1 && p.currentPage() == PageId::Big);
   p.step(-1, false, true);
   p.step(-1, false, true);
   CHECK(p.currentPage() == PageId::Info);
@@ -1420,9 +1523,12 @@ TEST(page_order_free_with_single_big_values) {
   CHECK(r.current() == 1);
   r.resume();
   CHECK(r.current() == kSlotBig0 + 3);
+  r.next(false);
+  r.home();  // Doppelklick „zur Startseite“
+  CHECK(r.current() == kSlotBig0 + 3 && r.holdLeftS() == -1);
   // Bereinigen: doppelte/ungültige raus, Tipp nie Startseite, nie leer
-  uint8_t bad[] = {3, 3, 99, 1, 17, 17};
-  int n = normalizePageOrder(bad, 6);
+  uint8_t bad[] = {3, 3, 99, 1, 2, 17, 17};  // 2 = „im Wechsel“, gibt es nicht mehr
+  int n = normalizePageOrder(bad, 7);
   CHECK(n == 3 && bad[0] == 1 && bad[1] == 3 && bad[2] == 17);
   uint8_t onlyTip[kPageSlots] = {3};
   CHECK(normalizePageOrder(onlyTip, 1) == 2 && onlyTip[0] == 0 && onlyTip[1] == 3);
@@ -1463,8 +1569,7 @@ TEST(backup_roundtrip_keeps_every_setting) {
   a.pageOrder[3] = 4;
   a.rotateS = 20;
   a.showBattPower = true;
-  a.bigMask = 0x1FF;
-  a.bigCycleS = 12;
+  a.buttonDouble = 3;
   a.bigSkipIdle = false;
   a.tipThresholdW = 700;
   a.tipMinMinutes = 25;

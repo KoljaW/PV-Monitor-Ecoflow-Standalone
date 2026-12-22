@@ -143,6 +143,8 @@ struct AppState {
   uint8_t lcdBig = 0;              // gezeigter Großwert (BigField), wenn lcdPage = Big
   volatile uint8_t reqDataDelete = 0;  // Daten löschen: Bits kDelCurves | kDelDays | kDelRecent
 
+  uint32_t delFrom = 0, delTo = 0;     // Zeitraum für kDelRange (JJJJMMTT, einschließlich)
+
   SimState sim;
   // Ausführliches Protokoll (Fernhilfe, src/trace.cpp)
   struct {
@@ -164,6 +166,8 @@ extern AppState g;
 constexpr uint8_t kDelCurves = 1;  // Tageskurven im Archiv (Aufgabe log)
 constexpr uint8_t kDelDays = 2;    // Tageswerte und Monatssummen im Archiv (Aufgabe log)
 constexpr uint8_t kDelRecent = 4;  // heutige Tageswerte und 31-Tage-Liste im NVS (Aufgabe ui)
+constexpr uint8_t kDelRange = 8;         // g.delFrom..g.delTo im Archiv (Aufgabe log)
+constexpr uint8_t kDelRecentRange = 16;  // derselbe Zeitraum im NVS (Aufgabe ui)
 
 // Simulation ein-/ausschalten (nimmt die Sperre selbst; aus jeder Aufgabe erlaubt)
 bool simStart(uint8_t scenario, uint16_t speed, uint16_t autoOffMin, int16_t startMin);

@@ -59,10 +59,7 @@ struct Settings {
   uint8_t pageCount = 1;
   uint16_t rotateS = 0;     // 0 = nicht durchblättern
   bool showBattPower = false;
-  BigField bigField = BigField::Sun;  // alt (bis 0.9.1): nur ein Wert
-  uint16_t bigMask = (1u << 0) | (1u << 1) | (1u << 3);  // Großanzeige: gewählte Werte (Bit je BigField)
-  uint16_t bigCycleS = 8;     // Wechsel alle ... s (0 = kein Wechsel, nur wenn ein Wert wegfällt)
-  bool bigSkipIdle = true;    // Unwichtiges überspringen (Sonne nachts, ruhender Akku ...)
+  bool bigSkipIdle = true;    // Großansichten ohne Aussage überspringen (Sonne nachts, ruhender Akku ...)
   uint16_t tipThresholdW = 400;
   uint16_t tipMinMinutes = 10;
   PageTiming pageTiming;
@@ -70,6 +67,7 @@ struct Settings {
   bool webPageNav = true;    // erlaubt
   bool webPageWake = false;  // weckt die Anzeige im Dunkeln (sonst nur Spiegel im Web)
   bool webPageAll = false;   // auch ausgeschaltete Seiten zur Vorschau zeigen
+  uint8_t buttonDouble = 1;  // Taster zweimal kurz: 0 nichts, 1 Info-Seite, 2 Tageswerte (je 30 s), 3 zur Startseite
   uint8_t lcdColor = 0;      // Farbe des Display-Bilds im Webinterface (0 gelbgrün, 1 blau, 2 grün, 3 bernstein, 4 weiß)
 
   // Weiße Status-LED (GPIO0)

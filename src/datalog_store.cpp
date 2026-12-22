@@ -211,6 +211,9 @@ bool begin() {
     LOGW("dlog", "Datenarchiv nicht verfügbar (Partition 'log' fehlt?)");
     return false;
   }
+  // Reste eines beim Schreiben unterbrochenen Vorgangs (Stromausfall)
+  for (const char* p : {"/x.tmp", "/r.tmp"})
+    if (LittleFS.exists(p)) LittleFS.remove(p);
   LittleFS.mkdir("/d");
   LittleFS.mkdir("/c");
   {
@@ -440,6 +443,107 @@ int wipeDays() {
   int n = wipeDir("/d", [](uint32_t y, char* o, size_t c) { dayPath(static_cast<uint16_t>(y), o, c); });
   if (LittleFS.exists("/m.bin") && LittleFS.remove("/m.bin")) ++n;
   LOGI("dlog", "Daten löschen: Tageswerte und Monatssummen gelöscht (%d Dateien)", n);
+  return n;
+}
+
+namespace {
+constexpr const char* kTmp = "/x.tmp";
+
+uint32_t lastDayOf(uint32_t yyyymm) {
+  uint32_t y = yyyymm / 100, m = yyyymm % 100;
+  if (m == 2) return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) ? 29 : 28;
+  return m == 4 || m == 6 || m == 9 || m == 11 ? 30 : 31;
+}
+
+// Neue Fassung einer Datei fertigstellen: in einem Schritt ersetzen (LittleFS benennt auch bei Stromausfall ganz oder gar
+// nicht um). ok = false: alte Datei bleibt, wie sie war.
+bool commitTmp(const char* path, bool ok) {
+  if (ok && LittleFS.rename(kTmp, path)) return true;
+  LittleFS.remove(kTmp);
+  return false;
+}
+
+File openTmp(const char* magic, uint16_t recSize) {
+  File f = LittleFS.open(kTmp, "w");
+  FileHead h{};
+  memcpy(h.magic, magic, 3);
+  h.version = 1;
+  h.recSize = recSize;
+  if (f && f.write(reinterpret_cast<uint8_t*>(&h), sizeof h) != sizeof h) f.close();
+  return f;
+}
+
+// Tage from..to aus einer Jahresdatei entfernen, Datensatz für Datensatz (ein Jahr im Arbeitsspeicher wären 16 KB und mehr)
+int dropDays(const char* path, uint32_t from, uint32_t to) {
+  int gone = 0, kept = 0;
+  readRecords<pv::DayTotals>(path, "PVD", [&](const pv::DayTotals& d) { d.date < from || d.date > to ? ++kept : ++gone; });
+  if (!gone) return 0;
+  if (!kept) return LittleFS.remove(path) ? gone : 0;
+  File f = openTmp("PVD", sizeof(pv::DayTotals));
+  bool ok = static_cast<bool>(f);
+  readRecords<pv::DayTotals>(path, "PVD", [&](const pv::DayTotals& d) {
+    if (ok && (d.date < from || d.date > to)) ok = f.write(reinterpret_cast<const uint8_t*>(&d), sizeof d) == sizeof d;
+  });
+  if (f) f.close();
+  return commitTmp(path, ok) ? gone : 0;
+}
+}  // namespace
+
+int wipeRange(uint32_t from, uint32_t to) {
+  if (!g_ok || !from || from > to) return 0;
+  Lock l;
+  int n = 0;
+  std::vector<uint32_t> c, y;
+  listDir("/c", c);
+  for (uint32_t x : c) {
+    if (x < from || x > to) continue;
+    char p[24];
+    curvePath(x, p, sizeof p);
+    if (LittleFS.remove(p)) ++n;
+  }
+  listDir("/d", y);
+  for (uint32_t x : y) {
+    if (x < from / 10000 || x > to / 10000) continue;
+    char p[24];
+    dayPath(static_cast<uint16_t>(x), p, sizeof p);
+    n += dropDays(p, from, to);
+  }
+  // Monatssummen: betroffene aus den verbliebenen Tagen neu bilden; ohne Tage entfällt der Monat. Gibt es zu dem Jahr keine
+  // Tageswerte mehr (nach Jahren aufgeräumt), bleibt die Summe stehen, außer der ganze Monat wird gelöscht.
+  std::vector<pv::PeriodTotals> months;
+  bool changed = false;
+  readRecords<pv::PeriodTotals>("/m.bin", "PVM", [&](const pv::PeriodTotals& m) { months.push_back(m); });
+  for (size_t i = 0; i < months.size();) {
+    uint32_t first = months[i].key * 100 + 1, last = months[i].key * 100 + lastDayOf(months[i].key);
+    if (last < from || first > to) {
+      ++i;
+      continue;
+    }
+    pv::PeriodTotals m;
+    m.key = months[i].key;
+    char p[24];
+    dayPath(static_cast<uint16_t>(m.key / 100), p, sizeof p);
+    bool haveYear = std::find(y.begin(), y.end(), m.key / 100) != y.end();
+    readRecords<pv::DayTotals>(p, "PVD", [&](const pv::DayTotals& d) {
+      if (d.date / 100 == m.key) pv::addDay(m, d);
+    });
+    if (m.days) months[i++] = m;
+    else if (haveYear || (from <= first && to >= last)) months.erase(months.begin() + i);
+    else {
+      ++i;
+      continue;
+    }
+    changed = true;
+  }
+  if (changed && months.empty()) LittleFS.remove("/m.bin");
+  else if (changed) {
+    File f = openTmp("PVM", sizeof(pv::PeriodTotals));
+    size_t len = months.size() * sizeof(pv::PeriodTotals);
+    bool ok = f && f.write(reinterpret_cast<const uint8_t*>(months.data()), len) == len;
+    if (f) f.close();
+    commitTmp("/m.bin", ok);
+  }
+  LOGI("dlog", "Daten löschen: %lu bis %lu, %d Einträge", static_cast<unsigned long>(from), static_cast<unsigned long>(to), n);
   return n;
 }
 

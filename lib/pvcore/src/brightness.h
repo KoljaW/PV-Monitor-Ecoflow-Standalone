@@ -78,6 +78,8 @@ class BrightnessController {
   // luxIn >= 0: bereits berechneter Lux-Wert (LdrEstimator), sonst aus mv berechnet
   BrightnessOut update(float mv, float dtS, const BrightnessSettings& s, bool wake, bool forceOff, float luxIn = -2);
   void reset();
+  // Nach einem Neustart im Dunkeln: aus bleiben, statt erst nach der Wartezeit wieder auszugehen
+  void startDark() { dark_ = true; current_ = 0; }
 
  private:
   float filtLux_ = -1;

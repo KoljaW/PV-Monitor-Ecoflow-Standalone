@@ -7,7 +7,8 @@ namespace pv {
 // ---------------------------------------------------------------- Taster
 enum class ButtonEvent : uint8_t {
   None,
-  Short,         // kurz gedrückt und losgelassen
+  Short,         // kurz gedrückt und losgelassen (mit Doppelklick: erst, wenn kein zweiter Druck folgt)
+  Double,        // zweimal kurz (setDoubleMs > 0), kommt schon beim zweiten Drücken
   HoldStarted,   // 5 s erreicht -> Countdown zeigen
   SetupRelease,  // zwischen 5 und 15 s losgelassen -> Einrichtung/IP
   Factory,       // 15 s erreicht -> Werkseinstellungen
@@ -15,14 +16,20 @@ enum class ButtonEvent : uint8_t {
 
 class Button {
  public:
+  // Zeitfenster für den zweiten Druck nach dem Loslassen; 0 = kein Doppelklick, kurzer Druck wirkt sofort
+  void setDoubleMs(uint16_t ms) { doubleMs_ = ms; }
   ButtonEvent update(bool pressedRaw, uint64_t nowMs);
+  bool justPressed() const { return justPressed_; }  // in diesem Durchlauf gedrückt (Display sofort wecken)
   bool holding() const { return pressed_ && holdShown_; }
   int heldSeconds(uint64_t nowMs) const { return pressed_ ? static_cast<int>((nowMs - downMs_) / 1000) : 0; }
 
  private:
   bool raw_ = false, pressed_ = false;
   uint64_t rawChangeMs_ = 0, downMs_ = 0;
-  bool holdShown_ = false, factoryFired_ = false;
+  bool holdShown_ = false, factoryFired_ = false, justPressed_ = false;
+  uint16_t doubleMs_ = 0;
+  uint64_t shortAtMs_ = 0;   // Loslassen des ersten Drucks, 0 = keiner wartet
+  bool isSecond_ = false;    // dieser Druck war der zweite eines Doppelklicks: Loslassen zählt nicht mehr
 };
 
 // ------------------------------------------------------- Wachsende Pausen

@@ -135,6 +135,7 @@ const char* statusLine(int code) {
     case 401: return "401 Unauthorized";
     case 403: return "403 Forbidden";
     case 404: return "404 Not Found";
+    case 409: return "409 Conflict";
     case 413: return "413 Payload Too Large";
     case 421: return "421 Misdirected Request";
     case 429: return "429 Too Many Requests";
@@ -1577,6 +1578,16 @@ void handleDataDelete() {
   else if (!strcmp(w, "days")) m = kDelDays;
   else if (!strcmp(w, "recent")) m = kDelRecent;
   else if (!strcmp(w, "all")) m = kDelCurves | kDelDays | kDelRecent;
+  else if (!strcmp(w, "range")) {
+    uint32_t a = in["from"] | 0u, b = in["to"] | 0u;
+    auto valid = [](uint32_t d) { return d >= 20200101 && d <= 21001231 && d / 100 % 100 >= 1 && d / 100 % 100 <= 12 && d % 100 >= 1 && d % 100 <= 31; };
+    if (!valid(a) || !valid(b) || a > b) return sendMsg(400, "Bitte einen gültigen Zeitraum angeben (von – bis)");
+    StateLock l;
+    if (g.reqDataDelete) return sendMsg(409, "Es wird gerade schon gelöscht – bitte gleich noch einmal");
+    g.delFrom = a;
+    g.delTo = b;
+    m = kDelRange | kDelRecentRange;
+  }
   else return sendMsg(400, "Was soll gelöscht werden?");
   if ((m & (kDelCurves | kDelDays)) && !dlog::available() && m != (kDelCurves | kDelDays | kDelRecent))
     return sendMsg(503, "Datenarchiv nicht verfügbar");
@@ -1586,6 +1597,18 @@ void handleDataDelete() {
   }
   LOGI("web", "Daten löschen angefordert: %s", w);
   sendMsg(200, "Wird gelöscht – in wenigen Sekunden erledigt. Einstellungen bleiben erhalten.");
+}
+
+// Zugang zum Einrichtungs-Hotspot für den QR-Zettel (steht auch offen auf dem Display, sobald der Hotspot offen ist)
+void handleHotspot() {
+  if (!guard(false)) return;
+  JsonDocument d;
+  {
+    StateLock l;
+    d["ssid"] = g.apSsid;
+    d["pass"] = g.apPass;
+  }
+  sendJson(200, d);
 }
 
 void handleFactory() {
@@ -1783,6 +1806,7 @@ void webBegin() {
   on("/api/led/test", HTTP_POST, H(handleLedTest));
   on("/api/page", HTTP_POST, H(handlePage));
   on("/api/factory", HTTP_POST, H(handleFactory));
+  on("/api/hotspot", HTTP_GET, H(handleHotspot));
   on("/api/sim", HTTP_POST, H(handleSim));
   on("/api/data/delete", HTTP_POST, H(handleDataDelete));
   on("/api/update", HTTP_POST, H(handleUpdate));

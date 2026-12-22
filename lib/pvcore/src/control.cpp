@@ -11,6 +11,7 @@ ButtonEvent Button::update(bool rawNow, uint64_t now) {
     rawChangeMs_ = now;
   }
   ButtonEvent ev = ButtonEvent::None;
+  justPressed_ = false;
   bool stable = (now - rawChangeMs_) >= 30;  // 30 ms Entprellung
   if (stable && raw_ != pressed_) {
     pressed_ = raw_;
@@ -18,13 +19,25 @@ ButtonEvent Button::update(bool rawNow, uint64_t now) {
       downMs_ = now;
       holdShown_ = false;
       factoryFired_ = false;
+      justPressed_ = true;
+      isSecond_ = shortAtMs_ != 0;
+      if (isSecond_) {
+        shortAtMs_ = 0;
+        ev = ButtonEvent::Double;
+      }
     } else {
       uint64_t held = now - downMs_;
       if (factoryFired_) ev = ButtonEvent::None;
       else if (held >= 5000) ev = ButtonEvent::SetupRelease;
+      else if (isSecond_) ev = ButtonEvent::None;
+      else if (doubleMs_) shortAtMs_ = now ? now : 1;  // auf einen zweiten Druck warten
       else ev = ButtonEvent::Short;
       holdShown_ = false;
     }
+  }
+  if (shortAtMs_ && !pressed_ && !raw_ && now - shortAtMs_ >= doubleMs_) {
+    shortAtMs_ = 0;
+    ev = ButtonEvent::Short;
   }
   if (pressed_ && !factoryFired_) {
     uint64_t held = now - downMs_;

@@ -25,7 +25,7 @@ Für die Person, die das Gerät eingerichtet hat und Fernhilfe leistet.
    Dafür gibt es den Absturzbericht. Höchstens 128 KB und 80 Schreibvorgänge pro Tag (Flash schonen).
 4. Alternativ Foto der Diagnoseseite: Neustartgrund, Laufzeit, WLAN-Stärke, letzter Datenempfang, Version.
 
-Ohne Webinterface: Taste kurz drücken, bis die **Info-Seite** kommt (falls zugeschaltet): Uhrzeit, IP, WLAN-Stärke,
+Ohne Webinterface, z. B. am Telefon: Taste **zweimal kurz** drücken, dann steht 30 Sekunden lang die **Info-Seite** da: Uhrzeit, IP, WLAN-Stärke,
 Version, Fehlercodes.
 
 ## Fehlercodes
@@ -205,7 +205,7 @@ alten Sicherung, wird automatisch auf `api-e.ecoflow.com` zurückgesetzt.
 
 Taste **15 s** halten (Countdown auf dem LCD, Loslassen bricht ab) **oder** Webinterface → Diagnose →
 Werkseinstellungen. Löscht WLAN, Passwörter, Schlüssel, Einstellungen, Tageswerte, MQTT-Client-ID und den gesamten Verlauf samt
-Fernhilfe-Aufzeichnung.
+Fernhilfe-Aufzeichnung. Nur das zufällige Hotspot-Passwort bleibt, damit der QR-Zettel gültig ist.
 **Vor jeder Weitergabe des Geräts durchführen.**
 
 Webpasswort vergessen → nur über Werkseinstellungen (absichtlich, keine Hintertür).
@@ -224,7 +224,8 @@ feste IP im Router, WLAN-Empfang des Shelly prüfen (Shelly-App). Ausführlich: 
 
 ## Daten löschen
 
-Webinterface → Diagnose → **Daten löschen**: Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit
+Webinterface → Diagnose → **Daten löschen**: einen Tag oder Zeitraum (z. B. wenn am Einrichtungstag ein Vorzeichen falsch
+stand; Monats- und Jahressummen werden neu berechnet), Tageskurven, Tageswerte/Monate/Jahre im Archiv, heutige Werte mit
 31-Tage-Liste oder alles. Einstellungen und Zugangsdaten bleiben. Zur Sicherheit muss man „LÖSCHEN“ eintippen. Vorher
 am besten **Archiv sichern**. Einzelheiten: [Datenhaltung.md](Datenhaltung.md#daten-löschen).
 
