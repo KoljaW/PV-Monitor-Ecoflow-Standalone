@@ -61,8 +61,9 @@ aufspielen. Begründung und Lebensdauer: [Datenhaltung.md](Datenhaltung.md).
    ```
 
 3. Auf `main` pushen und den grünen Lauf unter **Actions** abwarten.
-4. Tag setzen. GitHub baut die Firmware noch einmal und legt die Veröffentlichung mit Datei und Text aus dem
-   Änderungsverlauf selbst an:
+4. Veröffentlichung anlegen: auf GitHub **Releases → Draft a new release**, als Tag `v1.2.3` eintippen („Create new tag“),
+   **Publish release**. GitHub baut die Firmware noch einmal und ergänzt nach etwa 2 Minuten Datei und Text aus dem
+   Änderungsverlauf. Oder mit einem Tag über Git:
 
    ```bash
    git tag v1.2.3

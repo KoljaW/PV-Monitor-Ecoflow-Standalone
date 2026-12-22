@@ -53,4 +53,10 @@ jobs:
           mv firmware.bin "pv-monitor-$V.bin"
           awk -v v="$V" '$0 ~ "^## "v"( |$)"{p=1;next} /^## /{p=0} p' CHANGELOG.md > notes.md
           case "$V" in 0.*) PRE=--prerelease;; *) PRE=;; esac  # vor 1.0 sind es Testversionen
-          gh release create "$TAG" "pv-monitor-$V.bin" --title "PV Monitor $V" --notes-file notes.md $PRE
+          # Auf der Webseite angelegt? Dann gibt es die Veröffentlichung schon: nur Datei und Text ergänzen
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "pv-monitor-$V.bin" --clobber
+            gh release edit "$TAG" --title "PV Monitor $V" --notes-file notes.md $PRE
+          else
+            gh release create "$TAG" "pv-monitor-$V.bin" --title "PV Monitor $V" --notes-file notes.md $PRE
+          fi
