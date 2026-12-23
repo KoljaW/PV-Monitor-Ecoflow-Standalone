@@ -101,6 +101,11 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 static bool g_validated = false;
 bool firmwareValidated() { return g_validated; }
+// Die zuletzt eingespielte Firmware wurde vom Bootloader verworfen (Absturz oder Stecker gezogen in der Probeminute)
+bool firmwareRejected() {
+  static const bool rejected = esp_ota_get_last_invalid_partition() != nullptr;
+  return rejected;
+}
 
 static void validateFirmware() {
   const esp_partition_t* run = esp_ota_get_running_partition();
@@ -1109,6 +1114,9 @@ void setup() {
 
   LOGI("sys", "PV Monitor %s, Start #%u, Grund: %s, Partition %s%s", PV_FW_VERSION, static_cast<unsigned>(g.bootCount),
        resetReasonText(g.resetReason), runningPartitionLabel(), g.safeMode ? " - ABGESICHERTER MODUS" : "");
+  if (firmwareRejected())
+    LOGW("update", "Letztes Update verworfen (kein sauberer Start oder in der ersten Minute ausgesteckt), es läuft wieder %s",
+         PV_FW_VERSION);
   if (!had) LOGI("cfg", "Keine Einstellungen gefunden - Einrichtung nötig");
   if (!lcd.present()) LOGW("lcd", "Kein LCD am I2C-Bus gefunden");
   else LOGI("lcd", "LCD an Adresse 0x%02X", lcd.address());

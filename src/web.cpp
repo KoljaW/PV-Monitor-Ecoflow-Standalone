@@ -542,8 +542,16 @@ void handleIndex() {
   httpd_resp_set_hdr(R, "Content-Security-Policy",
                      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                      "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  uint64_t t0 = nowMs();
   if (same) httpd_resp_send(R, nullptr, 0);
   else httpd_resp_send(R, reinterpret_cast<const char*>(kWebIndexGz), sizeof kWebIndexGz);
+  // „Seite lädt lange“: Lag es am Speicher, am WLAN oder gar nicht am Gerät?
+  unsigned ms = static_cast<unsigned>(nowMs() - t0);
+  if (ms > 3000)
+    LOGW("web", "Webseite langsam gesendet: %u ms, davon %u ms auf Speicher gewartet, frei %u B", ms,
+         static_cast<unsigned>(sendWaitMs), static_cast<unsigned>(ESP.getFreeHeap()));
+  else
+    LOGD("web", "Webseite gesendet: %u ms%s", ms, same ? " (unverändert)" : "");
 }
 
 void handleSession() {
@@ -855,6 +863,7 @@ void handleStatus() {
   }
   s["partition"] = runningPartitionLabel();
   s["validated"] = firmwareValidated();
+  s["updRejected"] = firmwareRejected();
   s["lux"] = g.lux < 0 ? -1 : (g.lux < 10 ? roundf(g.lux * 100) / 100 : roundf(g.lux * 10) / 10);
   s["ldrMv"] = roundf(g.ldrMv);
   s["ldrMvAssist"] = roundf(g.ldrMvAssist);

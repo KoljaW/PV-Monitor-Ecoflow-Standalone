@@ -120,6 +120,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
     Neustart, Gerätename, Zeitzone, Zeitserver), Simulation, Vergleichswerte, Zähler, Speicher, dBm und mV.
   - Jede Einstellung bekommt eine kurze Erklärung (`.hint`). Aussagen darin am Code prüfen. Beschriftung kurz, Einheiten
     ausgeschrieben, Zusätze in den Hilfetext statt in Klammern. Jedes Feld hat ein `<label for>`.
+- Nach Update/Neustart nie blind nach fester Zeit neu laden, sondern mit `comeBack()` warten. Die Version in der Kopfzeile
+  kommt aus jeder Statusabfrage (`verCheck()`), nicht nur vom Laden der Seite.
 - **Gestaltung:** Bereiche in Einstellungen/Diagnose sind `.card.fold` mit `data-sub` (Kurzbeschreibung), einer offen.
   Abhängige Felder: `data-if="Schalter-ID"`. Karten mit `data-save` werden bei Änderungen `dirty`; ein Speichern darf
   andere `dirty`-Karten nicht neu füllen. Farben nur über die CSS-Variablen: Text ≥ 4,5:1, Ränder von Feldern (`--fld`)

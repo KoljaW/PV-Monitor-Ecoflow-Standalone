@@ -7,8 +7,10 @@ Es gibt eine Firmware für alle Geräte. Der normale Weg ist das Update über da
 1. Datei holen: auf der Projektseite unter **Releases** die Datei `pv-monitor-….bin`. Für einen Zwischenstand: Reiter
    **Actions** → oberster grüner Lauf → ganz unten **Artifacts → firmware** → ZIP entpacken → `firmware.bin`
    (angemeldet, 30 Tage verfügbar).
-2. Webinterface → **Diagnose → Update → Datei auswählen** → **Update starten**. Etwa 30 s warten, nicht ausstecken.
-3. Seite neu laden. Unter **Diagnose → Gerät** steht die neue Version, in der ersten Minute mit dem Zusatz „auf Probe“.
+2. Webinterface → **Diagnose → Update → Datei auswählen** → **Update starten**. Nicht ausstecken.
+3. Die Seite wartet, bis das Gerät wieder da ist, und lädt sich dann selbst neu. Oben rechts steht die neue Version.
+4. **Danach noch eine Minute eingesteckt lassen.** So lange prüft das Gerät die neue Version (**Diagnose → Gerät**: „wird
+   noch geprüft“). Wird es vorher ausgesteckt, startet wieder die alte.
 
 Einstellungen, Zugangsdaten und Verlauf bleiben erhalten. Das Gerät hat zwei Firmware-Plätze: Erst nach 60 s stabilem
 Lauf gilt die neue Version als gut. Stürzt sie vorher ab, startet der Bootloader wieder die alte.
@@ -16,6 +18,8 @@ Lauf gilt die neue Version als gut. Stürzt sie vorher ab, startet der Bootloade
 | Meldung | Lösung |
 |---|---|
 | „Datei ungültig …“ | Falsche Datei, es muss die Firmware `.bin` sein (nicht das ZIP) |
+| „Letztes Update: wurde nicht übernommen“ | Die neue Version startete nicht sauber oder das Gerät wurde in der ersten Minute ausgesteckt. Noch einmal einspielen, sonst Protokoll schicken |
+| Oben steht die alte Version, auf dem Display die neue | Bis 0.9.28 ein Anzeigefehler: Seite neu laden. Ab 0.9.29 lädt sie sich selbst neu |
 | Upload bricht ab | WLAN schwach: näher an den Router gehen und noch einmal. Die alte Version läuft weiter |
 | „Zu wenig freier Speicher …“ | Gerät neu starten, noch einmal versuchen |
 

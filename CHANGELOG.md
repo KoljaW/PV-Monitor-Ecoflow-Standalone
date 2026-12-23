@@ -2,6 +2,15 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 0.9.29 – 23.12.2026
+
+- Nach einem Update zeigte eine schon offene Webseite oben weiter die alte Version. Jetzt steht dort immer die Version,
+  die das Gerät meldet, und eine veraltete Seite lädt sich einmal selbst neu (nicht bei ungespeicherten Änderungen).
+- Nach Update und Neustart wartet die Seite, bis das Gerät wirklich wieder antwortet, statt blind nach 25 Sekunden neu zu
+  laden. War es noch nicht im WLAN, hing der Browser und zeigte so lange die alte Seite.
+- Hinweis auf die Probeminute nach einem Update. Verworfene Updates stehen in der Diagnose und im Protokoll.
+- Langsames Ausliefern der Webseite steht mit Ursache im Protokoll, die Ladezeit im Browser in der Diagnose (Experte).
+
 ## 0.9.28 – 23.12.2026
 
 - Aussehen der Webseite wählbar: hell, dunkel oder automatisch (Einstellungen → Aussehen), je Browser. Bisher folgte die

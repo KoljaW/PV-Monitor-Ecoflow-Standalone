@@ -551,7 +551,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
       <p id="qrt"></p></div>
     <button class="b" id="qrb">QR-Zettel anzeigen</button><button class="b sec hidden" id="qrp">Drucken</button><div id="qrm"></div></div>
   <div class="card fold" id="d-upd" data-sub="Neue Firmware einspielen"><h2>Update</h2>
-    <p class="hint">Die Datei <code>firmware.bin</code> wählen und starten. Es dauert etwa 30 Sekunden, in dieser Zeit bitte nicht ausstecken. Einstellungen und Verlauf bleiben. Startet die neue Version nicht sauber, kehrt das Gerät von selbst zur alten zurück.</p>
+    <p class="hint">Die Datei <code>firmware.bin</code> wählen und starten. Es dauert etwa 30 Sekunden, die Seite lädt sich dann selbst neu. <b>Danach noch eine Minute eingesteckt lassen:</b> So lange prüft das Gerät die neue Version. Startet sie nicht sauber oder wird es vorher ausgesteckt, kehrt es zur alten zurück. Einstellungen und Verlauf bleiben.</p>
     <label for="uf">Firmware-Datei (.bin)</label><input id="uf" type="file" accept=".bin"><button class="b" id="ub">Update starten</button><div id="um"></div></div>
   <div class="card fold" id="d-rst" data-sub="Neu starten oder alles zurücksetzen"><h2>Neustart und Werkseinstellungen</h2>
     <p class="hint">Ein Neustart dauert etwa 20 Sekunden. Es geht nichts verloren.</p>
@@ -795,11 +795,31 @@ function errList(){const e=$('#errl');if(!e)return;const on=new Set((ST.errors||
   const row=([c,t,w])=>`<div class="errl${on.has(c)?' on':''}"><b>${c}</b> ${t}${on.has(c)?' <span class="pill err">jetzt aktiv</span>':''}<div class="w">${w}</div></div>`;
   const act=ERRS.filter(x=>on.has(x[0])),rest=ERRS.filter(x=>!on.has(x[0])),open=e.querySelector('details')?.open;
   e.innerHTML=(act.length?act.map(row).join(''):'<p class="hint">Gerade keine Störung.</p>')+`<details${open?' open':''}><summary>Alle Fehlercodes anzeigen</summary>${rest.map(row).join('')}</details>`}
+// Version in der Kopfzeile: immer die, die das Gerät gerade meldet. Läuft dort inzwischen eine andere als beim Laden
+// dieser Seite (Update), gehört diese Seite zur alten Firmware: einmal neu laden – nie mitten in ungespeicherten Änderungen
+let PAGEV='';
+// Wie lange das Laden dieser Seite gedauert hat (misst der Browser): Warten auf die Verbindung, auf die Antwort, Übertragung
+function loadInfo(){const n=performance.getEntriesByType('navigation')[0];if(!n)return '';const r=x=>Math.round(x);
+  return ` · Seite geladen in ${r(n.responseEnd)} ms (Name und Verbindung ${r(n.connectEnd)}, Antwort ${r(n.responseStart-n.requestStart)}, Übertragung ${r(n.responseEnd-n.responseStart)})`}
+function hdrVer(v,safe){$('#hdr').dataset.v='v'+v+(safe?' · abgesichert':'')}
+function verCheck(){const v=ST.system.version;hdrVer(v,ST.system.safeMode);if(!PAGEV||v===PAGEV||waitBack||$('.dirty'))return;
+  try{if(sessionStorage.getItem('pvRel')===v)return;sessionStorage.setItem('pvRel',v)}catch(e){return}
+  location.reload()}
+// Nach Update oder Neustart: warten, bis das Gerät wirklich wieder antwortet, erst dann neu laden (bis 0.9.28 blind nach 20–25 s)
+let waitBack=false;
+async function comeBack(out,upd){waitBack=true;stopPoll();const t0=Date.now(),old=PAGEV;let gone=false;
+  for(;;){const s=Math.round((Date.now()-t0)/1000);
+    if(s>150){waitBack=false;msg(out,'Das Gerät meldet sich nicht. Bitte auf das Display sehen: Zeigt es eine Meldung? Sonst Seite neu laden.');startPoll(3000);return}
+    msg(out,'Das Gerät startet neu … '+s+' s. Bitte nicht ausstecken.',true);await sleep(2000);
+    let r=null;try{r=await api('/api/session',{timeout:3000})}catch(e){gone=true}
+    if(!r||!gone&&s<15)continue;
+    if(upd&&r.version===old){waitBack=false;msg(out,'Das Gerät läuft mit Version '+old+', also derselben wie vorher. War eine andere gemeint, wurde sie nicht übernommen – bitte noch einmal versuchen.');startPoll(3000);return}
+    location.reload();return}}
 async function boot(){
   // Antwortet das Gerät gerade nicht: weiter versuchen statt leer stehen zu bleiben
   let s;for(;;){try{s=await api('/api/session');if(s.auth)CFG=await api('/api/config');break}catch(e){if(s&&!$('#v-login').classList.contains('hidden'))return;$('#hdrp').classList.add('warn');$('#hdr').textContent='Gerät antwortet nicht – neuer Versuch …';await sleep(2500)}}
   $('#hdrp').classList.remove('warn');
-  $('#hdr').dataset.v='v'+s.version+(s.safeMode?' · abgesichert':'');$('#hdr').textContent=$('#hdr').dataset.v;
+  PAGEV=s.version;hdrVer(s.version,s.safeMode);$('#hdr').textContent=$('#hdr').dataset.v;
   if(!s.auth){showLogin();return}
   remUi(s.remembered|0);
   if(s.setup||s.needPassword||!CFG.ecoflow.sn&&CFG.ecoflow.mode==0&&!s.sim){startWizard(s);return}
@@ -878,7 +898,7 @@ function lcdLabel(L){if(L.slot===undefined)return '';if(L.page>=5)return LCDSPEC
   if(L.page===4&&L.slot!==4||L.page===1&&L.slot!==1)return pgName(L.page)+' (Doppelklick am Taster)';const n=pgName(L.slot);return L.pos>=0?'Seite '+(L.pos+1)+': '+n:'Vorschau: '+n+' (nicht in der Folge)'}
 async function refresh(){
   if(inflight)return;inflight=true;
-  try{ST=await api('/api/status',{timeout:8000});connState(true)}catch(e){connState(false);return}finally{inflight=false}
+  try{ST=await api('/api/status',{timeout:8000});verCheck();connState(true)}catch(e){connState(false);return}finally{inflight=false}
   render()}
 // Simulation: Hinweis oben auf jeder Seite, Zustand in der Diagnose
 const SIMSC=['wechselhaft','sonniger Tag (viel Überschuss, Tipp)','trüber Tag','Akku fast leer','Akku voll (Einspeisung)','viel Verbrauch','Störung: EcoFlow-Werte veralten','Störung: Speicher offline','Störung: EcoFlow-Zugang abgelehnt','Störung: Shelly antwortet nicht','Speicher als Nebengerät'];
@@ -933,11 +953,11 @@ function render(){
   }
   if(view==='diag'){
     const s=ST.system;const up=s.uptimeS;const upt=Math.floor(up/86400)+' T '+Math.floor(up%86400/3600)+' h '+Math.floor(up%3600/60)+' min';
-    const rows=[['Version',s.version+(EXPERT?' ('+s.partition+(s.validated?'':', auf Probe')+')':'')],['Läuft seit',upt],['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],
+    const rows=[['Version',s.version+(EXPERT?' ('+s.partition+')':'')+(s.validated?'':' · wird noch geprüft, bitte eine Minute nicht ausstecken')],['Letztes Update','wurde nicht übernommen (kein sauberer Start oder zu früh ausgesteckt)',!s.updRejected],['Läuft seit',upt],['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],
       ['WLAN',ST.wifi.connected?rssiWord(ST.wifi.rssiAvg)+(EXPERT?' · '+ST.wifi.rssi+' dBm (Mittel '+ST.wifi.rssiAvg+' dBm), Sendeleistung '+(ST.wifi.txQdBm/4).toString().replace('.',',')+' dBm':'')+' · IP '+ST.wifi.ip:'getrennt'],
       ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.detail?' · '+ST.ecoflow.detail:'')+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')+(ST.shelly.detail?' · '+ST.shelly.detail:'')],
       ['Shelly-Verbindung',(ST.shelly.ip?'IP '+ST.shelly.ip:'–')+(ST.shelly.mode?' · '+ST.shelly.mode:'')+' · Antwort '+ST.shelly.rttMs+' ms · Fehlschläge in Folge '+ST.shelly.fails+' · Wiederholungen '+ST.shelly.retries+' · HTTP '+ST.shelly.http,1],
-      ['Webinterface','Antwortzeit '+Math.round(RT.avg)+' ms, längste '+Math.round(RT.max)+' ms (seit dem Laden der Seite)',1],['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
+      ['Webinterface','Antwortzeit '+Math.round(RT.avg)+' ms, längste '+Math.round(RT.max)+' ms (seit dem Laden der Seite)'+loadInfo(),1],['Hinweise',ST.errors.length?ST.errors.map(e=>e.code+' '+e.text).join(', '):'keine'],['Datenarchiv',s.dlog||'–'],
       ['Letzter Neustart',s.resetReason,1],['Starts gesamt',s.boots,1],['Freier Arbeitsspeicher',s.freeHeap+' B (min '+s.minFreeHeap+', Block '+s.maxBlock+')',1],
       ['Stapel frei',(s.stacks||[]).map(t=>t[0]+' '+(t[1]<0?'–':t[1])+'/'+t[2]).join(' · '),1],
       ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus',!s.safeMode],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)',!s.crash],
@@ -1086,12 +1106,12 @@ $('#rb').onclick=()=>restoreSettings('#rf','#rm');
 $('#ab').onclick=async()=>{const f=$('#af').files[0];if(!f)return msg('#am','Bitte die Archivdatei (.bin) wählen');msg('#am','Wird übertragen …',true);
   try{const r=await api('/api/archive/restore',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:120000});msg('#am',r.message,true)}catch(e){msg('#am',e.message)}};
 $('#ub').onclick=async()=>{const f=$('#uf').files[0];if(!f)return msg('#um','Bitte firmware.bin wählen');if(!/\.bin$/i.test(f.name))return msg('#um','Das ist keine .bin-Datei');msg('#um','Wird übertragen … bitte warten, nicht ausstecken (ca. 30 s).',true);stopPoll();
-  try{const r=await api('/api/update',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:300000});msg('#um',r.message,true);setTimeout(()=>location.reload(),25000)}catch(e){msg('#um',e.message);startPoll(3000)}};
+  try{const r=await api('/api/update',{method:'POST',body:f,headers:{'Content-Type':'application/octet-stream'},timeout:300000});msg('#um',r.message,true);comeBack('#um',true)}catch(e){msg('#um',e.message);startPoll(3000)}};
 $('#tron').onclick=async()=>{try{const r=await api('/api/trace',{method:'POST',body:{min:+$('#trmin').value}});msg('#trm',r.message,true)}catch(e){msg('#trm',e.message)}};
 $('#trdel').onclick=async()=>{if(!confirm('Ausführliches Protokoll löschen?'))return;try{const r=await api('/api/trace',{method:'POST',body:{delete:true}});msg('#trm',r.message,true)}catch(e){msg('#trm',e.message)}};
 $('#troff').onclick=async()=>{try{const r=await api('/api/trace',{method:'POST',body:{min:0}});msg('#trm',r.message,true)}catch(e){msg('#trm',e.message)}};
-$('#safeexit').onclick=async()=>{if(!confirm('Im Normalbetrieb neu starten?'))return;try{await api('/api/safe/exit',{method:'POST'});msg('#safem','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#safem',e.message)}};
-$('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});msg('#sm','Startet neu …',true);setTimeout(()=>location.reload(),20000)}catch(e){msg('#sm',e.message)}};
+$('#safeexit').onclick=async()=>{if(!confirm('Im Normalbetrieb neu starten?'))return;try{await api('/api/safe/exit',{method:'POST'});comeBack('#safem')}catch(e){msg('#safem',e.message)}};
+$('#rbt').onclick=async()=>{if(!confirm('Gerät neu starten?'))return;try{await api('/api/reboot',{method:'POST'});comeBack('#sm')}catch(e){msg('#sm',e.message)}};
 async function simSet(on){try{const r=await api('/api/sim',{method:'POST',body:on?{on:true,scenario:+$('#sim_sc').value,speed:+$('#sim_sp').value,startMin:+$('#sim_st').value,autoOffMin:+$('#sim_off').value}:{on:false}});msg('#simm',r.message,true);refresh()}catch(e){msg('#simm',e.message)}}
 $('#simon').onclick=()=>simSet(true);$('#simoff').onclick=()=>simSet(false);$('#simoff2').onclick=()=>simSet(false);
 // QR-Code Version 3-M (29×29, bis 42 Zeichen; reicht genau für den Hotspot). Verfahren nach ISO/IEC 18004.

@@ -7,6 +7,7 @@ void commitSettings(const pv::Settings& s, bool credentialsChanged, bool wifiCha
 const char* resetReasonText(int reason);
 // Markiert die laufende Firmware als gut (nach stabilem Lauf) -> kein Rückfall mehr
 bool firmwareValidated();
+bool firmwareRejected();  // letztes Update vom Bootloader verworfen
 const char* runningPartitionLabel();
 // Abgesicherter Modus (E10) beenden: Fehlstartzähler löschen und normal neu starten
 void safeModeExit();
