@@ -150,7 +150,7 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 |---|---|
 | Kurz | Anzeige für 30 Sekunden aufwecken; wenn hell, nächste Seite |
 | Zweimal kurz | Info-Seite für 30 Sekunden (Adresse, WLAN-Stärke, Version, Fehlercodes) – für Hilfe am Telefon. Einstellbar: Tageswerte, Startseite oder nichts |
-| 5 Sekunden | Einrichtungs-Hotspot öffnen; das Display zeigt abwechselnd Adresse und Hotspot-Daten. Kurz drücken oder 5 Minuten warten: zurück zum Normalbetrieb |
+| 5 Sekunden | Einrichtungs-Hotspot öffnen; das Display zeigt abwechselnd Adresse und Hotspot-Daten. Kurz drücken oder 5 Minuten warten: zurück zum Normalbetrieb. Der Hotspot schließt nach 5 Minuten ohne verbundenes Gerät, spätestens nach 20 |
 | 15 Sekunden | Werkseinstellungen, mit sichtbarem Countdown; Loslassen bricht ab |
 
 ## 7. Einrichtung und Webinterface

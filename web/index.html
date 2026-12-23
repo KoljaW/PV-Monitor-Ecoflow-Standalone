@@ -944,6 +944,7 @@ function render(){
     $('#conn').innerHTML=`<tr><td>WLAN</td><td><span class="pill ${ST.wifi.connected?'ok':'err'}">${ST.wifi.connected?esc(ST.wifi.ssid)+' · '+rssiWord(ST.wifi.rssiAvg)+(EXPERT?' ('+ST.wifi.rssi+' dBm, Mittel '+ST.wifi.rssiAvg+')':''):'getrennt'}</span></td></tr>
      <tr><td>EcoFlow</td><td><span class="pill ${st(ST.ecoflow)}">${esc(ST.ecoflow.state)}</span> ${esc(ST.ecoflow.detail)}${ST.ecoflow.ageS>=0?' · vor '+ST.ecoflow.ageS+' s':''}</td></tr>
      <tr><td>Shelly</td><td><span class="pill ${st(ST.shelly)}">${esc(ST.shelly.state)}</span> ${esc(ST.shelly.detail)}${ST.shelly.ageS>=0?' · vor '+ST.shelly.ageS+' s':''}</td></tr>`+
+     (ST.wifi.ap?'<tr><td>Einrichtungs-Hotspot</td><td>offen'+(ST.wifi.connected?', schließt nach einigen Minuten von selbst':'')+'</td></tr>':'')+
      (ST.errors.length?`<tr><td>Hinweise</td><td>${ST.errors.map(e=>esc(e.code+' '+e.text)).join('<br>')}</td></tr>`:'');
     const pv=v.pv.map((w,i)=>w>=0?`<tr><td>Modul ${i+1}</td><td>${fmtW(w)}</td></tr>`:'').join('')+
       (EXPERT&&ST.shelly.phases&&ST.shelly.phases.length>1?`<tr><td>Netz je Phase</td><td>${ST.shelly.phases.map(p=>(p.w<0?'−':'')+fmtW(p.w)).join(' · ')}</td></tr>`:'');

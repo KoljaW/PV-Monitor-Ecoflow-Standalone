@@ -2,6 +2,14 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 0.9.30 – 23.12.2026
+
+- Der per Taste geöffnete Einrichtungs-Hotspot schloss sich seit 0.9.23 nie von selbst und kostete dauerhaft Speicher und
+  Funkzeit. Jetzt schließt er nach 5 Minuten ohne verbundenes Gerät, spätestens nach 20 Minuten.
+- War der Arbeitsspeicher dauerhaft knapp, wartete der Webserver bei jeder Antwort bis zu 2,5 Sekunden (beim Laden der
+  Seite bis zu 10 Sekunden). Jetzt nur noch einmal.
+- Ein offener Hotspot steht in der Übersicht unter „Verbindungen“, sein Speicherbedarf im Protokoll.
+
 ## 0.9.29 – 23.12.2026
 
 - Nach einem Update zeigte eine schon offene Webseite oben weiter die alte Version. Jetzt steht dort immer die Version,

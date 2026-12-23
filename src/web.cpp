@@ -53,13 +53,12 @@ bool closeAfter = false;  // Verbindung nach der Antwort schließen (z. B. ungel
 
 // Alle Antworten laufen über diesen Puffer (nur die Server-Aufgabe schreibt hier). Größe = ein TCP-Paket.
 pv::SendBuffer<1436> sendBuf;
-uint32_t sendWaitMs = 0;  // in dieser Antwort schon auf Speicher gewartet
+pv::MemoryGate memGate;
 
 // Ein Paket ganz senden. Vorher auf freien Speicher warten: Stockt das Funknetz, sammeln sich die Daten sonst im Gerät
 // an (je Verbindung bis 5,7 KB, dazu die WLAN-Puffer) und EcoFlow und Shelly bekommen keinen Speicher mehr.
 bool sendPacket(void*, const char* p, size_t n) {
-  // Höchstens 2,5 s je Antwort (kurz knapp ist es auch bei jedem TLS-Aufbau von EcoFlow, das ist kein Fehler).
-  for (; ESP.getFreeHeap() < 20000 && sendWaitMs < 2500; sendWaitMs += 25) vTaskDelay(pdMS_TO_TICKS(25));
+  while (memGate.wait(ESP.getFreeHeap(), 25)) vTaskDelay(pdMS_TO_TICKS(25));
   if (ESP.getFreeHeap() < 9000) return false;
   int fd = httpd_req_to_sockfd(R);
   while (n) {
@@ -94,7 +93,7 @@ struct Scope {
   explicit Scope(httpd_req_t* r) {
     R = r;
     sendBuf.begin(sendPacket, nullptr);
-    sendWaitMs = 0;
+    memGate.begin();
     hdrCount = 0;
     closeAfter = false;
     qOk = httpd_req_get_url_query_str(r, qbuf, sizeof qbuf) == ESP_OK;
@@ -549,7 +548,7 @@ void handleIndex() {
   unsigned ms = static_cast<unsigned>(nowMs() - t0);
   if (ms > 3000)
     LOGW("web", "Webseite langsam gesendet: %u ms, davon %u ms auf Speicher gewartet, frei %u B", ms,
-         static_cast<unsigned>(sendWaitMs), static_cast<unsigned>(ESP.getFreeHeap()));
+         static_cast<unsigned>(memGate.waitedMs()), static_cast<unsigned>(ESP.getFreeHeap()));
   else
     LOGD("web", "Webseite gesendet: %u ms%s", ms, same ? " (unverändert)" : "");
 }

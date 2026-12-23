@@ -293,6 +293,17 @@ Nummer ist die Position in **Einstellungen → Anzeige → Seiten und Reihenfolg
 in der Folge steht, wurde mit den Pfeilen zur Ansicht geholt. Bei Störungen wechselt das Display zwischen
 „Störungsmeldung“ und der Seite.
 
+## Webinterface lädt langsam
+
+1. **Ist der Einrichtungs-Hotspot offen?** Steht in der WLAN-Liste des Handys „PV-Monitor-…“ oder in der Übersicht unter
+   Verbindungen „Einrichtungs-Hotspot offen“, kostet er Speicher und Funkzeit. Taste kurz drücken und das Handy mit dem
+   normalen WLAN verbinden. Bis 0.9.29 blieb er nach „Taste 5 s“ bis zum nächsten Neustart offen.
+2. **Adresse statt Name:** Lädt `http://<IP-Adresse>` schnell, `http://pvmonitor.local` aber langsam, liegt es an der
+   Namensauflösung im Heimnetz, nicht am Gerät. Dann die IP-Adresse als Lesezeichen speichern (Info-Seite: Taste zweimal).
+3. **Diagnose → Expertenmodus → Gerät → Webinterface** zeigt, womit das Laden Zeit verbringt: „Name und Verbindung“ (Netz),
+   „Antwort“ (Gerät), „Übertragung“ (WLAN-Stärke).
+4. **Protokoll:** „Webseite langsam gesendet: …“ nennt die Dauer, das Warten auf Speicher und den freien Speicher.
+
 ## Display blättert nicht mehr von selbst
 
 Nach dem Blättern von Hand (Taster oder Pfeile im Webinterface) hält das Display kurz an. Wie lange, steht unter

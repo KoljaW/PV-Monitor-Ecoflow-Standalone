@@ -12,6 +12,7 @@
 
 #include "app_state.h"
 #include "config_store.h"
+#include "hotspot.h"
 #include "control.h"
 #include "diag.h"
 #include "logger.h"
@@ -36,7 +37,8 @@ namespace {
 
 DNSServer dns;
 bool apUp = false, mdnsUp = false, ntpUp = false;
-uint64_t apOpenedMs = 0, lastBeginMs = 0, staLostMs = 0;
+uint64_t lastBeginMs = 0, staLostMs = 0;
+pv::HotspotTimer hotspot;  // wann der Hotspot von selbst schließt
 pv::Backoff wifiBackoff(5000, 60000);
 uint32_t nextBeginDelay = 0;
 char curSsid[33] = "";
@@ -62,10 +64,8 @@ void makeApCredentials() {
 }
 
 void openAp(const char* why) {
-  if (apUp) {
-    apOpenedMs = nowMs();
-    return;
-  }
+  if (apUp) return;
+  unsigned heap = ESP.getFreeHeap();
   char ssid[33], pass[17];
   {
     StateLock l;
@@ -77,13 +77,14 @@ void openAp(const char* why) {
   WiFi.softAP(ssid, pass, 6, 0, 2);
   dns.setErrorReplyCode(DNSReplyCode::NoError);
   dns.start(53, "*", kApIp);
+  WiFi.setSleep(false);  // gilt für den neuen Betriebsmodus erneut, sonst antwortet das Webinterface träge
   apUp = true;
-  apOpenedMs = nowMs();
   {
     StateLock l;
     g.apActive = true;
   }
-  LOGI("wifi", "Hotspot %s geöffnet (%s)", ssid, why);
+  LOGI("wifi", "Hotspot %s geöffnet (%s), freier Speicher %u -> %u B", ssid, why, heap,
+       static_cast<unsigned>(ESP.getFreeHeap()));
 }
 
 void closeAp() {
@@ -91,13 +92,14 @@ void closeAp() {
   dns.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   apUp = false;
   {
     StateLock l;
     g.apActive = false;
     g.setupMode = false;
   }
-  LOGI("wifi", "Hotspot geschlossen");
+  LOGI("wifi", "Hotspot geschlossen, freier Speicher %u B", static_cast<unsigned>(ESP.getFreeHeap()));
 }
 
 void startNtp(const pv::Settings& cfg) {
@@ -194,10 +196,8 @@ void netLoop() {
     setupMode = true;
   }
   diag::mark(diag::kNet, "Hotspot prüfen");
-  if (closeReq && !wantAp && apUp && configured && connected && WiFi.softAPgetStationNum() == 0) {
-    closeAp();
-    setupMode = false;
-  }
+  if (closeReq) hotspot.done();
+  if (wantAp) hotspot.request(now);
   if (!configured || setupMode) openAp(configured ? "Taster" : "Ersteinrichtung");
 
   // STA verbinden / endlos neu versuchen mit wachsenden Pausen
@@ -260,15 +260,13 @@ void netLoop() {
       mdnsUp = true;
     }
     startNtp(cfg);
-    // Hotspot schließen, sobald WLAN zurück ist (Einrichtung: nach 15 min Ruhe)
-    if (apUp && !setupMode) closeAp();
-    // ageMs: openAp() weiter oben setzt einen neueren Stempel als „now“ – ohne schloss der Hotspot sofort wieder (bis 0.9.22)
-    if (apUp && setupMode && ageMs(now, apOpenedMs) > 15 * 60 * 1000UL && WiFi.softAPgetStationNum() == 0) closeAp();
   } else if (mdnsUp) {
     diag::mark(diag::kNet, "mDNS beenden");
     MDNS.end();
     mdnsUp = false;
   }
+
+  if (apUp && hotspot.tick(now, setupMode, configured && connected, WiFi.softAPgetStationNum())) closeAp();
 
   diag::mark(diag::kNet, "Uhrzeit");
   if (ntpUp) {

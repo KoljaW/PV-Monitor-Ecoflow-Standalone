@@ -19,6 +19,7 @@
 #include "pages.h"
 #include "pb_reader.h"
 #include "send_buffer.h"
+#include "hotspot.h"
 #include "settings_json.h"
 #include "status_led.h"
 #include "simulator.h"
@@ -1889,6 +1890,55 @@ TEST(send_buffer_packs_small_writes) {
   b.discard();
   CHECK(b.flush() && b.ok());
   CHECK(k.all == want);
+}
+
+// Der Hotspot per Taste schloss erst sofort (bis 0.9.22), dann nie (0.9.23 bis 0.9.29)
+TEST(hotspot_closes_by_itself) {
+  constexpr uint64_t kMin = 60000;
+  // Durchläufe alle 0,5 s wie auf dem Gerät; liefert die Minute, in der er schließt (-1 = gar nicht)
+  auto run = [](HotspotTimer& h, uint64_t from, int minutes, bool byUser, bool wlan, int stations) {
+    for (uint64_t t = from; t < from + minutes * kMin; t += 500)
+      if (h.tick(t, byUser, wlan, stations)) return static_cast<int>((t - from + kMin / 2) / kMin);  // gerundet
+    return -1;
+  };
+  uint64_t t0 = 1000 * kMin;
+  HotspotTimer a;
+  a.request(t0);
+  CHECK(!a.tick(t0, true, true, 0));  // nicht sofort
+  CHECK(run(a, t0, 60, true, true, 0) == 5);
+  HotspotTimer b;  // Handy bleibt verbunden: spätestens nach 20 min
+  b.request(t0);
+  CHECK(run(b, t0, 60, true, true, 1) == 20);
+  HotspotTimer c;  // Taste kurz, während noch ein Handy verbunden ist: sobald es weg ist
+  c.request(t0);
+  c.done();
+  CHECK(run(c, t0, 3, true, true, 1) == -1);
+  CHECK(c.tick(t0 + 3 * kMin, true, true, 0));
+  c.request(t0 + 4 * kMin);  // erneut 5 s gedrückt: wieder volle Frist
+  CHECK(run(c, t0 + 4 * kMin, 60, true, true, 0) == 5);
+  HotspotTimer d;  // Ersteinrichtung: ohne WLAN immer offen, die Frist zählt ab der Verbindung
+  CHECK(run(d, t0, 120, true, false, 0) == -1);
+  CHECK(run(d, t0 + 120 * kMin, 60, true, true, 1) == 20);
+  HotspotTimer e;  // wegen Ausfall geöffnet: zu, sobald das WLAN zurück ist
+  CHECK(run(e, t0, 30, false, false, 1) == -1);
+  CHECK(e.tick(t0 + 30 * kMin, false, true, 1));
+}
+
+TEST(memory_gate_waits_only_when_useful) {
+  MemoryGate g;
+  auto answer = [&](size_t freeBytes) {
+    g.begin();
+    for (int packet = 0; packet < 4; ++packet)
+      while (g.wait(freeBytes, 25)) {}
+    return g.waitedMs();
+  };
+  CHECK(answer(45000) == 0u);
+  CHECK(answer(15000) == 2500u);  // zuerst abwarten: vielleicht nur ein TLS-Aufbau
+  uint32_t sum = 0;
+  for (int i = 0; i < 4; ++i) sum += answer(15000);  // Seite, Sitzung, Einstellungen, Status
+  CHECK(sum == 400u);                               // bis 0.9.29: 10 s
+  CHECK(answer(30000) == 0u);
+  CHECK(answer(15000) == 2500u);  // erholt: wieder normal
 }
 
 int main() { return tt::runAll(); }

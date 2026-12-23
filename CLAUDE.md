@@ -76,6 +76,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Nie mit gehaltener `StateLock` ins Netz senden oder seriell protokollieren: Werte kopieren, `l.release()`, dann senden.
 - WLAN-Zustand nur über `linkUp()` (`net.cpp`) bzw. `g.staConnected`, nie `WiFi.status()` allein: bleibt bei
   Trennungsgrund 2 auf „verbunden“ (Hänger bis 0.9.20).
+- Wann der Einrichtungs-Hotspot schließt, entscheidet nur `pv::HotspotTimer` (Test `hotspot_closes_by_itself`): offen kostet er
+  Speicher und Funkzeit. Auf Speicher wartet das Senden nur über `pv::MemoryGate`, nie fest je Antwort.
 - Webantworten laufen über `sendBuf` (`SendBuffer`, volle Pakete, wartet bei knappem Speicher); eigene Handler geben immer
   `sc.finish()` zurück. Geschlossene Webverbindungen ohne Gegenstelle räumt `tcpDropOrphans` (`tcp_care.cpp`) auf. lwIP-Listen nur mit `LOCK_TCPIP_CORE`.
 - Browser: Das Zeitlimit in `api1()` muss bis zum letzten Byte gelten, sonst blockiert eine halbe Antwort die Schlange.

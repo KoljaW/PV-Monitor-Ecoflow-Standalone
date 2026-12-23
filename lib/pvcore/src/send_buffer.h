@@ -3,6 +3,7 @@
 // 40–200 ms je Antwort). Hier werden sie zu vollen Paketen gesammelt; große Blöcke gehen ohne Umkopieren durch.
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 
 namespace pv {
@@ -49,6 +50,34 @@ class SendBuffer {
   SendFn fn_ = nullptr;
   void* ctx_ = nullptr;
   bool ok_ = true;
+};
+
+// Vor dem Senden kurz auf freien Speicher warten: Bei einem TLS-Aufbau von EcoFlow ist er nur Sekunden knapp, danach geht
+// es normal weiter. Ist er dauerhaft knapp, bringt Warten nichts – bis 0.9.29 kostete es trotzdem 2,5 s je Antwort (beim
+// Laden der Seite vier Antworten = 10 s). Nach einem vergeblichen Warten deshalb nur noch kurz, bis er sich erholt hat.
+class MemoryGate {
+ public:
+  static constexpr size_t kLow = 20000;
+  static constexpr uint32_t kLongMs = 2500, kShortMs = 100;
+  void begin() { waited_ = 0; }  // neue Antwort
+  // true: stepMs warten und noch einmal fragen
+  bool wait(size_t freeBytes, uint32_t stepMs) {
+    if (freeBytes >= kLow) {
+      futile_ = false;
+      return false;
+    }
+    if (waited_ >= (futile_ ? kShortMs : kLongMs)) {
+      futile_ = true;
+      return false;
+    }
+    waited_ += stepMs;
+    return true;
+  }
+  uint32_t waitedMs() const { return waited_; }
+
+ private:
+  uint32_t waited_ = 0;
+  bool futile_ = false;
 };
 
 }  // namespace pv
