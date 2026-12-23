@@ -2,6 +2,25 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.0.0 – 23.12.2026
+
+Erste endgültige Version. Gegenüber 0.9.30 ist am Programm nichts geändert.
+
+**Was das Gerät kann**
+
+- Zeigt Sonne, Hausverbrauch, Akku und Netz auf einem vierzeiligen Display, dazu Tageswerte, Großansichten mit genau
+  einem Wert und einen Tipp bei viel Sonne.
+- Liest den EcoFlow-Speicher über die Cloud und auf Wunsch einen Shelly-Stromzähler. Es liest nur und verstellt nichts.
+- Webinterface fürs Handy, hell oder dunkel: Übersicht, Verlauf mit Tageskurve, Monaten und Jahren, Einstellungen mit
+  Hilfetexten, Diagnose, Sicherung und Update.
+- Dimmt nach dem Raumlicht, meldet Störungen in Klartext und verbindet sich nach Ausfällen von selbst wieder.
+- Einrichtung ohne Computer: Hotspot am Gerät, auf Wunsch mit gedrucktem QR-Zettel.
+
+**Noch nicht am Gerät erprobt**
+
+- Werte mit angeschlossenen PV-Modulen und der Shelly direkt am Hausanschluss: am Einsatzort prüfen (`docs/Installation.md`).
+- Rückkehr zur alten Version nach einem defekten Update, Zugang über die offizielle Open API.
+
 ## 0.9.30 – 23.12.2026
 
 - Der per Taste geöffnete Einrichtungs-Hotspot schloss sich seit 0.9.23 nie von selbst und kostete dauerhaft Speicher und

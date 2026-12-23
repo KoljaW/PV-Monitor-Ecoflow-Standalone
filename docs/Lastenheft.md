@@ -255,7 +255,7 @@ Schalten oder Steuern von Geräten, Zugriff von außerhalb, eigener Cloud-Dienst
 
 ## 12. Abnahme
 
-Der Auftraggeber hat die Erprobung am 22.12.2026 abgeschlossen: Hardware, EcoFlow-Anbindung und Shelly-Anbindung laufen. Statt eines 30-Tage-Dauerlaufs vor der Übergabe wird das Gerät im Einsatz beobachtet.
+Der Auftraggeber hat die Erprobung am 22.12.2026 abgeschlossen: Hardware, EcoFlow-Anbindung und Shelly-Anbindung laufen. Statt eines 30-Tage-Dauerlaufs vor der Übergabe wird das Gerät im Einsatz beobachtet. Endgültige Version: **1.0.0** (23.12.2026).
 
 | Prüfung | Erwartung | Stand |
 |---|---|---|
@@ -263,6 +263,7 @@ Der Auftraggeber hat die Erprobung am 22.12.2026 abgeschlossen: Hardware, EcoFlo
 | EcoFlow: Anmeldung, laufende Werte, Akkustand | Werte wie in der App | bestätigt |
 | Shelly 3EM (1. Generation) mit Passwort | Netzwert alle paar Sekunden | bestätigt |
 | Update über das Webinterface | neue Version läuft, Einstellungen bleiben | bestätigt |
+| Webinterface lädt zügig | Seite in wenigen Sekunden da | bestätigt am 23.12.2026 (nach Korrektur des dauerhaft offenen Hotspots) |
 | Neustart, Stecker ziehen | startet normal, Einstellungen erhalten | Neustart bestätigt; Stecker ziehen im Kurztest vor der Übergabe |
 | **Sonne, Laden und Liefern mit PV-Modulen** | gleiche Zahlen und Richtung wie in der App (höchstens 5 % oder 20 W Abweichung) | **am Einsatzort prüfen** (Testanlage ohne PV) |
 | **Shelly am Hausanschluss** | Richtung stimmt, Hausverbrauch plausibel | **am Einsatzort prüfen** |
