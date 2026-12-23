@@ -110,7 +110,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Konto und Seriennummer (andere Zugangsart eingeklappt), Shelly suchen, Adresse
-    und Passwort, Seiten und Großansichten, automatisches Blättern, Doppelklick, Tipp, Farbe des Display-Bilds,
+    und Passwort, Seiten und Großansichten, automatisches Blättern, Doppelklick, Tipp, Farbe des Display-Bilds, Aussehen,
     Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest-, Höchst- und feste Helligkeit, LED-Vorlage, -Helligkeit und
     Nachtlicht, Webpasswort und Abmelden, Sicherung, Verlauf löschen, Protokoll, QR-Zettel, Update, Neustart,
     Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
@@ -124,6 +124,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   Abhängige Felder: `data-if="Schalter-ID"`. Karten mit `data-save` werden bei Änderungen `dirty`; ein Speichern darf
   andere `dirty`-Karten nicht neu füllen. Farben nur über die CSS-Variablen: Text ≥ 4,5:1, Ränder von Feldern (`--fld`)
   ≥ 3:1, Schrift auf Knöpfen `--on`. `--sun/--house/--batt/--grid` nur nach neuer Prüfung auf Farbsehschwäche ändern.
+  Hell/dunkel steuert nur `data-theme` an `<html>` (`thmSet()`), nie `prefers-color-scheme` direkt im CSS abfragen.
   Schrift nie unter 13 px, Tippflächen ab 40 px. Diagramm: eine Skala je Feld, keine zweite Achse.
 - **Webserver** (`esp_http_server`): kein Handler darf lange blockieren. Alles, was über ca. 1 s dauern kann
   (Netzwerksuche, Tests anderer Geräte), läuft als Auftrag in der Hilfsaufgabe `webjob`; die Seite fragt nach

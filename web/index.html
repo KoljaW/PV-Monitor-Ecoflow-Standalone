@@ -3,14 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f5c39">
 <title>PV Monitor</title>
+<script id="thm">
+// Aussehen: hell, dunkel oder wie das Handy/der Computer (auto). Steht vor dem Stil, damit beim Laden nichts aufblitzt.
+var THM=matchMedia('(prefers-color-scheme:dark)');
+function thmGet(){try{var v=localStorage.getItem('pvTheme');return v==='light'||v==='dark'?v:'auto'}catch(e){return 'auto'}}
+function thmSet(v){if(v!==undefined)try{localStorage.setItem('pvTheme',v)}catch(e){}else v=thmGet();
+  document.documentElement.dataset.theme=v==='auto'?(THM.matches?'dark':'light'):v}
+thmSet();
+</script>
 <style>
 /* Farben: Text mindestens 4,5:1, Ränder von Eingaben und Schalter mindestens 3:1. Die vier Energiefarben sind auch bei
    Rot-Grün-Schwäche unterscheidbar (gerechnet). --on = Schrift auf farbigen Knöpfen, --fld = Rand von Eingaben */
-:root{color-scheme:light dark;--bg:#eef2ee;--card:#fff;--ink:#17201b;--mut:#525c57;--acc:#16794c;--acc2:#0f5c39;--on:#fff;--warn:#8f4a00;--err:#b3231a;--line:#dce3dd;--fld:#7f8a84;--sim:#6b3fa0;
+:root{color-scheme:light;color-scheme:only light;--bg:#eef2ee;--card:#fff;--ink:#17201b;--mut:#525c57;--acc:#16794c;--acc2:#0f5c39;--on:#fff;--warn:#8f4a00;--err:#b3231a;--line:#dce3dd;--fld:#7f8a84;--sim:#6b3fa0;
 --sun:#e09a00;--house:#2563d6;--batt:#12873c;--grid:#b0338f;--feed:#0f6b34;--buy:#9a3412;--shadow:0 1px 2px rgba(16,24,20,.06),0 4px 14px rgba(16,24,20,.05);--r:16px}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--card:#181e1b;--ink:#eef2ef;--mut:#a9b4ae;--acc:#4cc98a;--acc2:#7ee0ad;--on:#06251a;--warn:#f0a845;--err:#ff8a80;--line:#2a332e;--fld:#6f7b75;--sim:#c4a7f5;
---sun:#ffc23d;--house:#5b93ff;--batt:#2fae5c;--grid:#d95fb0;--feed:#6ee7a0;--buy:#ffb07a;--shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1311;--card:#181e1b;--ink:#eef2ef;--mut:#a9b4ae;--acc:#4cc98a;--acc2:#7ee0ad;--on:#06251a;--warn:#f0a845;--err:#ff8a80;--line:#2a332e;--fld:#6f7b75;--sim:#c4a7f5;
+--sun:#ffc23d;--house:#5b93ff;--batt:#2fae5c;--grid:#d95fb0;--feed:#6ee7a0;--buy:#ffb07a;--shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:calc(var(--stick,106px) + 64px)}
 body{margin:0;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -78,6 +87,13 @@ input[type=file]{padding:7px}input[type=file]::file-selector-button{font:inherit
 .chk{display:flex;align-items:center;margin:14px 0 0;min-height:44px;font-weight:400;cursor:pointer}
 .chk+.hint{margin-top:2px}
 .pwf{position:relative;display:block}.pwf input{padding-right:104px}.pwf button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 12px;border:0;border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+/* Auswahl aus wenigen Möglichkeiten nebeneinander */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:14px;padding:4px;border:1px solid var(--fld);border-radius:12px}
+.seg label{position:relative;margin:0;font-size:15px;text-align:center;cursor:pointer}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:0 6px;border-radius:9px}
+.seg input:checked+span{background:var(--acc);color:var(--on)}
+.seg input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:2px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:end}
 button.b{font:inherit;font-size:16px;font-weight:600;min-height:48px;padding:11px 18px;border-radius:12px;border:0;background:var(--acc);color:var(--on);cursor:pointer;margin:18px 10px 0 0;transition:transform .05s,filter .15s}
 button.b:hover{filter:brightness(1.08)} button.b:active{transform:translateY(1px)}
@@ -349,7 +365,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <!-- Einstellungen -->
 <section id="v-set" class="hidden">
   <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Blendet alle Feineinstellungen ein. Für den Alltag nicht nötig.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
-  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-sys" class="x">System</a><a href="#c-pw">Passwort</a></div>
+  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-look">Aussehen</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-sys" class="x">System</a><a href="#c-pw">Passwort</a></div>
   <div class="card fold" id="c-wifi" data-sub="Name und Passwort des Heimnetzes"><h2>WLAN</h2>
     <p class="hint">Über das Heimnetz erreicht das Gerät die EcoFlow-Cloud und den Shelly. Es kann nur 2,4-GHz-Netze benutzen. Klappt die Verbindung nach einer Änderung nicht, öffnet das Gerät nach 5 Minuten seinen Einrichtungs-Hotspot.</p>
     <label for="s_ssid">Netzwerkname</label><input id="s_ssid" autocomplete="off">
@@ -435,6 +451,10 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <div><label for="l_socFullPct">Akku voll ab (%)</label><input id="l_socFullPct" type="number" min="50" max="100"></div></div>
     <p class="hint">„Viel Sonne“ nutzt die Tipp-Einstellungen unter „Anzeige“. Alle Schwellen haben etwas Spielraum, damit nichts flackert.</p></div>
     <button class="b" data-save="led">Speichern</button><button class="b sec" id="ltest">LED testen</button><div class="m"></div></div>
+  <div class="card fold" id="c-look" data-sub="Diese Webseite hell oder dunkel zeigen"><h2>Aussehen</h2>
+    <div class="seg" role="radiogroup" aria-label="Aussehen der Webseite"><label><input type="radio" name="thm" value="light"><span>Hell</span></label><label><input type="radio" name="thm" value="dark"><span>Dunkel</span></label><label><input type="radio" name="thm" value="auto"><span>Automatisch</span></label></div>
+    <p class="hint" id="thmh"></p>
+    <p class="hint">Gilt sofort und nur für diesen Browser. So kann jeder im Haus sein eigenes Aussehen wählen. Das Display am Gerät ändert sich nicht.</p></div>
   <div class="card fold x" id="c-calc" data-sub="Quellen, Vorzeichen, Glättung"><h2>Berechnung <span class="xtag">Experte</span></h2>
     <h3>Woher die Werte kommen</h3>
     <label for="c_gridSource">Netzwert</label><select id="c_gridSource"><option value="0">Automatisch (Shelly, sonst EcoFlow)</option><option value="1">nur Shelly</option><option value="2">nur EcoFlow</option></select>
@@ -584,6 +604,10 @@ function measure(){const n=$('#nav'),top=!n.classList.contains('hidden')&&getCom
 addEventListener('resize',()=>{measure();if(view==='today')curveRender()});
 function setExpert(on){EXPERT=on;localStorage.setItem('pvExpert',on?'1':'0');document.body.classList.toggle('expert',on);$$('.xsw').forEach(c=>c.checked=on);if(ST)render()}
 $$('.xsw').forEach(c=>c.onchange=()=>setExpert(c.checked));
+// Aussehen: Auswahl zeigen; „Automatisch“ folgt auch, wenn das Handy abends selbst umschaltet
+function thmUi(){const v=thmGet();$$('[name=thm]').forEach(r=>r.checked=r.value===v);
+  $('#thmh').textContent=v==='auto'?'Automatisch richtet sich nach Ihrem Handy oder Computer. Dort ist gerade „'+(THM.matches?'dunkel':'hell')+'“ eingestellt.':'„Automatisch“ würde sich nach Ihrem Handy oder Computer richten.'}
+$$('[name=thm]').forEach(r=>r.onchange=()=>{thmSet(r.value);thmUi()});THM.addEventListener('change',()=>{thmSet();thmUi()});thmUi();
 setExpert(EXPERT);
 // Nach-oben-Knopf und aktive Sprungmarke
 addEventListener('scroll',()=>{$('#totop').classList.toggle('show',scrollY>500);markJump()},{passive:true});

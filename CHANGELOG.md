@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 0.9.28 – 23.12.2026
+
+- Aussehen der Webseite wählbar: hell, dunkel oder automatisch (Einstellungen → Aussehen), je Browser. Bisher folgte die
+  Seite immer dem Handy oder Computer.
+
 ## 0.9.27 – 23.12.2026
 
 - Einstellungen und Diagnose neu geordnet: Jeder Bereich ist ein Eintrag mit Kurzbeschreibung und klappt beim Antippen

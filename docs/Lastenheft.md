@@ -185,6 +185,7 @@ Alle Fehlercodes E01–E14 stehen mit Bedeutung und „Was tun“ in der Diagnos
 - **Handy zuerst** (MUSS): Jede Seite muss auf einem Smartphone (ab 360 px Breite) vollständig bedienbar sein. Auf dem Handy liegt die Navigation unten. Lange Seiten haben eine Sprungleiste, die beim Scrollen oben stehen bleibt, und einen Knopf „nach oben“. Man muss nie weit hochscrollen.
 
 - **Lesbar für jedes Alter** (MUSS): Text mindestens 4,5:1 Kontrast, Feldränder und Schalter mindestens 3:1, hell und dunkel. Keine Schrift unter 13 px, Hilfetexte 15 px. Die vier Energiefarben sind auch bei Farbsehschwäche unterscheidbar, Farbe steht nie allein (immer mit Wort, Zeichen oder Zahl).
+- **Hell, dunkel oder automatisch** (SOLL): wählbar unter Einstellungen, gilt je Browser.
 - **Übersichtliche Einstellungen** (MUSS): aufklappbare Bereiche mit Kurzbeschreibung, einer offen. Felder, die gerade nicht gelten, sind ausgeblendet. Ungespeicherte Änderungen sind markiert und gehen nicht still verloren.
 
 Deutsch, große Schrift, fürs Handy gebaut, ohne Inhalte aus fremden Quellen (läuft auch ohne Internet). Gespeicherte Passwörter lassen sich nur neu setzen, nie anzeigen (der Knopf „Anzeigen“ zeigt nur, was man gerade eintippt). Im Webinterface soll man alles einstellen können, auch was das LCD anzeigt.
