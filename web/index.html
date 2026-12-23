@@ -958,7 +958,7 @@ function render(){
   }
   if(view==='diag'){
     const s=ST.system;const up=s.uptimeS;const upt=Math.floor(up/86400)+' T '+Math.floor(up%86400/3600)+' h '+Math.floor(up%3600/60)+' min';
-    const rows=[['Version',s.version+(EXPERT?' ('+s.partition+')':'')+(s.validated?'':' · wird noch geprüft, bitte eine Minute nicht ausstecken')],['Letztes Update','wurde nicht übernommen (kein sauberer Start oder zu früh ausgesteckt)',!s.updRejected],['Läuft seit',upt],['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],
+    const rows=[['Version',s.version+(EXPERT?' ('+s.partition+')':'')+(s.validated?'':' · wird noch geprüft, bitte eine Minute nicht ausstecken')],...(s.updRejected?[['Letztes Update','wurde nicht übernommen (kein sauberer Start oder zu früh ausgesteckt)']]:[]),['Läuft seit',upt],['Uhrzeit',s.timeValid?new Date(s.time*1000).toLocaleString('de-DE'):'nicht gestellt'],
       ['WLAN',ST.wifi.connected?rssiWord(ST.wifi.rssiAvg)+(EXPERT?' · '+ST.wifi.rssi+' dBm (Mittel '+ST.wifi.rssiAvg+' dBm), Sendeleistung '+(ST.wifi.txQdBm/4).toString().replace('.',',')+' dBm':'')+' · IP '+ST.wifi.ip:'getrennt'],
       ['EcoFlow',ST.ecoflow.state+(ST.ecoflow.detail?' · '+ST.ecoflow.detail:'')+(ST.ecoflow.ageS>=0?' · Daten vor '+ST.ecoflow.ageS+' s':'')],['Shelly',ST.shelly.state+(ST.shelly.model?' · '+ST.shelly.model:'')+(ST.shelly.detail?' · '+ST.shelly.detail:'')],
       ['Shelly-Verbindung',(ST.shelly.ip?'IP '+ST.shelly.ip:'–')+(ST.shelly.mode?' · '+ST.shelly.mode:'')+' · Antwort '+ST.shelly.rttMs+' ms · Fehlschläge in Folge '+ST.shelly.fails+' · Wiederholungen '+ST.shelly.retries+' · HTTP '+ST.shelly.http,1],

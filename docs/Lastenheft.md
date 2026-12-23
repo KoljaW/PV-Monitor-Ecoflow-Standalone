@@ -255,7 +255,7 @@ Schalten oder Steuern von Geräten, Zugriff von außerhalb, eigener Cloud-Dienst
 
 ## 12. Abnahme
 
-Der Auftraggeber hat die Erprobung am 22.12.2026 abgeschlossen: Hardware, EcoFlow-Anbindung und Shelly-Anbindung laufen. Statt eines 30-Tage-Dauerlaufs vor der Übergabe wird das Gerät im Einsatz beobachtet. Endgültige Version: **1.0.0** (23.12.2026).
+Der Auftraggeber hat die Erprobung am 22.12.2026 abgeschlossen: Hardware, EcoFlow-Anbindung und Shelly-Anbindung laufen. Statt eines 30-Tage-Dauerlaufs vor der Übergabe wird das Gerät im Einsatz beobachtet. Endgültige Version: **1.0** (23.12.2026). 12 Stunden Dauerlauf mit 1.0.1 ohne Neustart und ohne Störung, freier Speicher gleichbleibend.
 
 | Prüfung | Erwartung | Stand |
 |---|---|---|

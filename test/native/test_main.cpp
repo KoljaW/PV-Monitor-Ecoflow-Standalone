@@ -1565,6 +1565,10 @@ TEST(ldr_dark_range_never_flat_zero) {
   float dim2 = feed(n, 0.7f, 50);
   CHECK(std::fabs(dim2 - dim) < 0.1f * dim);
   CHECK(!n.calChanged());  // nichts Neues gelernt: kein Schreibvorgang
+  // Tageslicht: Der gemessene Widerstand wandert (am Gerät 21 bis 40 kOhm), die Skala im Dunkeln und der Speicher nicht
+  for (int i = 0; i < 2000; ++i) n.update({divMv(rAtLux(25, s), 0), divMv(rAtLux(25, s), 21000)}, s);
+  CHECK(n.pullR() < 25000 && !n.calChanged());
+  CHECK(std::fabs(feed(n, 0.7f, 5) - dim2) < 0.03f * dim2);
   // Schwellen wie über „Jetzt-Wert übernehmen“: im Dunkeln aus, bei schummrigem Licht wieder an
   s.darkLux = dark * 1.3f;
   s.lightLux = dim * 0.75f;

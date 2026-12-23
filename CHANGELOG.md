@@ -2,6 +2,13 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.0.2 – 23.12.2026
+
+Nur Kleinigkeiten, wer 1.0.1 benutzt, muss nicht aktualisieren.
+
+- „Letztes Update: wurde nicht übernommen“ stand im Expertenmodus immer in der Diagnose, auch wenn alles in Ordnung war.
+- Das Eingemessene des Lichtsensors wurde bis zu viermal am Tag gespeichert, obwohl sich an der Rechnung nichts änderte.
+
 ## 1.0.1 – 23.12.2026
 
 - **Lichtsensor im Dunkeln:** Bei schummrigem Licht wurde aus dem Messwert glatt 0 Lux, das Display ging aus und die
@@ -9,7 +16,6 @@ Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
   brauchbarer Wert, der Übergang ist stufenlos, und das Eingemessene wird gespeichert. **Einmal nötig:** die Schwellen
   „Display aus“ und „Wieder an“ mit „Jetzt-Wert übernehmen“ neu setzen.
 - **Taste am Gerät** hat unter Einstellungen einen eigenen Bereich: Doppelklick wählen, dazu alle festen Tastenfunktionen.
-- „Letztes Update: wurde nicht übernommen“ erschien fälschlich, wenn zwei Updates kurz hintereinander kamen.
 - Nach Update oder Neustart per Knopf erscheint das Startbild auch im dunklen Raum. Nur nach dem täglichen oder einem
   selbst ausgelösten Neustart bleibt das Display dunkel.
 

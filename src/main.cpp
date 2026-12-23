@@ -732,8 +732,8 @@ static void uiTask(void*) {
           store::saveLdrCal(ldrEst.cal());
           ldrEst.markSaved();
           nextLdrSave = now + 6 * 3600 * 1000ULL;
-          LOGI("licht", "Lichtsensor eingemessen: interner Widerstand %.1f kOhm, dunkelster Zustand %.1f kOhm",
-               ldrEst.cal().rp / 1000, ldrEst.cal().top / 1000);
+          LOGI("licht", "Lichtsensor eingemessen: %u / dunkel %u Ohm", static_cast<unsigned>(ldrEst.cal().rp),
+               static_cast<unsigned>(ldrEst.cal().top));
         }
       }
     }

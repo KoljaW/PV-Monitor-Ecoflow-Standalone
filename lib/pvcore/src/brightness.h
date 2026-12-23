@@ -1,6 +1,7 @@
 // Helligkeitsregelung nach Lichtsensor (LDR), mit Mindest-/Höchstwert,
 // sanften Übergängen, Hysterese und verzögerter Dunkelabschaltung.
 #pragma once
+#include <cmath>
 #include <cstdint>
 
 namespace pv {
@@ -63,6 +64,7 @@ class LdrEstimator {
   void markSaved() { saved_ = cal_; }
 
  private:
+  static float effective(const LdrCal& c) { return std::fmax(c.rp, c.top / kTopShare); }  // damit wird gerechnet
   LdrCal cal_, saved_;
   int state_ = 0;
   int effect_ = 0, noEffect_ = 0;

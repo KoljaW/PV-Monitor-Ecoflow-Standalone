@@ -41,7 +41,9 @@ float ldrLuxFromR(float r, const BrightnessSettings& s) {
 
 bool LdrEstimator::calChanged() const {
   auto differs = [](float a, float b) { return std::fabs(a - b) > 0.03f * (std::fabs(b) + 1.0f); };
-  return differs(cal_.rp, saved_.rp) || differs(cal_.top, saved_.top) || cal_.base != saved_.base;
+  // Der gemessene Widerstand wandert mit dem Tageslicht (21 bis 40 kOhm). Das ist erst eine Änderung, wenn es sich auf die
+  // Rechnung auswirkt – sonst würde mehrmals am Tag umsonst gespeichert
+  return differs(effective(cal_), effective(saved_)) || cal_.base != saved_.base;
 }
 
 float LdrEstimator::update(const LdrSample& x, const BrightnessSettings& s) {
@@ -94,7 +96,7 @@ float LdrEstimator::update(const LdrSample& x, const BrightnessSettings& s) {
   if (used_) {
     // Nie glatt 0: Auch in der dunkelsten bekannten Lage bleibt ein kleiner Wert, darüber sind Unterschiede messbar.
     // Bis 1.0.0 wurde alles ab "side >= rp" zu 0 Lux, je nach Einmessung schon bei Abendlicht.
-    float eff = std::fmax(rp, cal_.top / kTopShare);
+    float eff = effective(cal_);
     float q = side / eff;
     if (q > 0.95f) q = 0.95f;
     float a = side / (1.0f - q);
