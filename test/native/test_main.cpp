@@ -1523,6 +1523,79 @@ TEST(ldr_assist_extends_dark_range_and_calibrates_pull) {
   CHECK(!o.usingAssist() && lo > 0.5f && lo < 1.5f);
 }
 
+// Interner Widerstand des Chips steigt mit der Spannung: bei Dämmerlicht 31 kOhm gemessen, im Dunkeln höher. Bis 1.0.0
+// wurde daraus im Dunkelbereich glatt 0 Lux, und nach jedem Neustart galt eine andere Skala.
+static float assistMvReal(float rLdr) {
+  float mv = 1800;
+  for (int i = 0; i < 60; ++i) {  // Widerstand hängt von der Spannung ab: einpendeln
+    float rp = 31000 + (mv > 1800 ? (mv - 1800) * 5.5f : 0);
+    mv = 0.5f * mv + 0.5f * divMv(rLdr, rp);
+  }
+  return mv;
+}
+TEST(ldr_dark_range_never_flat_zero) {
+  BrightnessSettings s;
+  s.sensorInverted = true;
+  auto feed = [&](LdrEstimator& e, float lux, int n) {
+    float r = lux > 0 ? rAtLux(lux, s) : 1e9f, v = 0;
+    for (int i = 0; i < n; ++i) v = e.update({divMv(r, 0), assistMvReal(r)}, s);
+    return v;
+  };
+  LdrEstimator e;
+  feed(e, 6.3f, 600);   // Abendlicht, wie am 20.12. gemessen (2228 mV)
+  CHECK(std::fabs(e.pullR() - 31000) < 1500);
+  feed(e, 0, 6000);     // eine Nacht im Dunkeln
+  // Ab hier muss jede dunklere Stufe kleiner sein, nie 0, und „schummrig“ klar von „dunkel“ unterscheidbar
+  float dark = feed(e, 0, 50), dim = feed(e, 0.7f, 50), dusk = feed(e, 3, 50);
+  CHECK(dark > 0.02f && dark < 0.3f);
+  CHECK(dim > 2 * dark);
+  CHECK(dusk > 2 * dim);
+  // Stufenlos: heller werdend steigt der Wert immer, auch beim Übergang zwischen beiden Messungen
+  float last = 0;
+  bool rising = true;
+  for (float lux = 0.05f; lux < 60; lux *= 1.05f) {
+    float v = feed(e, lux, 1);
+    if (v < last) rising = false;
+    last = v;
+  }
+  CHECK(rising);
+  // Neustart: mit den gespeicherten Werten dieselbe Skala, die Schwellen passen weiter
+  LdrEstimator n;
+  n.restore(e.cal());
+  float dim2 = feed(n, 0.7f, 50);
+  CHECK(std::fabs(dim2 - dim) < 0.1f * dim);
+  CHECK(!n.calChanged());  // nichts Neues gelernt: kein Schreibvorgang
+  // Schwellen wie über „Jetzt-Wert übernehmen“: im Dunkeln aus, bei schummrigem Licht wieder an
+  s.darkLux = dark * 1.3f;
+  s.lightLux = dim * 0.75f;
+  CHECK(s.lightLux > s.darkLux);
+  BrightnessController c;
+  BrightnessOut o;
+  for (int i = 0; i < 2000; ++i) o = c.update(2920, 0.1f, s, false, false, feed(e, 0, 1));
+  CHECK(!o.displayOn);
+  for (int i = 0; i < 200; ++i) o = c.update(2920, 0.1f, s, false, false, feed(e, 0.7f, 1));
+  CHECK(o.displayOn && o.pwmPct >= s.minPct);
+  // Ein einzelner Ausreißer verstellt nichts
+  LdrCal before = e.cal();
+  e.update({2920, 3280}, s);
+  CHECK(std::fabs(e.cal().top - before.top) < 0.002f * before.top);
+  // Startwert in den Einstellungen geändert: neu lernen
+  s.pullR = 50000;
+  feed(e, 0.7f, 1);
+  CHECK(e.cal().base == 50000 && e.cal().top <= 50000);
+}
+
+TEST(update_rejected_only_when_last_one_failed) {
+  constexpr uint32_t E = 0xFFFFFFFFu;
+  CHECK(!lastUpdateRejected(E, E, E, E));
+  CHECK(!lastUpdateRejected(1, E, E, E));        // nur per USB bespielt
+  CHECK(!lastUpdateRejected(5, 2, 4, 2));
+  CHECK(lastUpdateRejected(5, 2, 6, 4));         // jüngstes abgebrochen: die alte Version läuft wieder
+  CHECK(lastUpdateRejected(6, 3, 5, 2));
+  CHECK(!lastUpdateRejected(7, 2, 6, 4));        // zweites Update gleich hinterher: das ältere zählt nicht
+  CHECK(!lastUpdateRejected(7, 1, 6, 4));
+}
+
 TEST(page_rotator_web_step_and_preview) {
   PageRotator p;
   configureMask(p, (1 << 0) | (1 << 1) | (1 << 4), 0);  // Standard, Heute, Info

@@ -863,7 +863,7 @@ void handleStatus() {
   s["partition"] = runningPartitionLabel();
   s["validated"] = firmwareValidated();
   s["updRejected"] = firmwareRejected();
-  s["lux"] = g.lux < 0 ? -1 : (g.lux < 10 ? roundf(g.lux * 100) / 100 : roundf(g.lux * 10) / 10);
+  s["lux"] = g.lux < 0 ? -1 : (g.lux < 1 ? roundf(g.lux * 1000) / 1000 : g.lux < 10 ? roundf(g.lux * 100) / 100 : roundf(g.lux * 10) / 10);
   s["ldrMv"] = roundf(g.ldrMv);
   s["ldrMvAssist"] = roundf(g.ldrMvAssist);
   s["ldrPullR"] = roundf(g.ldrPullR / 100) * 100;

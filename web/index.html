@@ -103,6 +103,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}
 td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:0}
 td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.keys td:first-child{font-weight:600;white-space:nowrap;padding-right:16px}.keys td:last-child{text-align:left}
 .msg{padding:10px 12px;border-radius:10px;margin:12px 0;background:var(--bg)}
 .msg.err{color:var(--err);background:color-mix(in srgb,var(--err) 10%,var(--card))} .msg.ok{color:var(--acc2);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
 .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;background:var(--bg);font-weight:600}
@@ -365,7 +366,7 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
 <!-- Einstellungen -->
 <section id="v-set" class="hidden">
   <div class="card xbar"><div><b>Expertenmodus</b><div class="hint" style="margin:0">Blendet alle Feineinstellungen ein. Für den Alltag nicht nötig.</div></div><input type="checkbox" class="xsw" aria-label="Expertenmodus"></div>
-  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-look">Aussehen</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-sys" class="x">System</a><a href="#c-pw">Passwort</a></div>
+  <div class="jump"><a href="#c-wifi">WLAN</a><a href="#c-ef">EcoFlow</a><a href="#c-sh">Shelly</a><a href="#c-disp">Anzeige</a><a href="#c-btn">Taste</a><a href="#c-br">Helligkeit</a><a href="#c-led">Status-LED</a><a href="#c-look">Aussehen</a><a href="#c-calc" class="x">Berechnung</a><a href="#c-sys" class="x">System</a><a href="#c-pw">Passwort</a></div>
   <div class="card fold" id="c-wifi" data-sub="Name und Passwort des Heimnetzes"><h2>WLAN</h2>
     <p class="hint">Über das Heimnetz erreicht das Gerät die EcoFlow-Cloud und den Shelly. Es kann nur 2,4-GHz-Netze benutzen. Klappt die Verbindung nach einer Änderung nicht, öffnet das Gerät nach 5 Minuten seinen Einrichtungs-Hotspot.</p>
     <label for="s_ssid">Netzwerkname</label><input id="s_ssid" autocomplete="off">
@@ -377,17 +378,23 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
   <div class="card fold" id="c-ef" data-sub="Anmeldung und Seriennummer des Speichers"><h2>EcoFlow</h2><div id="efform2"></div>
     <button class="b" data-save="ecoflow">Speichern</button><button class="b sec" id="eftest2">Speichern und testen</button><div class="m"></div></div>
   <div class="card fold" id="c-sh" data-sub="Stromzähler am Hausanschluss (freiwillig)"><h2>Shelly</h2><div id="shform2"></div><button class="b" data-save="shelly">Speichern</button><div class="m"></div></div>
-  <div class="card fold" id="c-disp" data-sub="Seiten, Blättern, Doppelklick, Sonnen-Tipp"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
+  <div class="card fold" id="c-disp" data-sub="Seiten, Blättern, Tipp bei viel Sonne"><h2>Anzeige</h2><div id="dispform2"></div><button class="b" data-save="display">Speichern</button><div class="m"></div></div>
+  <div class="card fold" id="c-btn" data-sub="Doppelklick und was die Taste sonst bewirkt"><h2>Taste am Gerät</h2>
+    <label for="t_dbl">Zweimal kurz drücken (Doppelklick)</label><select id="t_dbl"><option value="1">Info-Seite zeigen (30 Sekunden)</option><option value="2">Tageswerte zeigen (30 Sekunden)</option><option value="3">zurück zur Startseite</option><option value="0">nichts</option></select>
+    <p class="hint">Die Info-Seite zeigt Adresse, WLAN und Fehlercodes. Praktisch am Telefon: „Bitte zweimal kurz drücken und vorlesen.“</p>
+    <h3>Fest eingestellt</h3>
+    <table class="keys"><tr><td>Einmal kurz</td><td>nächste Seite; ist das Display dunkel, schaltet es sich nur ein</td></tr><tr><td>5 Sekunden halten</td><td>Adresse zeigen und Einrichtungs-Hotspot öffnen</td></tr><tr><td>15 Sekunden halten</td><td>Werkseinstellungen (mit Countdown, Loslassen bricht ab)</td></tr></table>
+    <button class="b" data-save="button">Speichern</button><div class="m"></div></div>
   <div class="card fold" id="c-br" data-sub="Display bei Dunkelheit dimmen oder ausschalten"><h2>Helligkeit</h2>
     <p class="hint">Jetzt gemessen: <b id="luxnow">–</b> · Beleuchtung <b id="blnow">–</b><span class="x"> · Sensor <b id="mvnow">–</b></span></p>
     <div id="ldrwarn"></div>
     <label class="chk"><input type="checkbox" id="b_sensorEnabled">Lichtsensor benutzen</label>
     <p class="hint">Passt die Beleuchtung dem Raumlicht an. Aus: Das Display leuchtet immer gleich hell.</p>
     <div data-if="b_sensorEnabled"><h3>Bei Dunkelheit ausschalten</h3>
-    <p class="hint">So geht es am einfachsten: Raum so dunkel machen, wie das Display ausgehen soll, und „Jetzt-Wert übernehmen“ tippen. Die Lux-Zahl ist nur ein Schätzwert, auf die genaue Größe kommt es nicht an.</p>
-    <label for="b_darkLux">Display aus, wenn dunkler als (Lux)</label><input id="b_darkLux" type="number" step="0.05" min="0">
+    <p class="hint">So geht es am einfachsten: Raum so dunkel machen, wie das Display ausgehen soll, und „Jetzt-Wert übernehmen“ tippen. Danach das Licht so einstellen, wie es wieder angehen soll, und den unteren Knopf tippen. Die Lux-Zahl ist nur ein Schätzwert, im Dunkeln liegt sie weit unter 1.</p>
+    <label for="b_darkLux">Display aus, wenn dunkler als (Lux)</label><input id="b_darkLux" type="number" step="0.001" min="0">
     <button class="b sec" type="button" data-take="b_darkLux">Jetzt-Wert übernehmen</button>
-    <label for="b_lightLux">Wieder an, wenn heller als (Lux)</label><input id="b_lightLux" type="number" step="0.05" min="0">
+    <label for="b_lightLux">Wieder an, wenn heller als (Lux)</label><input id="b_lightLux" type="number" step="0.001" min="0">
     <button class="b sec" type="button" data-take="b_lightLux">Jetzt-Wert übernehmen</button>
     <p class="hint">Dieser Wert sollte etwas höher sein als der obere, sonst schaltet das Display in der Dämmerung ständig an und aus.</p></div>
     <h3>Nachts ausschalten</h3>
@@ -746,9 +753,6 @@ function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
   <p class="hint">Zum Beispiel die Sonne bei Nacht, ein ruhender Akku oder kein Überschuss.</p>
   <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Seite „Hauptwerte“ zeigen</label>
   <p class="hint">Nur wenn in der Zeile Platz dafür ist.</p></div>
-  <h3>Taste zweimal kurz drücken</h3>
-  <label for="${p}bdbl">Doppelklick zeigt</label><select id="${p}bdbl"><option value="1">Info-Seite (30 Sekunden)</option><option value="2">Tageswerte (30 Sekunden)</option><option value="3">Startseite</option><option value="0">nichts</option></select>
-  <p class="hint">Die Info-Seite zeigt Adresse, WLAN und Fehlercodes. Praktisch am Telefon: „Bitte zweimal kurz drücken und vorlesen.“</p>
   <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne eine Weile mehr, als das Haus braucht, zeigt das Display einen Tipp, zum Beispiel „Jetzt Waschmaschine“.</p>
   <div class="grid2"><div><label for="${p}tw">Ab Überschuss (Watt)</label><input id="${p}tw" type="number" min="50" max="5000"></div>
   <div><label for="${p}tm">Seit mindestens (Minuten)</label><input id="${p}tm" type="number" min="0"></div></div>
@@ -769,9 +773,9 @@ function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
   <label for="${p}talt">Tipp im Wechsel mit der Startseite alle (Sekunden)</label><input id="${p}talt" type="number" min="3">
   <p class="hint">So bleiben die Hauptwerte auch während eines Tipps lesbar.</p></div>`}
 function dispFormBind(p){const d=CFG.display;PO[p]=(d.order&&d.order.length?d.order:[0]).slice();poRender(p);poBind(p);
-  $('#'+p+'rot').value=d.rotateS;$('#'+p+'bdbl').value=d.buttonDouble===undefined?1:d.buttonDouble;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
+  $('#'+p+'rot').value=d.rotateS;$('#'+p+'bsk').checked=d.bigSkipIdle;$('#'+p+'bp').checked=d.showBattPower;$('#'+p+'tw').value=d.tipThresholdW;$('#'+p+'tm').value=d.tipMinMinutes;$('#'+p+'rom').value=d.rom;$('#'+p+'mon').value=d.msgOnS;$('#'+p+'moff').value=d.msgOffS;$('#'+p+'talt').value=d.tipAltS;selVal($('#'+p+'mret'),d.manualReturnS,v=>`nach ${v} Sekunden automatisch weiter`);$('#'+p+'wnav').checked=d.webPageNav!==false;$('#'+p+'wwake').checked=!!d.webPageWake;$('#'+p+'wall').checked=!!d.webPageAll;$('#'+p+'lcol').value=d.lcdColor|0}
 function dispFormRead(p){
-  return {order:PO[p].slice(),rotateS:+$('#'+p+'rot').value,buttonDouble:+$('#'+p+'bdbl').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
+  return {order:PO[p].slice(),rotateS:+$('#'+p+'rot').value,bigSkipIdle:$('#'+p+'bsk').checked,showBattPower:$('#'+p+'bp').checked,tipThresholdW:+$('#'+p+'tw').value,tipMinMinutes:+$('#'+p+'tm').value,rom:+$('#'+p+'rom').value,msgOnS:+$('#'+p+'mon').value,msgOffS:+$('#'+p+'moff').value,tipAltS:+$('#'+p+'talt').value,manualReturnS:+$('#'+p+'mret').value,webPageNav:$('#'+p+'wnav').checked,webPageWake:$('#'+p+'wwake').checked,webPageAll:$('#'+p+'wall').checked,lcdColor:+$('#'+p+'lcol').value}}
 
 // ---------- Ablauf
 function remUi(n){const e=$('#remn');if(e)e.textContent=n?`„Angemeldet bleiben“ ist auf ${n} ${n==1?'Gerät':'Geräten'} aktiv (je 30 Tage ab Anmeldung). „Überall abmelden“ beendet alle Anmeldungen sofort, auch diese hier.`:'„Angemeldet bleiben“ ist auf keinem Gerät aktiv. „Überall abmelden“ beendet trotzdem alle offenen Anmeldungen.'}
@@ -964,7 +968,7 @@ function render(){
       ['Abgesicherter Modus',s.safeMode?'AN (E10) – siehe Übersicht':'aus',!s.safeMode],['Letzter Absturz',s.crash||'– (letzter Start ohne Absturz)',!s.crash],
       ['EcoFlow-Zähler',ST.ecoflow.messages+' Nachr., '+ST.ecoflow.bad+' verworfen, '+ST.ecoflow.reconnects+' Verb., '+ST.ecoflow.logins+' Logins, HTTP '+ST.ecoflow.http+(ST.ecoflow.maxMsg?', größte Nachricht '+ST.ecoflow.maxMsg+' B':''),1],
       ['Shelly-Zähler',(ST.shelly.model?'Gen'+ST.shelly.gen+' · ':'')+ST.shelly.messages+' Abfragen',1],
-      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':s.lux+' Lux · '+s.ldrMv+' mV'+(s.ldrMvAssist>=0?' / mit Hilfswiderstand '+s.ldrMvAssist+' mV':'')+(s.ldrAssistUsed?' (erweitert)':'')),1],
+      ['Lichtsensor',s.ldrFault?'gestört':(s.lux<0?'–':String(s.lux).replace('.',',')+' Lux · '+s.ldrMv+' mV'+(s.ldrMvAssist>=0?' / mit Hilfswiderstand '+s.ldrMvAssist+' mV':'')+(s.ldrAssistUsed?' (erweitert)':'')),1],
       ['Beleuchtung',s.backlight+' %'+(s.displayOn?'':' (aus)'),1],['Status-LED',s.ledPct+' %'+(s.ledCond>=0?' · '+LEDC[s.ledCond]:''),1],['Letzte Störung',s.lastError||'–',1]];
     errList();
     $('#sys').innerHTML=rows.filter(r=>EXPERT||!r[2]).map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
@@ -1067,7 +1071,7 @@ async function loadHist(){try{const h=await api('/api/history');const r=(n,x)=>`
 // ---------- Einstellungen
 async function fillSettings(){CFG=await api('/api/config');$$('.dirty').forEach(c=>c.classList.remove('dirty'));
   $('#s_ssid').value=CFG.wifi.ssid;$('#s_tx').value=CFG.wifi.txQdBm||0;$('#efform2').innerHTML=efFormHtml('e2');efFormBind('e2');$('#shform2').innerHTML=shFormHtml('s2');shFormBind('s2');
-  $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');
+  $('#dispform2').innerHTML=dispFormHtml('d2');dispFormBind('d2');$('#t_dbl').value=CFG.display.buttonDouble??1;
   const L=CFG.led;$('#ledmx').innerHTML=ledMxHtml(L.rules);
   const pm=ledPreMatch(L.rules);$('#ledpre').innerHTML='<option value="-1">'+(pm<0?'Eigene Zuordnung (Experte)':'– Vorlage wählen –')+'</option>'+LEDPRE.map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('');$('#ledpre').value=String(pm);
   $('#ledpre').onchange=()=>{const i=+$('#ledpre').value;if(i>=0){ledPreApply(i);msg($('#ltest').parentNode.querySelector('.m'),'Vorlage gewählt. Bitte noch „Speichern“ tippen.',true)}};['maxPct','dimPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>$('#l_'+k).value=L[k]);$('#l_followDisplay').checked=L.followDisplay;$('#l_nightPct').value=L.nightPct;$('#l_nightPattern').checked=L.nightPattern;
@@ -1083,14 +1087,14 @@ async function fillSettings(){CFG=await api('/api/config');$$('.dirty').forEach(
   pwEyes();ifUi();
 }
 const tm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
-const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value,txQdBm:+$('#s_tx').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),
+const READERS={wifi:()=>({wifi:{ssid:$('#s_ssid').value,password:$('#s_wpass').value,txQdBm:+$('#s_tx').value}}),ecoflow:()=>({ecoflow:efFormRead('e2')}),shelly:()=>({shelly:shFormRead('s2')}),display:()=>({display:dispFormRead('d2')}),button:()=>({display:{buttonDouble:+$('#t_dbl').value}}),
   led:()=>{const o={rules:ledMxRead(),followDisplay:$('#l_followDisplay').checked,nightPattern:$('#l_nightPattern').checked};['maxPct','dimPct','nightPct','importOnW','importOffW','exportW','sunW','houseHighW','socLowPct','socFullPct'].forEach(k=>o[k]=+$('#l_'+k).value);return {led:o}},
   bright:()=>{const o={};['minPct','maxPct','luxLow','luxHigh','darkLux','darkDelayS','fallbackPct','lightLux','lightDelayS','wakeS','wakePct','filterS','rampPctS','stepPct','ldrR10','ldrGamma','fixedR','pullR','ldrAssist'].forEach(k=>o[k]=+$('#b_'+k).value);['sensorEnabled','sensorInverted','nightEnabled'].forEach(k=>o[k]=$('#b_'+k).checked);o.nightStartMin=tm($('#b_nightStart').value||'23:00');o.nightEndMin=tm($('#b_nightEnd').value||'06:00');return {bright:o}},
   calc:()=>{const o={gridSource:+$('#c_gridSource').value,houseMode:+$('#c_houseMode').value};['invertShelly','invertStream','invertBattery','invertEfGrid','schukoInHouse'].forEach(k=>o[k]=$('#c_'+k).checked);['smoothing','efOldS','efMissingS','shOldS','shMissingS'].forEach(k=>o[k]=+$('#c_'+k).value);return {calc:o}},
   system:()=>({system:{restartHour:+$('#y_rh').value,hostname:$('#y_hostname').value,tz:$('#y_tz').value,ntp:$('#y_ntp').value}})};
 async function save(body){return api('/api/config',{method:'POST',body})}
 $$('[data-take]').forEach(b=>b.onclick=()=>{const L=ST&&ST.system?ST.system.lux:-1;const m=b.parentNode.querySelector('.m');if(L<0){msg(m,'Kein Sensorwert vorhanden.');return}
-  const f={b_darkLux:1.2,b_lightLux:0.8}[b.dataset.take]||1,v=L*f;$('#'+b.dataset.take).value=v<10?Math.round(v*100)/100:Math.round(v*10)/10;dirty(b);msg(m,'Übernommen. Bitte noch „Speichern“ tippen.',true)});
+  const f={b_darkLux:1.3,b_lightLux:0.75}[b.dataset.take]||1,v=L*f;$('#'+b.dataset.take).value=v<1?Math.round(v*1000)/1000:v<10?Math.round(v*100)/100:Math.round(v*10)/10;dirty(b);msg(m,'Übernommen. Bitte noch „Speichern“ tippen.',true)});
 $$('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.parentNode.querySelector('.m');try{const r=await save(READERS[b.dataset.save]());msg(m,r.message,true);b.closest('.card').classList.remove('dirty');
   // Hat eine andere Karte noch ungespeicherte Änderungen, die Formulare nicht neu füllen (sie wären sonst weg)
   if($('#v-set .dirty'))CFG=await api('/api/config');else await fillSettings();navArrows()}catch(e){msg(m,e.message)}});

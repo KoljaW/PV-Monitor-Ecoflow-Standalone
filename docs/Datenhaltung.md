@@ -46,6 +46,7 @@ Diagnose und Verlauf zeigen dann „Datenbereich fehlt – einmal per USB flashe
 | heutige Tageswerte | NVS | alle 15 min, nur bei Änderung | 44 Byte |
 | 31-Tage-Liste | NVS | 1× pro Tag (Mitternacht) | 1,4 KB |
 | „Angemeldet bleiben“ | NVS | nur beim Anmelden mit Häkchen, Abmelden, „Überall abmelden“, Passwortwechsel (Schreibbremse) | 144 Byte |
+| Eingemessenes des Lichtsensors | NVS | nur bei Änderung über 3 %, höchstens alle 6 h (normal einmal am ersten Abend; Schreibbremse) | 12 Byte |
 | Startzähler | NVS | 1× pro Start, **erst nach 60 s stabilem Lauf** (mit täglichem Neustart 1× pro Tag; dazu je 1× Tageswerte und Kurve vor dem Neustart, beides nur bei Änderung) | 4 Byte |
 | letzte Störung, MQTT-Client-ID | NVS | selten, nur bei Änderung (Gesundheitswächter: höchstens 1 Bericht je Start; Störung mit Absturzbericht, bis 240 Zeichen, nur nach Absturz; Schreibbremse) | klein |
 | Tageskurve (5-min-Mittelwerte) | Archiv | **alle 30 min** angehängt, dazu am Tagesende und vor Neustart/Update | 10 Byte je Punkt, 2,9 KB je Tag |

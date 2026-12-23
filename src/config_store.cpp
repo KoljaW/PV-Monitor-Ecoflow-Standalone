@@ -273,6 +273,24 @@ void saveHistory(const pv::DayHistory& h) {
   p.end();
 }
 
+bool loadLdrCal(pv::LdrCal& c) {
+  Preferences p;
+  p.begin(kNsData, true);
+  bool ok = p.getBytesLength("ldr") == sizeof c && p.getBytes("ldr", &c, sizeof c) == sizeof c;
+  p.end();
+  // Unplausibles (NaN, fremde Werte) nie übernehmen
+  ok = ok && c.rp >= 15000 && c.rp <= 150000 && c.top >= 0 && c.top <= 140000 && c.base > 0;
+  if (!ok) c = pv::LdrCal();
+  return ok;
+}
+
+void saveLdrCal(const pv::LdrCal& c) {
+  Preferences p;
+  p.begin(kNsData, false);
+  if (budgetOk()) p.putBytes("ldr", &c, sizeof c);
+  p.end();
+}
+
 uint32_t nextBootCount() {
   Preferences p;
   p.begin(kNsData, true);

@@ -321,11 +321,18 @@ erweitern“, Einstellungen → Helligkeit, im Expertenmodus).
 | Anzeige bei „Dunkelbereich erweitern“ | Bedeutung |
 |---|---|
 | wird geprüft | braucht einmal Dämmer- oder Abendlicht (ca. 5–20 Lux), um sich einzumessen |
-| wirkt – interner Widerstand ca. 45 kΩ | alles gut; jetzt sind auch 0,1–3 Lux unterscheidbar |
+| wirkt – interner Widerstand ca. 30–45 kΩ | alles gut; jetzt sind auch schummriges Licht und Dunkelheit unterscheidbar |
 | wirkt bei diesem Chip nicht | es wird wie bisher gemessen; dunkler als ca. 1 Lux ist dann nicht unterscheidbar |
 
-Nach dem Einmessen die Schwellen neu mit „Jetzt-Wert übernehmen“ setzen (die Lux-Werte im Dunkeln werden genauer
-und damit kleiner). Hinweise für einen besseren Sensor bei einem späteren Neubau: [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md).
+**Einstellen (nach dem Update auf 1.0.1 einmal nötig):**
+
+1. Einen Abend und eine Nacht laufen lassen: Das Gerät lernt dabei Ihr Abendlicht und die Dunkelheit und speichert beides.
+2. Raum so dunkel machen, wie das Display ausgehen soll. Einstellungen → Helligkeit → bei „Display aus“ **Jetzt-Wert
+   übernehmen**. Im Dunkeln sind Werte wie 0,1 Lux normal.
+3. Licht so einstellen, wie das Display wieder angehen soll → bei „Wieder an“ **Jetzt-Wert übernehmen** → Speichern.
+
+Der Wert ist auch im Dunkelsten nie genau 0. Zeigt er trotzdem 0, bitte Protokoll und die beiden mV-Werte aus der Diagnose
+(Expertenmodus, „Lichtsensor“) schicken. Hinweise für einen besseren Sensor bei einem späteren Neubau: [Hardware_Rev2_Ideen.md](Hardware_Rev2_Ideen.md).
 
 ## Täglicher Neustart (Standard aus)
 

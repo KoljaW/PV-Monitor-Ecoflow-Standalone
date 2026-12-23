@@ -37,20 +37,33 @@ struct LdrSample {
   float mvAssist = -1;  // Spannung mit Hilfswiderstand (-1 = nicht gemessen)
 };
 
+// Gelernte Werte des Lichtsensors. Werden gespeichert, sonst verschiebt sich nach jedem Neustart die Lux-Skala im Dunkeln
+// und die eingestellten Schwellen passen nicht mehr (bis 1.0.0)
+struct LdrCal {
+  float rp = 0;    // interner Widerstand, gemessen bei Dämmerlicht
+  float top = 0;   // höchster Teilerwiderstand mit Hilfswiderstand = dunkelster bisher gemessener Zustand
+  float base = 0;  // Startwert aus den Einstellungen, zu dem beides gehört
+};
+
 // Rechnet Messungen in ca. Lux um, misst den internen Widerstand nach und
 // entscheidet, ob der Hilfswiderstand wirkt. Reine Rechnung, PC-getestet.
 class LdrEstimator {
  public:
+  static constexpr float kTopShare = 0.90f;  // der dunkelste bekannte Zustand liegt bei 90 % des internen Widerstands
   static constexpr float kAdcSatMv = 2400;  // darüber ist der ADC des ESP32-C3 ungenau bzw. gesättigt
   float update(const LdrSample& x, const BrightnessSettings& s);  // -> Lux, -1 = unbekannt
-  float pullR() const { return rp_; }
+  float pullR() const { return cal_.rp; }
   int assistState() const { return state_; }  // 0 = unbekannt, 1 = wirkt, 2 = wirkt nicht
   bool usingAssist() const { return used_; }
   bool saturated() const { return sat_; }      // ohne Hilfe am Messbereichsende
   void reset() { *this = LdrEstimator(); }
+  void restore(const LdrCal& c) { cal_ = saved_ = c; }
+  LdrCal cal() const { return cal_; }
+  bool calChanged() const;  // seit dem letzten Speichern um mehr als 3 % geändert
+  void markSaved() { saved_ = cal_; }
 
  private:
-  float rp_ = -1;
+  LdrCal cal_, saved_;
   int state_ = 0;
   int effect_ = 0, noEffect_ = 0;
   bool used_ = false, sat_ = false;

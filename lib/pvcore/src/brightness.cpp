@@ -39,16 +39,27 @@ float ldrLuxFromR(float r, const BrightnessSettings& s) {
   return lux;
 }
 
+bool LdrEstimator::calChanged() const {
+  auto differs = [](float a, float b) { return std::fabs(a - b) > 0.03f * (std::fabs(b) + 1.0f); };
+  return differs(cal_.rp, saved_.rp) || differs(cal_.top, saved_.top) || cal_.base != saved_.base;
+}
+
 float LdrEstimator::update(const LdrSample& x, const BrightnessSettings& s) {
-  if (rp_ < 0) rp_ = s.pullR;
+  if (cal_.base != s.pullR) {  // erster Start oder Startwert geändert: neu lernen
+    cal_ = LdrCal();
+    cal_.rp = cal_.base = s.pullR;
+  }
+  float& rp = cal_.rp;
   if (x.mvPlain < 0) {
     used_ = false;
     return -1;
   }
   // "LDR-Seite" der Spannung: dunkel = hohe Spannung bei umgekehrtem Anschluss, sonst niedrige
-  auto darkSide = [&](float mv) { return s.sensorInverted ? mv : 3300 - mv; };
-  sat_ = darkSide(x.mvPlain) > kAdcSatMv;
+  float dark = s.sensorInverted ? x.mvPlain : 3300 - x.mvPlain;
+  sat_ = dark > kAdcSatMv;
   bool haveAssist = x.mvAssist >= 0 && s.ldrAssist != 0;
+  float plain = ldrResistance(x.mvPlain, s, 0);
+  float side = haveAssist ? ldrResistance(x.mvAssist, s, 0) : -1;
   if (haveAssist) {
     float d = std::fabs(x.mvPlain - x.mvAssist);
     // Wirkung prüfen, wenn der Teiler nicht am Anschlag steht (dort ist auch ohne Wirkung kein Unterschied)
@@ -64,18 +75,31 @@ float LdrEstimator::update(const LdrSample& x, const BrightnessSettings& s) {
     }
     // Internen Widerstand nachmessen, wenn beide Messungen im genauen Bereich liegen und der
     // LDR in der Größenordnung des Pull-Widerstands ist (sonst schlecht bestimmbar)
-    if (state_ == 1 && darkSide(x.mvPlain) < 2300 && darkSide(x.mvPlain) > 300) {
-      float r = ldrResistance(x.mvPlain, s, 0);
-      float side2 = ldrResistance(x.mvAssist, s, 0);
-      if (r > 0.2f * rp_ && side2 > 0 && side2 < r * 0.98f) {
-        float rp = 1.0f / (1.0f / side2 - 1.0f / r);
-        if (rp > 15000 && rp < 150000) rp_ = rp_ * 0.95f + rp * 0.05f;
-      }
+    if (state_ == 1 && dark < 2300 && dark > 300 && plain > 0.2f * rp && side > 0 && side < plain * 0.98f) {
+      float m = 1.0f / (1.0f / side - 1.0f / plain);
+      if (m > 15000 && m < 150000) rp = rp * 0.95f + m * 0.05f;
     }
+    // Dunkelster Zustand: LDR parallel zum internen Widerstand kann nie größer sein als dieser selbst. Der interne Widerstand
+    // ist aber keine feste Größe, er steigt mit der Spannung: bei Dämmerlicht gemessen ist er für die Dunkelheit zu klein.
+    // Langsam folgen (höchstens 1 % je Sekunde), damit ein einzelner Ausreißer nichts verstellt.
+    if (state_ == 1 && sat_ && side > 15000 && side < 140000 && side > cal_.top)
+      cal_.top = std::fmin(side, cal_.top > 0 ? cal_.top * 1.001f : std::fmin(side, rp));
   }
-  bool useAssist = haveAssist && (s.ldrAssist == 2 || state_ == 1) && darkSide(x.mvPlain) > 2200;
-  used_ = useAssist;
-  float r = useAssist ? ldrResistance(x.mvAssist, s, rp_) : ldrResistance(x.mvPlain, s, 0);
+  // Übergang zwischen beiden Messungen gleitend (2,0 bis 2,4 V), sonst springt der Wert beim Umschalten
+  bool useAssist = haveAssist && (s.ldrAssist == 2 || state_ == 1);
+  float w = useAssist ? (dark - 2000) / 400 : 0;
+  w = w < 0 ? 0 : w > 1 ? 1 : w;
+  used_ = w > 0;
+  float r = plain;
+  if (used_) {
+    // Nie glatt 0: Auch in der dunkelsten bekannten Lage bleibt ein kleiner Wert, darüber sind Unterschiede messbar.
+    // Bis 1.0.0 wurde alles ab "side >= rp" zu 0 Lux, je nach Einmessung schon bei Abendlicht.
+    float eff = std::fmax(rp, cal_.top / kTopShare);
+    float q = side / eff;
+    if (q > 0.95f) q = 0.95f;
+    float a = side / (1.0f - q);
+    r = std::exp((1 - w) * std::log(plain) + w * std::log(a));
+  }
   return ldrLuxFromR(r, s);
 }
 

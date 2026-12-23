@@ -132,4 +132,9 @@ class HealthGuard {
   HealthCause cause_ = HealthCause::None;
 };
 
+// Wurde das zuletzt eingespielte Update verworfen? Eingaben: laufende Nummer und Zustand der beiden Einträge des
+// Bootloaders (Nummer 0xFFFFFFFF = leer, Zustand 3 = ungültig, 4 = abgebrochen). Nur der jüngste Eintrag zählt: Ein
+// älterer kann auch „abgebrochen“ sein, weil gleich das nächste Update folgte (Fehlalarm in 0.9.29 bis 1.0.0).
+bool lastUpdateRejected(uint32_t seqA, uint32_t stateA, uint32_t seqB, uint32_t stateB);
+
 }  // namespace pv

@@ -94,6 +94,7 @@ POSIX-Zeitzone `CET-1CEST,M3.5.0,M10.5.0/3` (Sommerzeit automatisch).
 | Verbund mehrerer Geräte | Lieferung ans Haus aus der Summe (Feld 992) | Feld 616 kennt nur das eigene Gerät |
 | Alte Werte | Sanduhr vor dem Wert, dann „--“ mit Uhrzeit | nie Altes als aktuell zeigen |
 | Lichtsensor | zweite Messung mit dem internen Pull-Widerstand | der Messeingang ist unter etwa 1 Lux am Anschlag, die Hardware bleibt unverändert |
+| Lichtsensor im Dunkeln | dunkelster bekannter Zustand als zweiter Bezugspunkt, gespeichert | der interne Widerstand steigt mit der Spannung (31 kΩ bei Dämmerlicht gemessen); ein einziger Wert ergab im Dunkeln glatt 0 Lux |
 | QR-Code | als druckbarer Zettel aus dem Webinterface, eigener Erzeuger (Version 3-M) im Browser | auf dem LCD gehen nur 8 frei gezeichnete Zeichen zugleich, nötig wären mindestens 24 |
 | Großansichten | genau ein Wert je Seite, kein Wechsel innerhalb einer Seite | zwei Zahlen oder Einheiten auf einer Seite irritieren |
 | Doppelklick | Fenster 350 ms, Wecken schon beim ersten Drücken | der einfache Druck darf sich nicht träge anfühlen |

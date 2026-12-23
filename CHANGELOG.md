@@ -2,6 +2,17 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.0.1 – 23.12.2026
+
+- **Lichtsensor im Dunkeln:** Bei schummrigem Licht wurde aus dem Messwert glatt 0 Lux, das Display ging aus und die
+  Schwellen ließen sich nicht einstellen. Außerdem galt nach jedem Neustart eine andere Lux-Skala. Jetzt bleibt immer ein
+  brauchbarer Wert, der Übergang ist stufenlos, und das Eingemessene wird gespeichert. **Einmal nötig:** die Schwellen
+  „Display aus“ und „Wieder an“ mit „Jetzt-Wert übernehmen“ neu setzen.
+- **Taste am Gerät** hat unter Einstellungen einen eigenen Bereich: Doppelklick wählen, dazu alle festen Tastenfunktionen.
+- „Letztes Update: wurde nicht übernommen“ erschien fälschlich, wenn zwei Updates kurz hintereinander kamen.
+- Nach Update oder Neustart per Knopf erscheint das Startbild auch im dunklen Raum. Nur nach dem täglichen oder einem
+  selbst ausgelösten Neustart bleibt das Display dunkel.
+
 ## 1.0.0 – 23.12.2026
 
 Erste endgültige Version. Gegenüber 0.9.30 ist am Programm nichts geändert.

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <Wire.h>
 #include <driver/gpio.h>
+#include <esp_flash_partitions.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -103,7 +104,12 @@ static bool g_validated = false;
 bool firmwareValidated() { return g_validated; }
 // Die zuletzt eingespielte Firmware wurde vom Bootloader verworfen (Absturz oder Stecker gezogen in der Probeminute)
 bool firmwareRejected() {
-  static const bool rejected = esp_ota_get_last_invalid_partition() != nullptr;
+  static const bool rejected = [] {
+    const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, nullptr);
+    esp_ota_select_entry_t a, b;  // zwei Einträge, je einer am Anfang eines Sektors
+    if (!p || esp_partition_read(p, 0, &a, sizeof a) != ESP_OK || esp_partition_read(p, 0x1000, &b, sizeof b) != ESP_OK) return false;
+    return pv::lastUpdateRejected(a.ota_seq, a.ota_state, b.ota_seq, b.ota_state);
+  }();
   return rejected;
 }
 
@@ -316,7 +322,8 @@ static void saveStampedError(const char* what) {
 }
 
 // fault = false: gewollter Neustart (Knopf, Update) – keine „Letzte Störung“ eintragen
-static void restartNow(const char* why, bool fault = true) {
+static void restartNow(const char* why, bool fault = true, bool byUser = false) {
+  if (byUser) rtcDark = 0;  // Knopf oder Update: Da schaut jemand zu, also auch im Dunkeln Startbild zeigen
   LOGW("sys", "Neustart: %s", why);
   if (fault) saveStampedError(why);
   saveEnergy();
@@ -527,6 +534,11 @@ static void uiTask(void*) {
   pv::Button button;
   pv::BrightnessController bright;
   pv::LdrEstimator ldrEst;
+  {
+    pv::LdrCal c;
+    if (store::loadLdrCal(c)) ldrEst.restore(c);
+  }
+  uint64_t nextLdrSave = nowMs() + 10 * 60 * 1000ULL;
   pv::Calculator calc;
   pv::EnergyCounter energy;
   pv::EnergyCounter simEnergy;  // Simulation: eigene Tageswerte, nur im Arbeitsspeicher
@@ -712,6 +724,18 @@ static void uiTask(void*) {
       g.ldrAssistState = static_cast<int8_t>(ldrEst.assistState());
       g.ldrAssistUsed = ldrEst.usingAssist();
       g.ldrSaturated = ldrEst.saturated();
+      l.release();
+      // Eingemessenes höchstens alle 6 h sichern, nur bei echter Änderung (meist einmal, danach nie wieder)
+      if (now >= nextLdrSave) {
+        nextLdrSave = now + 10 * 60 * 1000ULL;
+        if (ldrEst.assistState() == 1 && ldrEst.calChanged()) {
+          store::saveLdrCal(ldrEst.cal());
+          ldrEst.markSaved();
+          nextLdrSave = now + 6 * 3600 * 1000ULL;
+          LOGI("licht", "Lichtsensor eingemessen: interner Widerstand %.1f kOhm, dunkelster Zustand %.1f kOhm",
+               ldrEst.cal().rp / 1000, ldrEst.cal().top / 1000);
+        }
+      }
     }
 
     // --- Status-LED (jeder Durchlauf, ca. 25 Hz: Pulsieren bleibt weich)
@@ -985,7 +1009,7 @@ static void uiTask(void*) {
       delay(1500);
       esp_restart();
     }
-    if (reboot) restartNow(g.rebootWhy ? g.rebootWhy : "auf Wunsch (Knopf oder Update)", g.rebootWhy != nullptr);
+    if (reboot) restartNow(g.rebootWhy ? g.rebootWhy : "auf Wunsch (Knopf oder Update)", g.rebootWhy != nullptr, !g.rebootWhy);
     // Abgesicherter Modus: nach der Wartezeit selbst normal neu starten (Gerät heilt sich, wenn die
     // Ursache vorbei ist, z. B. ein vorübergehender Server- oder Netzfehler)
     if (g.safeMode && now > static_cast<uint64_t>(safeRetryMinutes()) * 60000ULL) {

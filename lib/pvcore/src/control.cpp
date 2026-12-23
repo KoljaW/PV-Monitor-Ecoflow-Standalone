@@ -177,4 +177,12 @@ HealthAction HealthGuard::step(const HealthInput& in) {
   return HealthAction::None;
 }
 
+bool lastUpdateRejected(uint32_t seqA, uint32_t stateA, uint32_t seqB, uint32_t stateB) {
+  constexpr uint32_t kEmpty = 0xFFFFFFFFu;
+  if (seqA == kEmpty && seqB == kEmpty) return false;
+  bool useA = seqB == kEmpty || (seqA != kEmpty && seqA > seqB);
+  uint32_t st = useA ? stateA : stateB;
+  return st == 3 || st == 4;
+}
+
 }  // namespace pv

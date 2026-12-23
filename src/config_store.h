@@ -24,6 +24,8 @@ bool loadToday(pv::DayTotals& t);
 void saveToday(const pv::DayTotals& t);
 bool loadHistory(pv::DayHistory& h);
 void saveHistory(const pv::DayHistory& h);
+bool loadLdrCal(pv::LdrCal& c);  // Eingemessenes des Lichtsensors
+void saveLdrCal(const pv::LdrCal& c);
 void clearToday();   // nur die heutigen Tageswerte
 // Festes, je Gerät zufälliges Passwort des Einrichtungs-Hotspots (8 Zeichen), wird beim ersten Mal erzeugt. Fest, damit
 // der gedruckte QR-Zettel gültig bleibt – auch nach Werkseinstellungen (es ist kein Geheimnis des Nutzers).

@@ -103,6 +103,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   Vorschau-Katalog. Nummern nur im Webinterface, nie auf dem LCD.
 - **Großansichten zeigen genau einen Wert** (Test `big_views_show_exactly_one_value`), keine Zusatzzahl, kein Wechsel innerhalb
   einer Seite. Neue Ansicht: `BigField`, `bigFieldName`, `BIGF` (`index.html`); höchstens 16.
+- Lichtsensor (`LdrEstimator`): Der Lux-Wert darf im Dunkeln nie glatt 0 werden und nie springen, Gelerntes (`LdrCal`) wird
+  gespeichert (Test `ldr_dark_range_never_flat_zero`). Änderungen daran verschieben die Schwellen der Nutzer: im Verlauf nennen.
 - Welche Seite erscheint, entscheidet nur `choosePage()` (pvcore, Test `setup_page_never_gets_stuck`). Jede Sonderseite braucht
   ein Ende nach Zeit **und** per Taster/Webinterface.
 - Startbild und Animationen: eigene LCD-Zeichen während der Animation nie ändern (sonst flackert das LCD).
@@ -112,7 +114,7 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Konto und Seriennummer (andere Zugangsart eingeklappt), Shelly suchen, Adresse
-    und Passwort, Seiten und Großansichten, automatisches Blättern, Doppelklick, Tipp, Farbe des Display-Bilds, Aussehen,
+    und Passwort, Seiten und Großansichten, automatisches Blättern, Doppelklick, Tipp, Farbe des Display-Bilds, Aussehen, Karte „Taste am Gerät“,
     Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest-, Höchst- und feste Helligkeit, LED-Vorlage, -Helligkeit und
     Nachtlicht, Webpasswort und Abmelden, Sicherung, Verlauf löschen, Protokoll, QR-Zettel, Update, Neustart,
     Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
