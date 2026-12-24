@@ -385,10 +385,12 @@ bool isAuthed() {
     if (!g.cfg.hasWebPassword()) return g.setupMode || g.apActive || g.safeMode;
   }
   char t[40];
-  if (!tokenFromCookie(t, sizeof t)) return false;
+  // Fehlt das Sitzungs-Cookie (es lebt im Browser nur 12 h), hier nicht abbrechen: Dann entscheidet „Angemeldet bleiben“.
+  // Bis 1.0.2 war deshalb nach 12 h statt nach 30 Tagen Schluss
+  bool haveSession = tokenFromCookie(t, sizeof t);
   uint64_t now = nowMs();
   for (auto& s : sessions) {
-    if (s.token[0] && now < s.expiresMs && strcmp(s.token, t) == 0) {
+    if (haveSession && s.token[0] && now < s.expiresMs && strcmp(s.token, t) == 0) {
       s.expiresMs = now + 12ULL * 3600 * 1000;  // gleitend 12 h
       return true;
     }
@@ -551,6 +553,15 @@ void handleIndex() {
          static_cast<unsigned>(memGate.waitedMs()), static_cast<unsigned>(ESP.getFreeHeap()));
   else
     LOGD("web", "Webseite gesendet: %u ms%s", ms, same ? " (unverändert)" : "");
+}
+
+// Symbol für Startbildschirm, Lesezeichen und Browser-Tab. Ohne Anmeldung abrufbar (wie die Seite selbst), der Browser
+// behält es 30 Tage
+void handleIcon() {
+  httpd_resp_set_type(R, "image/png");
+  httpd_resp_set_hdr(R, "Cache-Control", "public, max-age=2592000");
+  httpd_resp_set_hdr(R, "X-Content-Type-Options", "nosniff");
+  httpd_resp_send(R, reinterpret_cast<const char*>(kWebIconPng), sizeof kWebIconPng);
 }
 
 void handleSession() {
@@ -1779,6 +1790,7 @@ void webBegin() {
     return;
   }
   on("/", HTTP_GET, H(handleIndex));
+  on("/icon.png", HTTP_GET, H(handleIcon));
   // Typische Prüfadressen der Handys für das Captive Portal
   for (const char* p : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/connecttest.txt", "/ncsi.txt"})
     on(p, HTTP_GET, H(handleIndex));

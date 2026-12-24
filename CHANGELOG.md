@@ -2,6 +2,13 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.0.3 – 24.12.2026
+
+- **„Angemeldet bleiben“ hielt nur 12 Stunden** statt 30 Tage, weil danach das kurze Sitzungs-Cookie fehlte und die Prüfung
+  abbrach. Jetzt gelten die 30 Tage, auch nach Neustarts. Bestehende Anmeldungen gelten weiter.
+- Eigenes Symbol für Startbildschirm, Lesezeichen und Browser-Tab (Anleitung in `docs/Installation.md`). Eine Installation
+  als echte App erlaubt Android nur bei Seiten mit HTTPS, das Gerät im Heimnetz hat das nicht.
+
 ## 1.0.2 – 23.12.2026
 
 Nur Kleinigkeiten, wer 1.0.1 benutzt, muss nicht aktualisieren.

@@ -76,7 +76,10 @@ Danach:
       nächsten Abend also noch einmal prüfen.
 - [ ] **WLAN-Stärke** (Diagnose → Gerät) besser als −75 dBm, sonst anderer Platz ([Hilfe](Wartungsanleitung.md#schwaches-wlan-signalstärke))
 - [ ] **Sicherung** herunterladen (Diagnose → Einstellungen sichern) und beim Einrichter ablegen
-- [ ] Am Handy des Nutzers `http://pvmonitor.local` als Lesezeichen, auf Wunsch „Angemeldet bleiben“
+- [ ] Am Handy des Nutzers `http://pvmonitor.local` öffnen, auf Wunsch mit „Angemeldet bleiben“ anmelden und als Symbol auf den
+      Startbildschirm legen: **Android (Chrome)** Menü ⋮ → „Zum Startbildschirm hinzufügen“, **iPhone (Safari)** Teilen →
+      „Zum Home-Bildschirm“. Unter Android öffnet das Symbol die Seite in Chrome; eine echte App lässt Android nur bei
+      HTTPS-Seiten zu. Immer dieselbe Adresse benutzen, die Anmeldung gilt je Adresse (Name oder IP).
 
 ## 4. Seiten und Status-LED (nach Wunsch)
 

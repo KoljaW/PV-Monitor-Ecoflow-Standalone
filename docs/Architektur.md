@@ -97,6 +97,7 @@ POSIX-Zeitzone `CET-1CEST,M3.5.0,M10.5.0/3` (Sommerzeit automatisch).
 | Lichtsensor im Dunkeln | dunkelster bekannter Zustand als zweiter Bezugspunkt, gespeichert | der interne Widerstand steigt mit der Spannung (31 kΩ bei Dämmerlicht gemessen); ein einziger Wert ergab im Dunkeln glatt 0 Lux |
 | QR-Code | als druckbarer Zettel aus dem Webinterface, eigener Erzeuger (Version 3-M) im Browser | auf dem LCD gehen nur 8 frei gezeichnete Zeichen zugleich, nötig wären mindestens 24 |
 | Großansichten | genau ein Wert je Seite, kein Wechsel innerhalb einer Seite | zwei Zahlen oder Einheiten auf einer Seite irritieren |
+| Keine echte App (PWA) | nur Symbol auf dem Startbildschirm | Android installiert nur Seiten mit HTTPS und gültigem Zertifikat; das gibt es für ein Gerät im Heimnetz nicht ohne fremde Server oder unsichere Ausnahmen |
 | Doppelklick | Fenster 350 ms, Wecken schon beim ersten Drücken | der einfache Druck darf sich nicht träge anfühlen |
 | BOOT-Taste | dient nach dem Start als Ersatz-Taster | Bedienung auch bei defektem Taster |
 | `boot_app0` | Adresse 0x19000 | PlatformIO schriebe sie sonst mitten in den Einstellungsbereich |
