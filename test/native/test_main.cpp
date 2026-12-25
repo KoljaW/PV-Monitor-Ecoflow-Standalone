@@ -1600,6 +1600,94 @@ TEST(update_rejected_only_when_last_one_failed) {
   CHECK(!lastUpdateRejected(7, 1, 6, 4));
 }
 
+TEST(zero_values_hide_without_flicker) {
+  UiContext c;
+  c.timeValid = true;
+  c.today.date = 20261225;
+  c.today.houseWh = 900;
+  c.model.sun = {642, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.house = {310, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.soc = {0, Fresh::Ok, Origin::Ecoflow, 0};
+  c.model.grid = {-300, Fresh::Ok, Origin::Shelly, 0};
+  ZeroFilter z;
+  const uint32_t sun = 1u << static_cast<int>(BigField::Sun);
+  auto run = [&](float w, float s) {
+    c.model.sun.w = w;
+    for (float t = 0; t < s; t += 0.5f) c.zeroMask = z.update(c, 0.5f);
+    return (c.zeroMask & sun) != 0;
+  };
+  LcdScreen s;
+  CHECK(!run(642, 5));
+  CHECK(!run(0, 55));  // kurze Null: noch da
+  CHECK(!run(30, 2) && !run(0, 55));
+  CHECK(run(0, 10));
+  renderPage(PageId::Main, c, s);
+  CHECK_STR(row(s, 0).c_str(), "Haus:          310 W");
+  CHECK_STR(row(s, 1).substr(0, 12).c_str(), "Akku:    0 %");  // 0 % Akku bleibt
+  CHECK_STR(row(s, 2).c_str(), "Einspeisung:   300 W");
+  CHECK_STR(row(s, 3).c_str(), "                    ");
+  // Dämmerung: Rauschen um die Grenze schaltet nichts um
+  int changes = 0;
+  bool last = true;
+  for (int i = 0; i < 2000; ++i) {
+    bool h = run(i % 2 ? 24.0f : 3.0f, 2);
+    changes += h != last;
+    last = h;
+  }
+  CHECK(changes == 0);
+  CHECK(run(15, 600));   // zwischen 10 und 20 W: bleibt, wie es ist
+  CHECK(!run(25, 6));
+  CHECK(!run(15, 600));
+  for (int i = 0; i < 2000; ++i) CHECK(!run(i % 2 ? 24.0f : 3.0f, 2));
+  // Fehlender Wert ist nie 0
+  run(0, 70);
+  c.model.sun.fresh = Fresh::Missing;
+  CHECK(!run(0, 100));
+  renderPage(PageId::Main, c, s);
+  CHECK(row(s, 0).substr(0, 6) == "Sonne:");
+  // Seite „Heute“: nur Verbrauch ist über 0
+  renderPage(PageId::Today, c, s);
+  CHECK(row(s, 0).substr(0, 10) == "Verbrauch:");
+  CHECK_STR(row(s, 1).c_str(), "                    ");
+  c.zeroMask = kTodayMask;  // alles 0: Nullen statt leerem Bild
+  renderPage(PageId::Today, c, s);
+  CHECK(row(s, 3).substr(0, 12) == "Einspeisung:");
+}
+
+TEST(zero_start_page_hands_over_and_returns) {
+  const uint8_t sunBig = kSlotBig0, houseBig = kSlotBig0 + 1;
+  const uint8_t order[] = {sunBig, houseBig};
+  for (int rot : {0, 5}) {
+    PageRotator p;
+    p.configure(order, 2, rot);
+    p.setIdle(0, 0);
+    p.tick(0.5f, false, E_NONE);
+    CHECK(p.current() == sunBig);
+    p.setIdle(0, 1u << sunBig);  // Sonne 0: Haus übernimmt, auch beim Durchblättern
+    for (int i = 0; i < 100; ++i) {
+      p.tick(0.5f, false, E_NONE);
+      CHECK(p.current() == houseBig);
+    }
+    p.next(false);
+    CHECK(p.current() == houseBig);
+    p.resume();
+    p.setIdle(0, 0);  // Sonne wieder da
+    bool back = false;
+    for (int i = 0; i < 20; ++i) {
+      p.tick(0.5f, false, E_NONE);
+      back = back || p.current() == sunBig;
+    }
+    CHECK(back);
+    p.setIdle(0, (1u << sunBig) | (1u << houseBig));  // alles 0: zeigt die Startseite statt nichts
+    p.tick(0.5f, false, E_NONE);
+    CHECK(p.current() == sunBig);
+    p.setIdle(1u << sunBig, 0);  // Wert fehlt: Startseite bleibt und zeigt „--“
+    p.home();
+    p.tick(0.5f, false, E_NONE);
+    CHECK(p.current() == sunBig);
+  }
+}
+
 TEST(page_rotator_web_step_and_preview) {
   PageRotator p;
   configureMask(p, (1 << 0) | (1 << 1) | (1 << 4), 0);  // Standard, Heute, Info

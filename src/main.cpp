@@ -545,6 +545,7 @@ static void uiTask(void*) {
   bool wasSim = false;
   pv::SurplusTip tip;
   pv::PageRotator rotator;
+  pv::ZeroFilter zeroFilter;
   pv::StatusLed statusLed;
   pv::BrightnessOut lastBo;  // für die LED, die öfter als die Helligkeit aktualisiert wird
   pv::LcdScreen screen;
@@ -874,12 +875,16 @@ static void uiTask(void*) {
       }
       ctx.showBattPower = cfg.showBattPower;
       {
-        // einzelne Großwerte ohne Aussage (z. B. Sonne nachts) beim Blättern überspringen
-        uint32_t idle = 0;
+        // Werte mit 0 ausblenden (z. B. Sonne nachts), unbekannte beim Blättern überspringen
+        uint32_t idle = 0, zero = zeroFilter.update(ctx, dt);
+        if (!cfg.bigSkipIdle) zero = 0;
+        ctx.zeroMask = zero;
+        uint32_t zeroPages = zero << pv::kSlotBig0;
+        if ((zero & pv::kTodayMask) == pv::kTodayMask) zeroPages |= 1u << 1;  // Seite „Heute“: alles 0
         if (cfg.bigSkipIdle)
           for (int f = 0; f < pv::kBigFields; ++f)
             if (!pv::bigFieldUseful(static_cast<pv::BigField>(f), ctx)) idle |= 1u << (pv::kSlotBig0 + f);
-        rotator.setIdle(idle);
+        rotator.setIdle(idle, zeroPages);
       }
       ctx.shellyConfigured = cfg.shellyEnabled;
       // Per Taster geöffnet, obwohl das WLAN läuft: abwechselnd die Adresse und die Hotspot-Daten zeigen

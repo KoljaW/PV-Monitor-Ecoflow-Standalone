@@ -2,6 +2,14 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.1.0 – 25.12.2026
+
+- **Werte mit 0 verschwinden vom Display**, zum Beispiel die Sonne bei Nacht. Das gilt für die Zeilen auf „Hauptwerte“ und
+  „Heute“ (die übrigen rücken nach oben) und für Großansichten, auch wenn eine davon die Startseite ist: Dann zeigt das
+  Display so lange die nächste Seite. Gegen Zappeln: ausgeblendet nach 1 Minute unter 10 W, wieder da nach 5 Sekunden ab
+  20 W. Akkustand und fehlende Werte („--“) bleiben immer sichtbar.
+- Abschaltbar unter Einstellungen → Anzeige → „Werte mit 0 ausblenden“ (vorher Experteneinstellung nur für Großansichten).
+
 ## 1.0.3 – 24.12.2026
 
 - **„Angemeldet bleiben“ hielt nur 12 Stunden** statt 30 Tage, weil danach das kurze Sitzungs-Cookie fehlte und die Prüfung

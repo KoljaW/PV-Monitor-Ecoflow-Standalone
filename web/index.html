@@ -748,10 +748,10 @@ function dispFormHtml(p){return `<h3>Seiten und Reihenfolge</h3>
   <h3>Blättern</h3>
   <label for="${p}rot">Automatisch weiterblättern alle … Sekunden</label><input id="${p}rot" type="number" min="0" max="600">
   <p class="hint">0 = nicht blättern, das Display bleibt auf der Startseite.</p>
+  <label class="chk"><input type="checkbox" id="${p}bsk">Werte mit 0 ausblenden</label>
+  <p class="hint">Zum Beispiel die Sonne bei Nacht: Ihre Zeile und ihre Großansicht verschwinden, bis sie wieder etwas liefert. Ausgeblendet wird nach 1 Minute unter 10 Watt, wieder gezeigt ab 20 Watt. Der Akkustand bleibt immer.</p>
   <div class="x"><label for="${p}mret">Nach dem Blättern von Hand <span class="xtag">Experte</span></label><select id="${p}mret"><option value="30">nach 30 Sekunden automatisch weiter</option><option value="60">nach 1 Minute automatisch weiter</option><option value="120">nach 2 Minuten automatisch weiter</option><option value="300">nach 5 Minuten automatisch weiter</option><option value="900">nach 15 Minuten automatisch weiter</option><option value="0">auf der Seite bleiben (anhalten)</option></select>
   <p class="hint">Gilt für Taste und Webseite. „Anhalten“: Die Seite bleibt stehen, bis Sie in der Übersicht „Weiter blättern“ tippen.</p>
-  <label class="chk"><input type="checkbox" id="${p}bsk">Großansichten ohne Aussage überspringen</label>
-  <p class="hint">Zum Beispiel die Sonne bei Nacht, ein ruhender Akku oder kein Überschuss.</p>
   <label class="chk"><input type="checkbox" id="${p}bp">Akkuleistung auf der Seite „Hauptwerte“ zeigen</label>
   <p class="hint">Nur wenn in der Zeile Platz dafür ist.</p></div>
   <h3>Tipp bei viel Sonne</h3><p class="hint">Liefert die Sonne eine Weile mehr, als das Haus braucht, zeigt das Display einen Tipp, zum Beispiel „Jetzt Waschmaschine“.</p>

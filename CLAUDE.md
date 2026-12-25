@@ -105,6 +105,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
   einer Seite. Neue Ansicht: `BigField`, `bigFieldName`, `BIGF` (`index.html`); höchstens 16.
 - Lichtsensor (`LdrEstimator`): Der Lux-Wert darf im Dunkeln nie glatt 0 werden und nie springen, Gelerntes (`LdrCal`) wird
   gespeichert (Test `ldr_dark_range_never_flat_zero`). Änderungen daran verschieben die Schwellen der Nutzer: im Verlauf nennen.
+- Ob ein Wert als 0 gilt und verschwindet, entscheidet nur `ZeroFilter` (Hysterese, Test `zero_values_hide_without_flicker`).
+  Fehlend ist nie 0. Das Display bleibt nie leer.
 - Welche Seite erscheint, entscheidet nur `choosePage()` (pvcore, Test `setup_page_never_gets_stuck`). Jede Sonderseite braucht
   ein Ende nach Zeit **und** per Taster/Webinterface.
 - Startbild und Animationen: eigene LCD-Zeichen während der Animation nie ändern (sonst flackert das LCD).
@@ -114,12 +116,12 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter.
 - **Expertenmodus:** Alles, was ein Laie nicht braucht, bekommt die Klasse `x` (bei Überschriften `<span class="xtag">Experte</span>`).
   - Laie: WLAN-Name und -Passwort, EcoFlow-Konto und Seriennummer (andere Zugangsart eingeklappt), Shelly suchen, Adresse
-    und Passwort, Seiten und Großansichten, automatisches Blättern, Doppelklick, Tipp, Farbe des Display-Bilds, Aussehen, Karte „Taste am Gerät“,
+    und Passwort, Seiten und Großansichten, automatisches Blättern, Werte mit 0 ausblenden, Doppelklick, Tipp, Farbe des Display-Bilds, Aussehen, Karte „Taste am Gerät“,
     Helligkeitsschwellen mit „Jetzt-Wert“, Nachtzeit, Mindest-, Höchst- und feste Helligkeit, LED-Vorlage, -Helligkeit und
     Nachtlicht, Webpasswort und Abmelden, Sicherung, Verlauf löschen, Protokoll, QR-Zettel, Update, Neustart,
     Werkseinstellungen, einfache Diagnose (Version, Laufzeit, WLAN-Bewertung, Verbindungen, Hinweise).
   - Experte: Sendeleistung, EcoFlow-Server und Abfragetakt, Shelly-Benutzer und Takt, Verhalten nach Handbetrieb,
-    Überspringen von Großansichten, Pfeile am Display-Bild, Zeichensatz, Feinzeiten der Anzeige, LED-Matrix, -Schwellen und
+    Pfeile am Display-Bild, Zeichensatz, Feinzeiten der Anzeige, LED-Matrix, -Schwellen und
     Mitdimmen, Sensorparameter, Verzögerungen und Kurven der Helligkeit, Karte „Berechnung“, Karte „System“ (täglicher
     Neustart, Gerätename, Zeitzone, Zeitserver), Simulation, Vergleichswerte, Zähler, Speicher, dBm und mV.
   - Jede Einstellung bekommt eine kurze Erklärung (`.hint`). Aussagen darin am Code prüfen. Beschriftung kurz, Einheiten

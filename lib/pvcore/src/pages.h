@@ -33,6 +33,8 @@ enum class BigField : uint8_t {
 static_assert(static_cast<int>(BigField::Count) <= 16, "Platz-Codes 16..31: PageRotator::setIdle hat 32 Bit");
 constexpr int kBigFields = static_cast<int>(BigField::Count);
 const char* bigFieldName(BigField f);
+constexpr uint32_t kTodayMask = (1u << static_cast<int>(BigField::SunToday)) | (1u << static_cast<int>(BigField::HouseToday)) |
+                                (1u << static_cast<int>(BigField::ImportToday)) | (1u << static_cast<int>(BigField::ExportToday));  // Seite „Heute“
 
 // Fehlercodes (siehe docs/Wartungsanleitung.md)
 enum ErrorCode : uint8_t {
@@ -70,6 +72,7 @@ struct UiContext {
   // Einstellungen der Darstellung
   bool showBattPower = false;
   BigField bigField = BigField::Sun;
+  uint32_t zeroMask = 0;           // Werte, die gerade 0 sind und ausgeblendet werden (Bit je BigField, von ZeroFilter)
   bool shellyConfigured = false;
   bool ecoflowConfigured = true;
   // Sonderseiten
@@ -91,7 +94,20 @@ void renderPage(PageId id, const UiContext& ctx, LcdScreen& out);
 // Gibt E_NONE zurück, wenn keine Vollbildmeldung nötig ist.
 ErrorCode primaryMessage(uint32_t errorMask);
 
-// Großansicht: hat der Wert gerade etwas zu sagen? (z. B. Sonne nachts: nein, beim Blättern überspringen)
+// Welche Werte sind gerade 0 und werden ausgeblendet? Mit Hysterese und Wartezeit, damit an der Grenze nichts zappelt:
+// ausblenden nach 60 s unter 10 W, einblenden nach 5 s ab 20 W. Fehlende Werte gelten nie als 0 (sie zeigen „--“),
+// Akkustand und Uhrzeit auch nicht (0 % ist eine wichtige Angabe).
+class ZeroFilter {
+ public:
+  static constexpr float kHideS = 60, kShowS = 5;
+  uint32_t update(const UiContext& c, float dtS);
+
+ private:
+  uint32_t zero_ = 0, known_ = 0;
+  float t_[kBigFields] = {0};
+};
+
+// Großansicht: Ist der Wert überhaupt bekannt? (0 behandelt ZeroFilter)
 bool bigFieldUseful(BigField f, const UiContext& c);
 
 // Welche Seite kommt wirklich aufs Display? Sonderseiten gehen vor, aber keine darf hängen bleiben: Ist ein WLAN
@@ -141,7 +157,11 @@ class PageRotator {
   // order: Seitenfolge (Platz-Codes, erste = Startseite); autoRotateS = 0 -> kein Durchblättern
   void configure(const uint8_t* order, int n, uint16_t autoRotateS);
   // Seiten, die gerade nichts zu sagen haben (Bit je Platz-Code, z. B. „Sonne groß“ nachts): beim Blättern überspringen
-  void setIdle(uint32_t idleMask) { idle_ = idleMask; }
+  // zeroMask: Wert ist 0 – das gilt auch für die Startseite, dann übernimmt so lange die nächste Seite der Folge
+  void setIdle(uint32_t idleMask, uint32_t zeroMask = 0) {
+    idle_ = idleMask | zeroMask;
+    zero_ = zeroMask;
+  }
   // Ein Takt; liefert die aktuelle Seite. msgActive: Meldung gerade nötig
   PageId tick(float dtS, bool tipActive, ErrorCode msg);
   void next(bool tipActive);  // kurzer Tastendruck
@@ -158,12 +178,13 @@ class PageRotator {
 
  private:
   int indexOf(uint8_t c) const;
+  uint8_t homeSlot() const;  // erste Seite der Folge, die etwas zu zeigen hat
   bool usable(uint8_t c, bool tipActive) const;  // in der Folge und gerade sinnvoll
   void go(int dir, bool tipActive, bool all);
   PageTiming tm_;
   uint8_t order_[kPageSlots] = {0};
   int n_ = 1;
-  uint32_t idle_ = 0;
+  uint32_t idle_ = 0, zero_ = 0;
   uint16_t rotS_ = 0;
   uint8_t cur_ = 0;
   bool configured_ = false;

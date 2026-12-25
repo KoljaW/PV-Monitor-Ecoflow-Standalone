@@ -113,6 +113,8 @@ Worte statt Vorzeichen: „Netzbezug“ oder „Einspeisung“, „lädt“ oder
 | Tipp | Bei längerem Überschuss „Viel Sonne: jetzt waschen lohnt“, Schwelle einstellbar | SOLL |
 | Info | Uhrzeit, IP-Adresse, WLAN-Stärke, Version, Fehlercode | MUSS |
 
+**Werte mit 0 ausblenden (SOLL, abschaltbar):** Zeilen und Großansichten, deren Wert 0 ist, verschwinden vom Display, mit Hysterese (weg nach 60 s unter 10 W, zurück nach 5 s ab 20 W). Akkustand und fehlende Werte bleiben sichtbar.
+
 **Startbild (MUSS):** Nach dem Einschalten 10 Sekunden lang Name, Version, ein kurzer Spruch und ein Ladebalken. Das Gerät verbindet sich währenddessen schon; ein Tastendruck überspringt das Bild. Nach einem Neustart im Dunkeln (z. B. dem täglichen in der Nacht) bleibt das Display aus.
 
 ### 5.3 Darstellung

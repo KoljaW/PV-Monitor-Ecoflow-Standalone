@@ -59,7 +59,7 @@ struct Settings {
   uint8_t pageCount = 1;
   uint16_t rotateS = 0;     // 0 = nicht durchblättern
   bool showBattPower = false;
-  bool bigSkipIdle = true;    // Großansichten ohne Aussage überspringen (Sonne nachts, ruhender Akku ...)
+  bool bigSkipIdle = true;    // Werte mit 0 auf dem Display ausblenden (Sonne nachts ...), siehe ZeroFilter
   uint16_t tipThresholdW = 400;
   uint16_t tipMinMinutes = 10;
   PageTiming pageTiming;

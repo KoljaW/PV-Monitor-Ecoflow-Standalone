@@ -76,14 +76,17 @@ void valueRow(LcdScreen& s, int row, const char* label, const Quantity& q, bool 
 
 void renderMain(const UiContext& c, LcdScreen& s) {
   const Model& m = c.model;
-  valueRow(s, 0, "Sonne:", m.sun);
-  valueRow(s, 1, "Haus:", m.house);
+  // Werte mit 0 fallen weg, die übrigen Zeilen rücken nach oben (der Akku bleibt immer)
+  auto hidden = [&](BigField f) { return (c.zeroMask >> static_cast<int>(f)) & 1u; };
+  int r = 0;
+  for (int i = 0; i < kRows; ++i) s.clearRow(i);
+  if (!hidden(BigField::Sun)) valueRow(s, r++, "Sonne:", m.sun);
+  if (!hidden(BigField::House)) valueRow(s, r++, "Haus:", m.house);
 
   // Akku
-  s.clearRow(2);
-  s.print(2, 0, "Akku:");
+  s.print(r, 0, "Akku:");
   if (!m.soc.shown()) {
-    valueRow(s, 2, "Akku:", m.soc, false);
+    valueRow(s, r, "Akku:", m.soc, false);
   } else {
     const char* dir = m.battDir == BattDir::Charging ? "lädt" : (m.battDir == BattDir::Discharging ? "liefert" : "ruht");
     char soc[8];
@@ -103,30 +106,32 @@ void renderMain(const UiContext& c, LcdScreen& s) {
       std::snprintf(line, sizeof line, "Akku: %d%% %s %s", socV, dir, p);
       if (s.measure(line) > kCols) std::snprintf(line, sizeof line, "Akku %d%% %s %s", socV, dir, p);
       if (s.measure(line) <= kCols) {
-        s.clearRow(2);
-        s.print(2, 0, line);
+        s.clearRow(r);
+        s.print(r, 0, line);
         done = true;
       }
     }
     if (!done) {
-      s.field(2, 5, 7, soc, Align::Right);
-      s.field(2, 13, 7, dir, Align::Right);
+      s.field(r, 5, 7, soc, Align::Right);
+      s.field(r, 13, 7, dir, Align::Right);
     }
     if (m.soc.fresh == Fresh::Old) {
       int g = s.glyph(kGlyphHourglass);
-      if (g >= 0) s.putCode(2, 5, static_cast<uint8_t>(g));
+      if (g >= 0) s.putCode(r, 5, static_cast<uint8_t>(g));
     }
   }
 
   // Netz
+  if (hidden(BigField::Grid)) return;
+  ++r;
   if (!m.grid.shown()) {
-    valueRow(s, 3, "Netz:", m.grid);
-    if (c.shellyConfigured && m.grid.lastEpoch == 0) s.field(3, 5, 15, "Shelly fehlt", Align::Right);
+    valueRow(s, r, "Netz:", m.grid);
+    if (c.shellyConfigured && m.grid.lastEpoch == 0) s.field(r, 5, 15, "Shelly fehlt", Align::Right);
   } else {
     bool feed = m.grid.w < -0.5f;
     Quantity q = m.grid;
     q.w = std::fabs(q.w);
-    valueRow(s, 3, feed ? "Einspeisung:" : "Netzbezug:", q);
+    valueRow(s, r, feed ? "Einspeisung:" : "Netzbezug:", q);
   }
 }
 
@@ -136,15 +141,21 @@ void renderToday(const UiContext& c, LcdScreen& s) {
   struct Row {
     const char* label;
     float wh;
-  } rows[4] = {{"Sonne heute:", t.sunWh}, {"Verbrauch:", t.houseWh}, {"Bezug:", t.importWh}, {"Einspeisung:", t.exportWh}};
-  for (int r = 0; r < 4; ++r) {
-    s.print(r, 0, rows[r].label);
+    BigField f;
+  } rows[4] = {{"Sonne heute:", t.sunWh, BigField::SunToday}, {"Verbrauch:", t.houseWh, BigField::HouseToday},
+               {"Bezug:", t.importWh, BigField::ImportToday}, {"Einspeisung:", t.exportWh, BigField::ExportToday}};
+  bool all = (c.zeroMask & kTodayMask) == kTodayMask;  // alles 0 (kurz nach Mitternacht): lieber Nullen als ein leeres Bild
+  int r = 0;
+  for (const Row& row : rows) {
+    if (!all && ((c.zeroMask >> static_cast<int>(row.f)) & 1u)) continue;
+    s.print(r, 0, row.label);
     if (t.date == 0) {
       s.field(r, 12, 8, "--", Align::Right);
+      ++r;
       continue;
     }
-    formatEnergy(rows[r].wh, v, sizeof v);
-    s.field(r, 12, 8, v, Align::Right);
+    formatEnergy(row.wh, v, sizeof v);
+    s.field(r++, 12, 8, v, Align::Right);
   }
   if (t.hasGap() && s.code(0, 12) == ' ') s.putCode(0, 12, '*');  // Tag mit Datenlücke
 }
@@ -262,15 +273,62 @@ bool bigFieldUseful(BigField f, const UiContext& c) {
     case BigField::ChargedToday:
     case BigField::DeliveredToday: return todayValid(c);
     case BigField::Autarky: return todayValid(c) && c.today.houseWh > 50;
-    case BigField::Sun: return m.sun.shown() && m.sun.w >= 20;  // nachts überspringen
+    case BigField::Sun: return m.sun.shown();
     case BigField::Grid: return m.grid.shown();
     case BigField::Soc:
     case BigField::BattIcon: return m.soc.shown();
-    case BigField::BattPower: return m.battPower.shown() && m.battDir != BattDir::Idle;
-    case BigField::Stream: return m.stream.shown() && std::fabs(m.stream.w) >= 20;
-    case BigField::Surplus: return surplusW(c) >= 20;
+    case BigField::BattPower: return m.battPower.shown();
+    case BigField::Stream: return m.stream.shown();
+    case BigField::Surplus: return m.grid.shown() || (m.sun.shown() && m.house.shown());
+    case BigField::House: return m.house.shown();
     default: return true;
   }
+}
+
+uint32_t ZeroFilter::update(const UiContext& c, float dtS) {
+  const Model& m = c.model;
+  for (int i = 0; i < kBigFields; ++i) {
+    BigField f = static_cast<BigField>(i);
+    float v = 0, off = 10, on = 20;  // Watt
+    bool energy = false;
+    switch (f) {
+      case BigField::Sun: v = m.sun.w; break;
+      case BigField::House: v = m.house.w; break;
+      case BigField::Grid: v = m.grid.w; break;
+      case BigField::BattPower: v = m.battDir == BattDir::Idle ? 0 : m.battPower.w; break;
+      case BigField::Stream: v = m.stream.w; break;
+      case BigField::Surplus: v = surplusW(c); break;
+      case BigField::SunToday: v = c.today.sunWh; energy = true; break;
+      case BigField::HouseToday: v = c.today.houseWh; energy = true; break;
+      case BigField::ImportToday: v = c.today.importWh; energy = true; break;
+      case BigField::ExportToday: v = c.today.exportWh; energy = true; break;
+      case BigField::ChargedToday: v = c.today.battInWh; energy = true; break;
+      case BigField::DeliveredToday: v = c.today.battOutWh; energy = true; break;
+      default: continue;  // Akkustand, Uhrzeit, Autarkie: 0 ist dort eine Aussage
+    }
+    if (energy) off = on = 50;  // Wh: darunter stünde 0,0 kWh
+    uint32_t bit = 1u << i;
+    if (!bigFieldUseful(f, c) || !std::isfinite(v)) {  // unbekannt ist nicht 0
+      zero_ &= ~bit;
+      known_ &= ~bit;
+      continue;
+    }
+    v = std::fabs(v);
+    if (!(known_ & bit)) {  // erster Wert: sofort entscheiden
+      known_ |= bit;
+      t_[i] = 0;
+      if (v < off) zero_ |= bit;
+      continue;
+    }
+    bool isZero = zero_ & bit;
+    if (isZero ? v >= on : v < off) t_[i] += dtS;
+    else t_[i] = 0;
+    if (t_[i] >= (isZero ? kShowS : kHideS)) {
+      zero_ ^= bit;
+      t_[i] = 0;
+    }
+  }
+  return zero_;
 }
 
 namespace {
@@ -662,10 +720,16 @@ int PageRotator::indexOf(uint8_t c) const {
   return -1;
 }
 
+uint8_t PageRotator::homeSlot() const {
+  for (int i = 0; i < n_; ++i)
+    if (order_[i] != kSlotTip && usable(order_[i], false)) return order_[i];
+  return order_[0];  // alles 0: Das Display bleibt nie leer
+}
 bool PageRotator::usable(uint8_t c, bool tipActive) const {
   if (indexOf(c) < 0) return false;
   if (c == kSlotTip && !tipActive) return false;
-  if (c != order_[0] && c < 32 && (idle_ & (1u << c))) return false;  // Startseite nie überspringen
+  if (c < 32 && (zero_ & (1u << c))) return false;
+  if (c != order_[0] && c < 32 && (idle_ & (1u << c))) return false;  // Startseite bei fehlendem Wert nicht überspringen
   return true;
 }
 
@@ -705,13 +769,13 @@ void PageRotator::next(bool tipActive) { go(+1, tipActive, false); }
 void PageRotator::resume() {
   if (!manualHoldS_) return;
   manualHoldS_ = 0;
-  if (preview_ || rotS_ == 0) cur_ = order_[0];
+  if (preview_ || rotS_ == 0) cur_ = homeSlot();
   preview_ = false;
   t_ = 0;
 }
 
 void PageRotator::home() {
-  cur_ = order_[0];
+  cur_ = homeSlot();
   manualHoldS_ = 0;
   preview_ = false;
   t_ = 0;
@@ -727,9 +791,11 @@ int PageRotator::holdLeftS() const {
 PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
   t_ += dtS;
   if (!usable(cur_, tipActive) && !(preview_ && manualHoldS_)) {
-    cur_ = order_[0];
+    cur_ = homeSlot();
     preview_ = false;
   }
+  // Ohne Durchblättern immer auf der Startseite; sie kann wechseln, wenn ihr Wert 0 wird oder wiederkommt
+  if (rotS_ == 0 && !manualHoldS_ && cur_ != kSlotTip) cur_ = homeSlot();
   if (manualHoldS_) {
     manualT_ += dtS;
     // nach dem letzten Blättern: Automatik wieder aufnehmen (0 = angehalten, bis resume())
@@ -739,7 +805,7 @@ PageId PageRotator::tick(float dtS, bool tipActive, ErrorCode msg) {
     manualHoldS_ = 0;
   } else if (rotS_ == 0 && usable(kSlotTip, tipActive) && t_ >= tm_.tipAltS) {
     // Ohne Durchblättern erscheint der Tipp trotzdem von selbst: im Wechsel mit der Startseite
-    cur_ = cur_ == kSlotTip ? order_[0] : kSlotTip;
+    cur_ = cur_ == kSlotTip ? homeSlot() : kSlotTip;
     t_ = 0;
   }
   if (msg != E_NONE) {
