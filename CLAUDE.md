@@ -112,6 +112,8 @@ Gilt für jede Weiterentwicklung, auch durch eine KI. Ausführlich: `docs/Lasten
 - Startbild und Animationen: eigene LCD-Zeichen während der Animation nie ändern (sonst flackert das LCD).
 - Sichtbare Texte allgemein halten: „Speicher“ statt „Stream“, „Akku“ für den Ladestand. Produktnamen nur, wo sie
   zum Einrichten nötig sind. Interne Namen (`invertStream`, `E_STREAM_OFFLINE`) bleiben, damit Sicherungen passen.
+- Tageskurve: ein Finger = Messlinie, zwei Finger = Zoom/Verschieben, senkrecht = Seite scrollen. Kinder des SVG haben
+  `pointer-events:none`, sonst reißen Gesten beim Neuzeichnen ab. Bewegte Linie nur über `curveMark()` zeichnen.
 - Diagramme rechnen im Browser (Zoom, Wertanzeige); dafür keine zusätzlichen Anfragen ans Gerät.
 - **Übersicht** (erste Seite) bleibt eine schöne, einfache Übersicht ohne Fachbegriffe und ohne Expertenschalter. Energiefluss:
   im Kreis die Leistung jetzt, daneben kWh von heute; bei Änderungen mit großen Werten und 360 px auf Überlappung prüfen.

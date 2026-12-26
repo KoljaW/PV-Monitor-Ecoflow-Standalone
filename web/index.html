@@ -127,16 +127,24 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 @keyframes dash{to{stroke-dashoffset:-14}}
 /* Verlauf */
 .chart{margin-top:14px}
-.chart svg{width:100%;height:auto;display:block}
+.chart svg{width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:8px}
+/* Finger trifft immer das ganze Bild: Beim Neuzeichnen verschwindet sonst das berührte Teil und die Geste reißt ab */
+.chart svg *{pointer-events:none}
+.chart .pill{fill:var(--acc);stroke:none}.chart text.pt{fill:var(--on);font-weight:700;text-anchor:middle}
+.cvr{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:16px;font-size:16px;font-variant-numeric:tabular-nums}
+.cvr>b{grid-column:1/-1;font-size:18px}.cvr em{font-style:normal}
+.cvr span{display:flex;align-items:center;min-width:0;white-space:nowrap}.cvr span b{margin-left:auto;padding-left:8px}
+/* Rahmen nur bei Bedienung per Tastatur, nicht beim Antippen */
+.chart svg:focus{outline:0}.chart svg.kb:focus{outline:3px solid color-mix(in srgb,var(--acc) 60%,transparent)}
+.cvr span:before{content:"";flex:none;width:14px;height:5px;border-radius:3px;background:var(--c);margin-right:7px}
+@media(min-width:700px){.cvr{grid-template-columns:repeat(4,1fr)}}
 .chart .ax{stroke:var(--line);stroke-width:1}
 .chart .z{stroke:var(--mut);stroke-width:1}
 .chart text{fill:var(--mut);font-size:15px}.chart .t{fill:var(--ink);font-weight:600}
-.czbar{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:16px;flex-wrap:wrap}
+.czbar{display:flex;align-items:center;justify-content:center;gap:6px 4px;margin-top:16px;flex-wrap:wrap}
 .czbar button:not(.mini){font:inherit;font-size:20px;line-height:1;width:46px;height:44px;border-radius:10px;border:1px solid var(--fld);background:var(--card);color:var(--ink);cursor:pointer}
 .czbar button:disabled{opacity:.35;cursor:default}
-.czbar #czl{min-width:100px;text-align:center;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--ink);margin-top:12px}
-.legend span:before{content:"";display:inline-block;width:16px;height:5px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:middle}
+.czbar #czl{min-width:98px;text-align:center;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
 /* Schatten am Rand zeigt: hier geht es seitlich weiter */
 .tw{overflow-x:auto;background:linear-gradient(to right,var(--card) 30%,transparent),linear-gradient(to left,var(--card) 30%,transparent) 100% 0,linear-gradient(to right,rgba(100,110,105,.32),transparent),linear-gradient(to left,rgba(100,110,105,.32),transparent) 100% 0;background-repeat:no-repeat;background-size:40px 100%,40px 100%,10px 100%,10px 100%;background-attachment:local,local,scroll,scroll}
 #dlinfo td,#sys td{overflow-wrap:anywhere}#dlinfo td:first-child,#sys td:first-child{min-width:8.5em;padding-right:12px}
@@ -336,10 +344,10 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
   <div class="card" id="h-curve"><h2>Tageskurve</h2>
     <div class="grid2"><div><label for="cdate">Tag</label><select id="cdate"></select></div><div></div></div>
     <p class="hint hidden" id="csim" style="color:var(--sim)"><b>Simulierte Kurve</b> – nur zum Ausprobieren, sie wird nicht gespeichert. Nach dem Beenden der Simulation erscheint hier wieder die echte Aufzeichnung.</p>
-    <div class="chart"><svg id="chart" viewBox="0 0 720 400" style="touch-action:pan-y;cursor:crosshair" aria-label="Tageskurve"></svg></div>
-    <div class="legend"><span style="--c:var(--sun)">Sonne</span><span style="--c:var(--house)">Haus</span><span style="--c:var(--grid)">Netz (unter 0 = Einspeisung)</span><span style="--c:var(--batt)">Akkustand (unten)</span></div>
+    <div class="cvr"><b id="cv-t">–</b><span style="--c:var(--sun)">Sonne<b id="cv-0">–</b></span><span style="--c:var(--house)">Haus<b id="cv-1">–</b></span><span style="--c:var(--grid)"><em id="cv-2l">Netz</em><b id="cv-2">–</b></span><span style="--c:var(--batt)">Akku<b id="cv-4">–</b></span></div>
+    <div class="chart"><svg id="chart" viewBox="0 0 720 428" tabindex="0" role="slider" aria-label="Tageskurve, Uhrzeit wählen" aria-valuemin="0" aria-valuemax="287" aria-valuenow="0"></svg></div>
     <div class="czbar"><button type="button" id="czl2" aria-label="Früher">‹</button><button type="button" id="czo" aria-label="Verkleinern">−</button><span id="czl">Ganzer Tag</span><button type="button" id="czi" aria-label="Vergrößern">+</button><button type="button" id="czr2" aria-label="Später">›</button><button type="button" id="czr" class="mini">Ganzer Tag</button></div>
-    <p class="hint" style="margin-top:4px">Zoomen: „+“/„−“, zwei Finger auseinanderziehen oder Strg + Mausrad. Verschieben: seitlich ziehen. Antippen zeigt die Werte zu der Uhrzeit.</p>
+    <p class="hint" style="margin-top:4px">Linie mit dem Finger seitlich ziehen: Die Werte stehen oben. Zwei Finger: zoomen und verschieben (am Computer Strg + Mausrad und Ziehen). Netz unter 0 = Einspeisung.</p>
     <p class="hint" id="chint"></p>
     <button class="b sec" id="ccsv">Kurve als CSV</button><button class="b sec" id="cdel">Diesen Tag löschen …</button></div>
   <div class="card" id="h-months"><h2>Monate</h2><div class="tw"><table id="months"></table></div>
@@ -1019,21 +1027,23 @@ async function loadDays(y){try{const d=await api('/api/log/days?y='+y);
   $('#ydays').innerHTML=d.days.length?'<tr><th>Tag</th><th>Sonne</th><th>Verbr.</th><th>Bezug</th><th>Einsp.</th><th>Akku min–max</th><th>Spitze Sonne</th></tr>'+d.days.slice().reverse().map(x=>`<tr><td>${dfmt(x.date).slice(0,6)}${x.gap?' *':''}</td><td>${kwh1(x.sunWh)}</td><td>${kwh1(x.houseWh)}</td><td>${kwh1(x.importWh)}</td><td>${kwh1(x.exportWh)}</td><td>${x.socMin<0?'–':x.socMin+'–'+x.socMax+' %'}</td><td>${x.peakSunW} W</td></tr>`).join(''):'<tr><td class="hint">Noch keine abgeschlossenen Tage in diesem Jahr.</td></tr>';
   $('#dcsv').onclick=()=>location.href='/api/log/days?csv=1&y='+y}catch(e){}}
 async function loadCurve(d){const svg=$('#chart');$('#ccsv').onclick=()=>location.href='/api/log/curve?csv=1&d='+d;
-  try{const c=await api('/api/log/curve'+(d?'?d='+d:''));$('#csim').classList.toggle('hidden',!c.sim);drawCurve(svg,c)}catch(e){svg.innerHTML=''}}
-// Tageskurve: interaktiv (Zoomen per Mausrad, zwei Fingern oder Knöpfen, Verschieben durch Ziehen, Werte antippen).
+  try{const c=await api('/api/log/curve'+(d?'?d='+d:''));$('#csim').classList.toggle('hidden',!c.sim);drawCurve(svg,c)}catch(e){CV=null;svg.innerHTML='';$('#cv-t').textContent='Kurve konnte nicht geladen werden'}}
+// Tageskurve: Ein Finger (oder die Maus) führt die Messlinie, zwei Finger zoomen und verschieben. Die Werte stehen fest darüber.
 // Rechnet nur im Browser mit den einmal geladenen 288 Werten – das Gerät merkt davon nichts.
 let CV=null;
-function drawCurve(svg,c){const keep=CV&&CV.c.date===c.date;CV={svg,c,a:keep?CV.a:0,b:keep?CV.b:287,hi:-1};curveRender();curveBind(svg);
-  const S=c.s||[],got=S.filter(v=>v).length;$('#chint').textContent=got?`${dfmt(c.date)}: ${got} von 288 Fünf-Minuten-Werten`+(got<S.length?' (Lücken = keine Daten)':''):'Für diesen Tag gibt es noch keine Kurvenwerte.'}
+function drawCurve(svg,c){const keep=CV&&CV.c.date===c.date;const S=c.s||[];let last=S.length-1;while(last>=0&&!S[last])last--;
+  // Linie beim Öffnen auf dem neuesten Wert; selbst gewählte Stelle beim Neuladen behalten
+  CV={svg,c,a:keep?CV.a:0,b:keep?CV.b:287,hi:keep&&CV.own&&last>=0?CV.hi:last,own:keep&&CV.own};if(!CV.own&&last>=0&&(last<CV.a||last>CV.b)){CV.a=0;CV.b=287}curveRender();curveBind(svg);
+  const got=S.filter(v=>v).length;$('#chint').textContent=got?`${dfmt(c.date)}: ${got} von 288 Fünf-Minuten-Werten`+(got<S.length?' (Lücken = keine Daten)':''):'Für diesen Tag gibt es noch keine Kurvenwerte.'}
 const hmS=i=>{const m=Math.round(i*5);return String(Math.floor(m/60)%25).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-function curveRender(){if(!CV)return;const {svg,c}=CV,S=c.s||[],nar=(svg.clientWidth||720)<520,W=nar?380:720,H=nar?370:400,L=52,R=10,T=26,B=26,hb=66,gap=36,pw=W-L-R,ph=H-T-B-hb-gap,Tb=T+ph+gap;let {a,b}=CV;
+function curveRender(){if(!CV)return;const {svg,c}=CV,S=c.s||[],nar=(svg.clientWidth||720)<520,W=nar?380:720,H=nar?400:428,L=(c.s||[]).some(v=>v&&v[2]<=-9500)?62:52,R=10,T=26,B=56,hb=66,gap=36,pw=W-L-R,ph=H-T-B-hb-gap,Tb=T+ph+gap;let {a,b}=CV;
   CV.W=W;CV.L=L;CV.pw=pw;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const ia=Math.max(0,Math.floor(a)-1),ib=Math.min(287,Math.ceil(b)+1);
   let mx=100,mn=0;for(let i=ia;i<=ib;i++){const v=S[i];if(v){mx=Math.max(mx,v[0],v[1],v[2]);mn=Math.min(mn,v[2])}}
   const q=(mx-mn)>3000?500:(mx-mn)>800?250:100;mx=Math.ceil(mx/q)*q;mn=mn<0?-Math.ceil(-mn/q)*q:0;
-  const X=i=>L+(i-a)*pw/(b-a),Y=w=>T+(mx-w)/(mx-mn)*ph,Ys=p=>Tb+(100-p)/100*hb;let g=`<defs><clipPath id="cclip"><rect x="${L}" y="${T-4}" width="${pw}" height="${H-T-B+8}"/></clipPath></defs><text class="t" x="0" y="14">Leistung in Watt</text><text class="t" x="0" y="${Tb-13}">Akkustand in %</text>`;
+  const X=i=>L+(i-a)*pw/(b-a),Y=w=>T+(mx-w)/(mx-mn)*ph,Ys=p=>Tb+(100-p)/100*hb;let g=`<defs><clipPath id="cclip"><rect x="${L}" y="${T-4}" width="${pw}" height="${Tb+hb-T+8}"/></clipPath></defs><text class="t" x="0" y="14">Leistung in Watt</text><text class="t" x="0" y="${Tb-13}">Akkustand in %</text>`;
   const span=(b-a)*5,st=[15,30,60,120,180].find(s=>span/s<=(nar?6:8))||240;
-  for(let m=Math.ceil(a*5/st)*st;m<=b*5+0.01;m+=st){const x=L+(m/5-a)*pw/(b-a);g+=`<line class="ax" x1="${x}" y1="${T}" x2="${x}" y2="${T+ph}"/><line class="ax" x1="${x}" y1="${Tb}" x2="${x}" y2="${Tb+hb}"/><text x="${x}" y="${H-6}" text-anchor="middle">${st<60?hmS(m/5):Math.floor(m/60)}</text>`}
+  for(let m=Math.ceil(a*5/st)*st;m<=b*5+0.01;m+=st){const x=L+(m/5-a)*pw/(b-a);g+=`<line class="ax" x1="${x}" y1="${T}" x2="${x}" y2="${T+ph}"/><line class="ax" x1="${x}" y1="${Tb}" x2="${x}" y2="${Tb+hb}"/><text x="${x}" y="${Tb+hb+20}" text-anchor="middle">${st<60?hmS(m/5):Math.floor(m/60)}</text>`}
   const step=(mx-mn)>6000?2000:(mx-mn)>3000?1000:(mx-mn)>1200?500:(mx-mn)>500?250:100;for(let w=Math.ceil(mn/step)*step;w<=mx;w+=step){g+=`<line class="${w==0?'z':'ax'}" x1="${L}" y1="${Y(w)}" x2="${L+pw}" y2="${Y(w)}"/><text x="${L-8}" y="${Y(w)+5}" text-anchor="end">${w}</text>`}
   [0,50,100].forEach(p=>g+=`<line class="${p?'ax':'z'}" x1="${L}" y1="${Ys(p)}" x2="${L+pw}" y2="${Ys(p)}"/><text x="${L-8}" y="${Ys(p)+5}" text-anchor="end">${p}</text>`);
   const path=(k,f)=>{let d='',pen=false;for(let i=ia;i<=ib;i++){const v=S[i];if(!v||(k==4&&v[4]<0)){pen=false;continue}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+f(v[k]).toFixed(1);pen=true}return d};
@@ -1041,34 +1051,56 @@ function curveRender(){if(!CV)return;const {svg,c}=CV,S=c.s||[],nar=(svg.clientW
   g+=`<g clip-path="url(#cclip)"><path d="${area(0,Y)}" fill="var(--sun)" fill-opacity=".22" stroke="none"/><path d="${area(4,Ys)}" fill="var(--batt)" fill-opacity=".18" stroke="none"/><path d="${path(0,Y)}" fill="none" stroke="var(--sun)" stroke-width="2.5"/>`+
     `<path d="${path(2,Y)}" fill="none" stroke="var(--grid)" stroke-width="2.5"/><path d="${path(1,Y)}" fill="none" stroke="var(--house)" stroke-width="2.5"/>`+
     `<path d="${path(4,Ys)}" fill="none" stroke="var(--batt)" stroke-width="2.5"/></g>`;
-  const h=CV.hi,v=S[h];
-  if(h>=0&&v&&h>=a&&h<=b){const x=X(h),lines=[hmS(h)+' Uhr','Sonne '+fmtW(v[0]),'Haus '+fmtW(v[1]),(v[2]<0?'Einspeisung ':'Netzbezug ')+fmtW(Math.abs(v[2]))].concat(v[4]>=0?['Akku '+v[4]+' %']:[]);
-    const bw=178,bh=14+lines.length*22,bx=x+bw+14>L+pw?x-bw-12:x+12;
-    g+=`<line x1="${x}" y1="${T}" x2="${x}" y2="${Tb+hb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>`+
-      [[0,Y,'sun'],[1,Y,'house'],[2,Y,'grid'],[4,Ys,'batt']].filter(([k])=>k<4||v[4]>=0).map(([k,f,n])=>`<circle cx="${x}" cy="${f(v[k])}" r="5" fill="var(--${n})" stroke="var(--card)" stroke-width="2"/>`).join('')+
-      `<rect x="${bx}" y="${T+4}" width="${bw}" height="${bh}" rx="10" fill="var(--card)" stroke="var(--line)"/>`+
-      lines.map((t,i)=>`<text x="${bx+14}" y="${T+26+i*22}" style="fill:var(--ink);font-size:16px${i?'':';font-weight:700'}">${esc(t)}</text>`).join('')}
-  svg.innerHTML=g;const z=b-a<286.5;$('#czr').classList.toggle('hidden',!z);$('#czo').disabled=!z;$('#czi').disabled=b-a<=12.5;
+  svg.innerHTML=g+'<g id="cmk"></g>';CV.geo={X,Y,Ys,T,y2:Tb+hb,W};curveMark();const z=b-a<286.5;['#czl2','#czr2'].forEach(k=>$(k).disabled=!z);$('#czr').classList.toggle('hidden',!z);$('#czo').disabled=!z;$('#czi').disabled=b-a<=12.5;
   $('#czl').textContent=z?hmS(a)+' – '+hmS(b):'Ganzer Tag'}
-function curveZoom(f,center){if(!CV)return;const {a,b}=CV;const c=center??(a+b)/2;let s=Math.min(287,Math.max(12,(b-a)*f));let na=c-(c-a)*s/(b-a);na=Math.max(0,Math.min(287-s,na));CV.a=na;CV.b=na+s;curveRender()}
-function curvePan(d){if(!CV)return;const s=CV.b-CV.a;let na=Math.max(0,Math.min(287-s,CV.a+d));CV.a=na;CV.b=na+s;curveRender()}
+// Messlinie, Punkte, Griff und die Werte darüber (ohne die Kurven neu zu zeichnen)
+function curveMark(){if(!CV||!CV.geo)return;const {svg,c,hi:h,geo:{X,Y,Ys,T,y2,W}}=CV,v=(c.s||[])[h],on=h>=0;let g='';
+  if(on){const x=X(h),px=Math.max(48,Math.min(W-48,x)),t=hmS(h);
+    g=`<line x1="${x}" y1="${T}" x2="${x}" y2="${y2}" stroke="var(--ink)" stroke-width="1.5"/>`+
+      (v?[[0,Y,'sun'],[1,Y,'house'],[2,Y,'grid'],[4,Ys,'batt']].filter(([k])=>k<4||v[4]>=0).map(([k,f,n])=>`<circle cx="${x}" cy="${f(v[k])}" r="6" fill="var(--${n})" stroke="var(--card)" stroke-width="2"/>`).join(''):'')+
+      `<rect class="pill" x="${px-46}" y="${y2+27}" width="92" height="27" rx="13.5"/><text class="pt" x="${px}" y="${y2+46}">‹ ${t} ›</text>`}
+  $('#cmk').innerHTML=g;
+  const set=(k,x)=>$('#cv-'+k).textContent=x;
+  set('t',on?hmS(h)+' Uhr'+(v?'':' · keine Daten'):'Keine Daten');
+  set(0,v?fmtW(v[0]):'–');set(1,v?fmtW(v[1]):'–');set('2l',v?(v[2]<0?'Einsp.':'Bezug'):'Netz');set(2,v?fmtW(Math.abs(v[2])):'–');set(4,v&&v[4]>=0?v[4]+' %':'–');
+  svg.setAttribute('aria-valuenow',Math.max(0,h));svg.setAttribute('aria-valuetext',on?hmS(h)+' Uhr, '+(v?`Sonne ${fmtW(v[0])}, Haus ${fmtW(v[1])}, ${v[2]<0?'Einspeisung':'Netzbezug'} ${fmtW(Math.abs(v[2]))}`+(v[4]>=0?`, Akku ${v[4]} %`:''):'keine Daten'):'keine Daten')}
+// Ausschnitt setzen; die Messlinie bleibt dabei immer im Bild
+function curveView(a,s){s=Math.min(287,Math.max(12,s));CV.a=Math.max(0,Math.min(287-s,a));CV.b=CV.a+s;if(CV.hi>=0)CV.hi=Math.max(Math.ceil(CV.a),Math.min(Math.floor(CV.b),CV.hi))}
+function curveZoom(f,center){if(!CV)return;const {a,b,hi}=CV,c=center??(hi>=a&&hi<=b?hi:(a+b)/2),s=Math.min(287,Math.max(12,(b-a)*f));curveView(c-(c-a)*s/(b-a),s);curveRender()}
+function curvePan(d){if(!CV)return;curveView(CV.a+d,CV.b-CV.a);curveRender()}
+function curveSet(i){if(!CV||CV.hi<0)return;CV.hi=Math.max(Math.ceil(CV.a),Math.min(Math.floor(CV.b),Math.round(i)));CV.own=true;curveMark()}
 function curveBind(svg){if(svg._bound)return;svg._bound=true;
-  const idx=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*CV.W;return CV.a+(px-CV.L)/CV.pw*(CV.b-CV.a)};
-  let raf=0;const draw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;curveRender()})};
+  const px=x=>{const r=svg.getBoundingClientRect();return(x-r.left)/r.width*CV.W},rel=x=>(px(x)-CV.L)/CV.pw,idx=x=>CV.a+rel(x)*(CV.b-CV.a),zoomed=()=>CV.b-CV.a<286.5;
   svg.addEventListener('wheel',e=>{if(!CV||!e.ctrlKey)return;  // Strg + Rad (auch Zwei-Finger-Zoom am Touchpad); sonst scrollt die Seite normal
-  e.preventDefault();curveZoom(e.deltaY<0?0.8:1.25,idx(e))},{passive:false});
-  const P=new Map();let pan=null,pinch=null,moved=false;
-  svg.addEventListener('pointerdown',e=>{if(!CV)return;svg.setPointerCapture(e.pointerId);P.set(e.pointerId,e);moved=false;
-    if(P.size==1)pan={x:e.clientX,a:CV.a};else if(P.size==2){const [p,q]=[...P.values()];pinch={d:Math.abs(p.clientX-q.clientX)||1,a:CV.a,b:CV.b,c:(idx(p)+idx(q))/2};pan=null}});
-  svg.addEventListener('pointermove',e=>{if(!CV)return;if(P.has(e.pointerId))P.set(e.pointerId,e);
-    if(pinch&&P.size==2){const [p,q]=[...P.values()],d=Math.abs(p.clientX-q.clientX)||1;CV.a=pinch.a;CV.b=pinch.b;curveZoom(pinch.d/d,pinch.c);moved=true;return}
-    if(pan&&P.size==1){const r=svg.getBoundingClientRect(),dx=(e.clientX-pan.x)/r.width*CV.W;if(Math.abs(dx)>6)moved=true;if(moved){const s=CV.b-CV.a,na=Math.max(0,Math.min(287-s,pan.a-dx/CV.pw*s));CV.a=na;CV.b=na+s;CV.hi=-1;draw()}return}
-    if(e.pointerType==='mouse'){const i=Math.round(idx(e));CV.hi=i>=0&&i<=287?i:-1;draw()}});
-  const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;if(!P.size){if(!moved&&CV){const i=Math.round(idx(e));CV.hi=CV.hi===i?-1:i;draw()}pan=null}};
-  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
-  svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!P.size&&CV){CV.hi=-1;draw()}});
-  svg.addEventListener('dblclick',()=>{if(CV){CV.a=0;CV.b=287;curveRender()}});
-  $('#czi').onclick=()=>curveZoom(0.5);$('#czo').onclick=()=>curveZoom(2);$('#czr').onclick=()=>{CV.a=0;CV.b=287;CV.hi=-1;curveRender()};
+  e.preventDefault();curveZoom(e.deltaY<0?0.8:1.25,idx(e.clientX))},{passive:false});
+  // mode: null = nichts, 'down' = berührt, noch unklar, 'line' = Messlinie, 'pan' = Maus verschiebt, 'two' = zwei Finger, 'wait' = Rest einer Zwei-Finger-Geste
+  const P=new Map();let mode=null,x0=0,a0=0,g2=null,raf=0,tl=0;
+  const mid=()=>{const [p,q]=[...P.values()];return{x:(p.clientX+q.clientX)/2,d:Math.max(20,Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY))}};
+  const step=t=>{raf=0;if(!CV||!P.size)return;const e=[...P.values()][0];
+    if(mode==='two'){const m=mid(),s=Math.min(287,Math.max(12,g2.s*g2.d/m.d));curveView(g2.c-rel(m.x)*s,s);curveRender()}
+    else if(mode==='pan'){curveView(a0-(px(e.clientX)-px(x0))/CV.pw*(CV.b-CV.a),CV.b-CV.a);curveRender()}
+    else if(mode==='line'){const r=rel(e.clientX),dt=Math.min(50,tl?t-tl:16)/1000;tl=t;
+      // Gezoomt am Rand: Ausschnitt wandert mit, solange der Finger dort bleibt
+      const dir=zoomed()?(r>.96&&CV.b<287?1:r<.04&&CV.a>0?-1:0):0;
+      if(dir){curveView(CV.a+dir*dt*.7*(CV.b-CV.a),CV.b-CV.a);curveRender()}
+      curveSet(idx(e.clientX));if(dir)kick()}};
+  const kick=()=>{if(!raf)raf=requestAnimationFrame(step)};
+  svg.addEventListener('keyup',()=>svg.classList.add('kb'));
+  svg.addEventListener('pointerdown',e=>{svg.classList.remove('kb');if(!CV||e.pointerType==='mouse'&&e.button)return;try{svg.setPointerCapture(e.pointerId)}catch(x){}P.set(e.pointerId,e);
+    if(P.size===1){mode='down';x0=e.clientX;a0=CV.a;tl=0}
+    else if(P.size===2){const m=mid();mode='two';g2={d:m.d,s:CV.b-CV.a,c:idx(m.x)}}else mode='wait'});
+  svg.addEventListener('pointermove',e=>{if(!CV)return;
+    if(!P.has(e.pointerId)){if(e.pointerType==='mouse'&&!P.size)curveSet(idx(e.clientX));return}
+    P.set(e.pointerId,e);
+    if(mode==='down'&&Math.abs(e.clientX-x0)>5)mode=e.pointerType==='mouse'&&zoomed()?'pan':'line';
+    if(mode&&mode!=='down'&&mode!=='wait')kick()});
+  // Abbruch (Browser scrollt die Seite) ist kein Antippen: Die Linie bleibt, wo sie war
+  const end=(e,tap)=>{if(!P.delete(e.pointerId))return;if(tap&&CV&&(mode==='down'||mode==='line'))curveSet(idx(e.clientX));mode=P.size?'wait':null};
+  svg.addEventListener('pointerup',e=>end(e,true));svg.addEventListener('pointercancel',e=>end(e,false));svg.addEventListener('lostpointercapture',e=>end(e,false));
+  svg.addEventListener('dblclick',()=>{if(CV){curveView(0,287);curveRender()}});
+  svg.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1,PageUp:12,PageDown:-12}[e.key];if(!d||!CV||CV.hi<0)return;e.preventDefault();
+    const n=Math.max(0,Math.min(287,CV.hi+d));if(n<CV.a||n>CV.b){curveView(CV.a+d,CV.b-CV.a);curveRender()}curveSet(n)});
+  $('#czi').onclick=()=>curveZoom(0.5);$('#czo').onclick=()=>curveZoom(2);$('#czr').onclick=()=>{if(CV){curveView(0,287);curveRender()}};
   $('#czl2').onclick=()=>curvePan(-(CV.b-CV.a)/2);$('#czr2').onclick=()=>curvePan((CV.b-CV.a)/2)}
 async function loadHist(){try{const h=await api('/api/history');const r=(n,x)=>`<tr><td>${n}</td>${[x.sunWh,x.houseWh,x.importWh,x.exportWh].map(w=>`<td>${kwh1(w)}</td>`).join('')}</tr>`;const d=x=>String(x).replace(/(\d{4})(\d\d)(\d\d)/,'$3.$2.');
   $('#hist').innerHTML='<tr><th>Tag</th><th>Sonne</th><th>Verbr.</th><th>Bezug</th><th>Einsp.</th></tr>'+[['7 Tage',h.sum7],['30 Tage',h.sum30]].map(([n,s])=>r(`<b>${n}</b>${s.complete?'':' *'}`,s)).join('')+

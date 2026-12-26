@@ -2,6 +2,12 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.3.0 – 26.12.2026
+
+- Tageskurve im Webinterface: Ein Finger zieht jetzt eine Messlinie über die Kurve, die Werte zu dieser Uhrzeit stehen fest
+  darüber. Zwei Finger zoomen und verschieben. Am Rand wandert der gezoomte Ausschnitt mit, „+“ zoomt zur Messlinie.
+- Bei Datenlücken steht „keine Daten“. Seitenscrollen über dem Diagramm verstellt die Linie nicht. Pfeiltasten gehen auch.
+
 ## 1.2.0 – 26.12.2026
 
 - Übersicht im Webinterface: Die Grafik zeigt neben den Momentwerten jetzt auch die Energie von heute in kWh, bei Sonne,
