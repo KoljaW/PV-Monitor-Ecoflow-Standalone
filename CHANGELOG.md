@@ -2,6 +2,11 @@
 
 Kurzfassung der Entwicklung. Einzelheiten stehen in den Commit-Nachrichten.
 
+## 1.2.0 – 26.12.2026
+
+- Übersicht im Webinterface: Die Grafik zeigt neben den Momentwerten jetzt auch die Energie von heute in kWh, bei Sonne,
+  Haus, Netz (Bezug und Einspeisung) und Akku (geladen und geliefert).
+
 ## 1.1.0 – 25.12.2026
 
 - **Werte mit 0 verschwinden vom Display**, zum Beispiel die Sonne bei Nacht. Das gilt für die Zeilen auf „Hauptwerte“ und

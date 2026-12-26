@@ -120,6 +120,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 .flow .node circle{fill:var(--card);stroke-width:3}
 .flow .node text{fill:var(--ink);font-size:14px;font-weight:700;text-anchor:middle}
 .flow .node .lbl{fill:var(--mut);font-size:14px;font-weight:500}
+.flow .node .en{font-size:14px;font-weight:650}.flow .node .st{text-anchor:start}.flow .hint{text-align:center;margin:2px 8px 10px}
 .flow .ln{fill:none;stroke:var(--line);stroke-width:4;stroke-linecap:round}
 .flow .fl{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:2 12;opacity:0;transition:opacity .4s}
 .flow .fl.on{opacity:1;animation:dash 1s linear infinite} .flow .fl.rev{animation-direction:reverse}
@@ -230,7 +231,7 @@ nav button[data-v=logout]{display:none}
 nav button svg{width:23px;height:23px;margin:0}
 nav button.on{background:color-mix(in srgb,var(--acc) 13%,var(--card));color:var(--acc2)}
 main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inset-bottom))}}
-@media (max-width:520px){.grid2{grid-template-columns:1fr}.tile .v{font-size:27px}main{padding:14px 10px 80px}.card{padding:16px}.fold{padding:0 16px}.fold.open{padding-bottom:16px}.fold h2{margin:0 -16px}.fold h2 button{padding-left:16px;padding-right:16px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}.tile .v{font-size:27px}main{padding:14px 10px 80px}.card{padding:16px}.flow{padding:10px 4px 4px}.fold{padding:0 16px}.fold.open{padding-bottom:16px}.fold h2{margin:0 -16px}.fold h2 button{padding-left:16px;padding-right:16px}
 .lcdnav{gap:4px}.lcdnav button{flex-basis:38px;height:60px;font-size:26px}.lcd{padding:7px}header{padding:10px 14px}header h1{font-size:18px}}
 </style>
 </head>
@@ -308,18 +309,19 @@ main{padding-bottom:100px!important}#totop{bottom:calc(84px + env(safe-area-inse
     <div class="tile" id="t-grid"><div class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 22 12 2l4 20M6 8h12M5 14h14M9 22l6-8M15 22l-6-8"/></svg><span>Netz</span></div><div class="v">–</div><div class="s"></div></div>
   </div>
   <div class="card flow" style="margin-top:16px">
-    <svg viewBox="0 -4 360 250" role="img" aria-label="Energiefluss zwischen Sonne, Haus, Akku und Netz">
-      <path class="ln" d="M180 66 V100"/><path class="ln" d="M180 130 V174"/><path class="ln" d="M196 115 H268"/><path class="ln" d="M92 115 H164"/>
+    <svg viewBox="2 -4 350 276" role="img" aria-label="Energiefluss zwischen Sonne, Haus, Akku und Netz: jetzt und heute">
+      <path class="ln" d="M180 66 V100"/><path class="ln" d="M180 130 V190"/><path class="ln" d="M196 115 H268"/><path class="ln" d="M92 115 H164"/>
       <path id="f-sun" class="fl" stroke="var(--sun)" d="M180 66 V100"/>
-      <path id="f-batt" class="fl" stroke="var(--batt)" d="M180 130 V174"/>
+      <path id="f-batt" class="fl" stroke="var(--batt)" d="M180 130 V190"/>
       <path id="f-house" class="fl" stroke="var(--house)" d="M196 115 H268"/>
       <path id="f-grid" class="fl" stroke="var(--grid)" d="M92 115 H164"/>
-      <g class="node"><circle cx="180" cy="34" r="33" stroke="var(--sun)"/><text x="180" y="39" id="n-sun">–</text><text class="lbl" x="221" y="39" style="text-anchor:start">Sonne</text></g>
+      <g class="node"><circle cx="180" cy="34" r="33" stroke="var(--sun)"/><text x="180" y="39" id="n-sun">–</text><text class="lbl st" x="221" y="31">Sonne</text><text class="en st" x="221" y="49" id="e-sun"></text></g>
       <g class="node"><circle cx="180" cy="115" r="14" stroke="var(--acc)" style="fill:var(--acc)"/></g>
-      <g class="node"><circle cx="180" cy="206" r="33" stroke="var(--batt)"/><text x="180" y="211" id="n-batt">–</text><text class="lbl" x="221" y="211" style="text-anchor:start" id="n-battl">Akku</text></g>
-      <g class="node"><circle cx="300" cy="115" r="33" stroke="var(--house)"/><text x="300" y="120" id="n-house">–</text><text class="lbl" x="300" y="168">Haus</text></g>
-      <g class="node"><circle cx="60" cy="115" r="33" stroke="var(--grid)"/><text x="60" y="120" id="n-grid">–</text><text class="lbl" x="60" y="168" id="n-gridl">Netz</text></g>
+      <g class="node"><circle cx="180" cy="222" r="33" stroke="var(--batt)"/><text x="180" y="227" id="n-batt">–</text><text class="lbl st" x="221" y="214" id="n-battl">Akku</text><text class="en st" x="221" y="232" id="e-bin"></text><text class="en st" x="221" y="250" id="e-bout"></text></g>
+      <g class="node"><circle cx="300" cy="115" r="33" stroke="var(--house)"/><text x="300" y="120" id="n-house">–</text><text class="lbl" x="300" y="167">Haus</text><text class="en" x="300" y="185" id="e-house"></text></g>
+      <g class="node"><circle cx="60" cy="115" r="33" stroke="var(--grid)"/><text x="60" y="120" id="n-grid">–</text><text class="lbl" x="60" y="167" id="n-gridl">Netz</text><text class="en" x="60" y="185" id="e-imp"></text><text class="en" x="60" y="203" id="e-exp"></text></g>
     </svg>
+    <p class="hint" id="e-note"></p>
   </div>
   <div class="card"><h2>Display am Gerät</h2><div class="lcdnav"><button id="lcdp" class="hidden" aria-label="Vorige Seite">‹</button><div class="lcd"><canvas id="lcdc" width="404" height="140"></canvas></div><button id="lcdn" class="hidden" aria-label="Nächste Seite">›</button></div>
     <p class="hint" style="text-align:center;margin-bottom:0" id="lcdpg">Live-Bild des LCD</p><p class="hint hidden" style="text-align:center;margin-top:2px" id="lcdhp"><span id="lcdh"></span> <button id="lcdgo" class="mini">Weiter blättern</button></p></div>
@@ -881,6 +883,10 @@ function flow(v){const ok=q=>q.fresh!=2;
   $('#n-sun').textContent=fW(v.sun);$('#n-house').textContent=fW(v.house);$('#n-grid').textContent=fW(v.grid);
   $('#n-batt').textContent=ok(v.soc)?Math.round(v.soc.w)+'\u202f%':'–';$('#n-battl').textContent=v.battDir==1?'lädt '+fmtW(v.battery.w):v.battDir==-1?'liefert '+fmtW(v.battery.w):'Akku';
   $('#n-gridl').textContent=ok(v.grid)?(v.grid.w<-0.5?'Einspeisung':'Netzbezug'):'Netz';
+  // Energie seit Mitternacht (kommt mit jeder Statusabfrage mit)
+  const t=ST.today,k=(id,pre,wh)=>$('#e-'+id).textContent=t.date?pre+fmtKwh(wh||0):'';
+  k('sun','',t.sunWh);k('house','',t.houseWh);k('imp','Bezug ',t.importWh);k('exp','Einsp. ',t.exportWh);k('bin','geladen ',t.battInWh);k('bout','geliefert ',t.battOutWh);
+  $('#e-note').textContent='Im Kreis: jetzt'+(t.date?' · kWh: heute'+(t.gap?' (mit Lücke)':''):'');
   fset('sun',ok(v.sun)&&v.sun.w>5);fset('batt',ok(v.soc)&&v.battDir!=0,v.battDir==-1);
   fset('house',ok(v.house)&&v.house.w>5);fset('grid',ok(v.grid)&&Math.abs(v.grid.w)>5,v.grid.w<0)}
 // Farben des Display-Bilds: Hintergrund, Schrift, Zeichenfeld (immer wie bei voller Beleuchtung)
@@ -954,8 +960,7 @@ function render(){
     const pv=v.pv.map((w,i)=>w>=0?`<tr><td>Modul ${i+1}</td><td>${fmtW(w)}</td></tr>`:'').join('')+
       (EXPERT&&ST.shelly.phases&&ST.shelly.phases.length>1?`<tr><td>Netz je Phase</td><td>${ST.shelly.phases.map(p=>(p.w<0?'−':'')+fmtW(p.w)).join(' · ')}</td></tr>`:'');
     $('#more').innerHTML=pv+`<tr><td>Speicher ans Hausnetz</td><td>${v.stream.fresh==2?'--':(v.stream.w<0?'nimmt ':'liefert ')+fmtW(v.stream.w)}</td></tr>
-      <tr><td>Steckdosen am Speicher</td><td>${v.schuko.fresh==2?'--':fmtW(v.schuko.w)}</td></tr>
-      <tr><td>Sonne heute</td><td>${fmtKwh(ST.today.sunWh)}</td></tr>`+(ST.tip?'<tr><td>Tipp</td><td>Viel Sonne: jetzt waschen lohnt</td></tr>':'');
+      <tr><td>Steckdosen am Speicher</td><td>${v.schuko.fresh==2?'--':fmtW(v.schuko.w)}</td></tr>`+(ST.tip?'<tr><td>Tipp</td><td>Viel Sonne: jetzt waschen lohnt</td></tr>':'');
   }
   if(view==='diag'){
     const s=ST.system;const up=s.uptimeS;const upt=Math.floor(up/86400)+' T '+Math.floor(up%86400/3600)+' h '+Math.floor(up%3600/60)+' min';
